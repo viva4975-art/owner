@@ -99,7 +99,13 @@ import { registerMyTimeRoutes } from './routes-my-time.js';
 import { registerQmTeamRoutes } from './routes-qm-team.js';
 import { registerOlAppRoutes } from './routes-ol-app.js';
 import { expandAddressBlocks } from './address-block.js';
-import { canSwitchBranch, listBranches } from '../services/branches.js';
+import {
+  branchScope,
+  type BranchScope,
+  canSwitchBranch,
+  listBranches,
+  rowInBranch,
+} from '../services/branches.js';
 
 export const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
@@ -112,6 +118,8 @@ export type AppEnv = {
     uiNew?: boolean;
     /** gewählte Niederlassung (null = alle); nur Büro-Rollen, Objektleitung immer null */
     branch?: string | null;
+    /** Kunden/Objekte/Mitarbeitende der gewählten Niederlassung (null = alle) */
+    scope?: BranchScope | null;
   };
 };
 
@@ -124,7 +132,17 @@ export function assertSite(c: Context<AppEnv>, siteId: string | null | undefined
 /** Filtert Zeilen auf die eigenen Objekte (Objektleitung), sonst unverändert. */
 export function inScope<T extends { site_id?: string | null }>(c: Context<AppEnv>, rows: T[]): T[] {
   const sites = c.get('sites');
-  return sites ? rows.filter((r) => !!r.site_id && sites.includes(r.site_id)) : rows;
+  if (sites) return rows.filter((r) => !!r.site_id && sites.includes(r.site_id));
+  // Büro mit gewählter Niederlassung: nur Objekte dieser Niederlassung
+  const sc = c.get('scope');
+  return sc ? rows.filter((r) => !!r.site_id && sc.sites.has(r.site_id)) : rows;
+}
+/** Niederlassung oben gewählt: nur Zeilen dieser Niederlassung (über Objekt, Kunde oder Mitarbeiter). */
+export function inBranchScope<
+  T extends { customer_id?: string | null; site_id?: string | null; employee_id?: string | null },
+>(c: Context<AppEnv>, rows: T[]): T[] {
+  const sc = c.get('scope') ?? null;
+  return sc ? rows.filter((r) => rowInBranch(sc, r)) : rows;
 }
 /** Objektleitung sieht nur ihr zugeordnete Aufgaben – Filter für listTasks/Suche; Büro: undefined (alle). */
 export function taskViewerOf(c: Context<AppEnv>): { names: string[]; actor: string } | undefined {
@@ -406,6 +424,7 @@ export function createApp(deps: Deps) {
     c.set('uiNew', pref?.ui !== 'alt');
     c.set('sites', sites);
     c.set('branch', canSwitchBranch(user.role) ? (pref?.branch_id ?? null) : null);
+    c.set('scope', await branchScope(deps.sql, c.get('branch') ?? null));
     if (!canAccess(user.role, path)) {
       return page(
         c,

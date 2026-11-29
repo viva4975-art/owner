@@ -41,10 +41,12 @@ export function registerHrRequiredRoutes({ app, deps, page }: Ctx) {
 
   const load = async (c: Context<AppEnv>) => {
     const q = (k: string) => c.req.query(k);
-    const all = await missingDocs(sql, {
-      siteIds: c.get('sites'),
-      limited: c.get('user').role === 'objektleitung',
-    });
+    const all = (
+      await missingDocs(sql, {
+        siteIds: c.get('sites'),
+        limited: c.get('user').role === 'objektleitung',
+      })
+    ).filter((r) => !c.get('scope') || c.get('scope')!.emp.has(r.employee_id));
     const managers = [...new Set(all.flatMap((r) => r.managers))].sort((a, b) => a.localeCompare(b, 'de'));
     const manager = q('objektleitung') ?? '';
     const item = q('fehlt') ?? '';

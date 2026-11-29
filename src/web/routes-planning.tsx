@@ -652,7 +652,8 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
    */
   const olScope = async (c: Context<AppEnv>, from: string, to: string): Promise<Set<string> | null> => {
     const sites = c.get('sites');
-    if (!sites) return null;
+    // Büro mit gewählter Niederlassung: nur deren Mitarbeitende anzeigen
+    if (!sites) return c.get('scope')?.emp ?? null;
     const rows = await sql<{ id: string }[]>`
       select e.id from app.employees e where ${plannedAtSites(sql, sql`e.id`, sites, from, to)}`;
     return new Set(rows.map((r) => r.id));
@@ -660,6 +661,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
   const inOl = (scope: Set<string> | null, empId: string) => !scope || scope.has(empId);
   /** Objektleitung darf nur Abwesenheiten ihrer Leute anlegen/entscheiden/ändern. */
   const assertOlEmployee = async (c: Context<AppEnv>, empId: string) => {
+    if (!c.get('sites')) return;
     const today = todayBerlin();
     const scope = await olScope(c, addDays(today, -400), addDays(today, 400));
     if (!inOl(scope, empId)) throw new BusinessError('Diese Person ist an Ihren Objekten nicht eingeplant');
@@ -878,7 +880,9 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
           from app.sites s join app.customers c on c.id = s.customer_id
          where s.active and not coalesce(c.is_internal, false)
          order by c.name, s.site_no`
-    ).filter((s) => !olSites || olSites.includes(s.id));
+    ).filter(
+      (s) => (!olSites || olSites.includes(s.id)) && (!c.get('scope') || c.get('scope')!.sites.has(s.id)),
+    );
     const kunde = /^[0-9a-f-]{36}$/.test(c.req.query('kunde') ?? '') ? c.req.query('kunde')! : '';
     const objekt = /^[0-9a-f-]{36}$/.test(c.req.query('objekt') ?? '') ? c.req.query('objekt')! : '';
     const selSites = objekt

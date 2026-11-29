@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import type { Child } from 'hono/jsx';
+import { rowInBranch, tasksInBranch } from '../services/branches.js';
 import { todayBerlin } from '../domain/invoice/calc.js';
 import { ABSENCE_LABEL, listAbsences, plannedAtSites } from '../services/absences.js';
 import { listTasks, type Task } from '../services/crm.js';
@@ -55,13 +56,15 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
   const ol = role === 'objektleitung';
   const today = todayBerlin();
   const may = (p: string) => canAccess(role, p);
-  const quals = may('/personal') ? await expiringQualifications(sql) : [];
-  const [leave, requests, tickets, tasks, forms, permits, odd] = await Promise.all([
+  const quals0 = may('/personal') ? await expiringQualifications(sql) : [];
+  const [leave0, requests0, tickets0, tasks0, forms0, permits0, odd0] = await Promise.all([
     may('/urlaub') ? listAbsences(sql, { status: ['beantragt'] }) : Promise.resolve([]),
     may('/zeiterfassung') && (!sites || sites.length)
       ? sql<
           {
             id: string;
+            employee_id: string;
+            site_id: string | null;
             employee_name: string;
             site_name: string | null;
             start_at: Date;
@@ -69,7 +72,7 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
             recorded_at: Date;
           }[]
         >`
-          select t.id, e.first_name || ' ' || e.last_name as employee_name, s.name as site_name,
+          select t.id, t.employee_id, t.site_id, e.first_name || ' ' || e.last_name as employee_name, s.name as site_name,
                  t.start_at, t.end_at, coalesce(t.recorded_at, t.start_at) as recorded_at
             from app.time_entries t join app.employees e on e.id = t.employee_id
             left join app.sites s on s.id = t.site_id
@@ -81,8 +84,10 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
       ? listTasks(sql, { status: 'open', onlyFor: ol ? taskViewerOf(c) : undefined })
       : Promise.resolve([] as Task[]),
     may('/personal/personalboegen')
-      ? sql<{ id: string; name: string; created_at: Date; site_name: string | null }[]>`
-          select f.id, trim(coalesce(f.data->>'first_name', '') || ' ' || coalesce(f.data->>'last_name', '')) as name,
+      ? sql<
+          { id: string; site_id: string | null; name: string; created_at: Date; site_name: string | null }[]
+        >`
+          select f.id, f.site_id, trim(coalesce(f.data->>'first_name', '') || ' ' || coalesce(f.data->>'last_name', '')) as name,
                  f.created_at, s.name as site_name
             from app.personnel_forms f left join app.sites s on s.id = f.site_id
            where f.status = 'neu' order by f.created_at`
@@ -105,6 +110,18 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
       : Promise.resolve([]),
   ]);
 
+  // Niederlassung oben gewählt: nur Einträge dieser Niederlassung (über Objekt bzw. Mitarbeiter)
+  const sc = c.get('scope') ?? null;
+  const leave = leave0.filter((r) => rowInBranch(sc, { employee_id: r.employee_id }));
+  const requests = requests0.filter((r) =>
+    rowInBranch(sc, { site_id: r.site_id, employee_id: r.employee_id }),
+  );
+  const tickets = tickets0.filter((r) => rowInBranch(sc, { site_id: r.site_id }));
+  const tasks = await tasksInBranch(sql, sc, tasks0);
+  const forms = forms0.filter((r) => rowInBranch(sc, { site_id: r.site_id }));
+  const permits = permits0.filter((r) => rowInBranch(sc, { employee_id: r.id }));
+  const odd = odd0.filter((r) => rowInBranch(sc, { site_id: r.siteId, employee_id: r.employeeId }));
+  const quals = quals0.filter((r) => rowInBranch(sc, { employee_id: r.employee_id }));
   // Objektleitung: Anträge nur von Leuten, die im Zeitraum an ihren Objekten eingeplant sind
   let leaveRows = leave;
   if (sites && leave.length) {
@@ -265,7 +282,7 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
 /** Anzahl für die Zahl am Menüpunkt (60 s zwischengespeichert je Benutzer) */
 const countCache = new Map<string, { at: number; n: number }>();
 export async function inboxCount(deps: Ctx['deps'], c: Context<AppEnv>): Promise<number> {
-  const id = c.get('user').id;
+  const id = `${c.get('user').id}:${c.get('branch') ?? ''}`;
   const hit = countCache.get(id);
   if (hit && Date.now() - hit.at < 60_000) return hit.n;
   const n = (await inboxItems(deps, c)).length;
@@ -287,7 +304,7 @@ export function registerInboxRoutes(ctx: Ctx) {
 
   app.get('/eingang', async (c) => {
     const all = await inboxItems(deps, c);
-    countCache.set(c.get('user').id, { at: Date.now(), n: all.length });
+    countCache.set(`${c.get('user').id}:${c.get('branch') ?? ''}`, { at: Date.now(), n: all.length });
     const art = c.req.query('art') as InboxKind | undefined;
     const mine = c.req.query('zustaendig') === 'ich';
     const names = [c.get('user').name, c.get('user').login].filter(Boolean).map((s) => s.toLowerCase());

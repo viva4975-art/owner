@@ -136,7 +136,7 @@ export function registerVersandRoutes({ app, deps, page, back }: Ctx) {
     if (c.req.query('reiter') === 'verlauf') return c.redirect('/transfer/dokumentenversand');
     const tab = tabOf(c.req.query('reiter'));
     const [rows, counts] = await Promise.all([
-      rowsFor(tab),
+      rowsFor(tab).then((l) => l.filter((r) => !c.get('scope') || c.get('scope')!.cust.has(r.customer_id))),
       sql<{ r: number; k: number; m: number }[]>`
         select (select count(*)::int from app.invoices i where i.status = 'issued' and i.kind in ('invoice','partial','final')
                   and not exists (select 1 from app.invoice_deliveries d where d.invoice_id = i.id and d.status = 'sent')) as r,

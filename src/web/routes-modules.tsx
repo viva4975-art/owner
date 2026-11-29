@@ -2,6 +2,7 @@ import { vehiclesWithoutRegistration } from '../services/vehicles.js';
 import {
   applyBranch,
   canSwitchBranch,
+  tasksInBranch,
   inBranch,
   listBranches,
   MAIN_BRANCH_ID,
@@ -448,19 +449,12 @@ export function registerModuleRoutes(ctx: Ctx) {
     if (role !== 'admin' && role !== 'buchhaltung' && role !== 'personal') return c.redirect(homeFor(role));
     // Niederlassung oben gewählt → Kennzahlen nur dieser Niederlassung (Kunden/Mitarbeitende); Bank bleibt gesamt
     const br = c.get('branch') ?? null;
-    const brSets = br
-      ? await Promise.all([
-          sql<{ id: string }[]>`select id from app.customers
-                                 where coalesce(branch_id, ${MAIN_BRANCH_ID}::uuid) = ${br}::uuid`,
-          sql<{ id: string }[]>`select id from app.employees
-                                 where coalesce(branch_id, ${MAIN_BRANCH_ID}::uuid) = ${br}::uuid`,
-        ]).then(([cu, em]) => ({ cust: new Set(cu.map((r) => r.id)), emp: new Set(em.map((r) => r.id)) }))
-      : null;
+    const brSets = br ? (c.get('scope') ?? null) : null;
     const byCust = <T extends { customer_id: string | null }>(l: T[]) =>
       brSets ? l.filter((x) => x.customer_id && brSets.cust.has(x.customer_id)) : l;
     const byEmp = <T extends { employee_id: string }>(l: T[]) =>
       brSets ? l.filter((x) => brSets.emp.has(x.employee_id)) : l;
-    const [tasks, drafts0, balances0, unsent, hr] = await Promise.all([
+    const [tasks0, drafts0, balances0, unsent, hr0] = await Promise.all([
       listTasks(sql, { status: 'open', withinDays: 7 }),
       listInvoices(sql, { status: 'draft' }),
       listBalances(sql),
@@ -520,6 +514,13 @@ export function registerModuleRoutes(ctx: Ctx) {
       'Dezember',
     ];
     const drafts = byCust(drafts0);
+    const tasks = await tasksInBranch(sql, c.get('scope') ?? null, tasks0);
+    const inEmp = (id: string) => !brSets || brSets.emp.has(id);
+    const hr = {
+      birthdays: hr0.birthdays.filter((x) => inEmp(x.id)),
+      jubilees: hr0.jubilees.filter((x) => inEmp(x.id)),
+      permits: hr0.permits.filter((x) => inEmp(x.id)),
+    };
     const balances = byCust(balances0);
     const kpi = {
       monthNet: rev!.cur,
@@ -706,8 +707,8 @@ export function registerModuleRoutes(ctx: Ctx) {
       cockpit = (
         <>
           <p class="notice">
-            Niederlassung <b>{bn}</b>: Umsatz, Offene Posten, Entwürfe, Abwesenheiten und Personal nur für{' '}
-            {bn}. Kontostand, Eingang und Hinweise gelten für die ganze Firma. Alle Zahlen: oben „Alle
+            Niederlassung <b>{bn}</b>: Die App zeigt nur Daten von {bn} (Kunden, Objekte, Mitarbeitende,
+            Rechnungen, Aufgaben, Eingang). Der Kontostand gilt für die ganze Firma. Alles sehen: oben „Alle
             Niederlassungen“ wählen.
           </p>
           {cockpit}
@@ -746,7 +747,7 @@ export function registerModuleRoutes(ctx: Ctx) {
         noShift={
           canAccess(role, '/einsatzplanung')
             ? {
-                n: await countWithoutShift(sql, c.get('sites')),
+                n: await countWithoutShift(sql, c.get('sites'), brSets ? [...brSets.emp] : null),
                 href: canAccess(role, '/personal')
                   ? '/personal?status=aktiv&einsatz=ohne'
                   : '/einsatzplanung',
@@ -756,13 +757,16 @@ export function registerModuleRoutes(ctx: Ctx) {
         bank={bank}
         appRequests={{
           fahrzeugschein: canAccess(role, '/fahrzeuge') ? (await vehiclesWithoutRegistration(sql)).length : 0,
-          auffaellig: canAccess(role, '/zeiterfassung/auffaellig') ? (await timeAnomalies(sql)).length : 0,
+          auffaellig: canAccess(role, '/zeiterfassung/auffaellig')
+            ? (await timeAnomalies(sql)).filter((a) => !brSets || brSets.sites.has(a.siteId)).length
+            : 0,
           zeit: canAccess(role, '/zeiterfassung')
             ? Number(
                 (
                   await sql<{ n: number }[]>`
                     select count(*)::int as n from app.time_entries where status = 'beantragt'
-                       and ${c.get('sites') ? sql`site_id = any(${c.get('sites')!}::uuid[])` : sql`true`}`
+                       and ${c.get('sites') ? sql`site_id = any(${c.get('sites')!}::uuid[])` : sql`true`}
+                       and ${brSets ? sql`site_id = any(${[...brSets.sites]}::uuid[])` : sql`true`}`
                 )[0]!.n,
               )
             : 0,
@@ -1017,7 +1021,11 @@ export function registerModuleRoutes(ctx: Ctx) {
         <div class="cols">
           <div class="card">
             <TaskBox
-              tasks={await listTasks(sql, { status, onlyFor: taskViewerOf(c) })}
+              tasks={await tasksInBranch(
+                sql,
+                c.get('scope') ?? null,
+                await listTasks(sql, { status, onlyFor: taskViewerOf(c) }),
+              )}
               title={status === 'done' ? 'Erledigte Aufgaben' : 'Offene Aufgaben'}
               doneLink="/aufgaben?status=done"
             />
@@ -1317,8 +1325,9 @@ export function registerModuleRoutes(ctx: Ctx) {
   app.get('/offene-posten', async (c) => {
     const q = c.req.query('q') ?? '';
     const overdueOnly = c.req.query('filter') === 'ueberfaellig';
-    const groups = await openItemLedger(sql, { q, overdueOnly });
-    const all = await openItemLedger(sql);
+    const custIds = c.get('scope')?.cust ?? null;
+    const groups = await openItemLedger(sql, { q, overdueOnly, custIds });
+    const all = await openItemLedger(sql, { custIds });
     const total = all.reduce((a, g) => a + g.open_cents, 0n);
     const overdue = all.flatMap((g) => g.items).filter((i) => i.overdue_days > 0);
     return page(

@@ -1377,7 +1377,7 @@ f.addEventListener('change',show);f.addEventListener('input',sum);show();})();`,
 
   app.get('/qualitaet', async (c) => {
     const sites = c.get('sites');
-    const rows = await listQualityChecks(sql, sites ? { siteIds: sites } : {});
+    const rows = inScope(c, await listQualityChecks(sql, sites ? { siteIds: sites } : {}));
     const siteList = inScope(
       c,
       (await listSites(sql)).map((s) => ({ ...s, site_id: s.id })),

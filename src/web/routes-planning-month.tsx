@@ -31,7 +31,9 @@ export function registerPlanningMonthRoutes({ app, deps, page, back }: Ctx) {
     const to = /^\d{4}-\d{2}-\d{2}$/.test(c.req.query('bis') ?? '')
       ? c.req.query('bis')!
       : addDays(today, 27);
-    const list = await uncoveredShifts(sql, from, to, c.get('sites'));
+    const list = (await uncoveredShifts(sql, from, to, c.get('sites'))).filter(
+      (x) => !c.get('scope') || c.get('scope')!.sites.has(x.plan.site_id),
+    );
     const rows = await Promise.all(list.map(async (s) => ({ s, cands: await substituteCandidates(sql, s) })));
     const orders = await sql<
       {

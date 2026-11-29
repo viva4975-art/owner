@@ -52,7 +52,7 @@ import {
   recordPortalUpload,
   recordManualDelivery,
 } from '../services/workflow.js';
-import { type AppEnv, type Ctx, UUID } from './app.js';
+import { type AppEnv, type Ctx, inBranchScope, UUID } from './app.js';
 import { arr, centsToInput, parseLines, str } from './forms.js';
 import { DRAFTS_CSS, DraftsBox, OpenExecutionsBox } from './pages-drafts.js';
 import { DraftLetter, IssuedLetter } from './pages-invoice-letter.js';
@@ -132,7 +132,7 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
     const year = Number(c.req.query('jahr') ?? todayBerlin().slice(0, 4));
     const q = c.req.query('q')?.trim() || null;
     const by = c.req.query('nach') === 'datum' ? 'datum' : 'leistung';
-    const { months, years } = await archiveYear(sql, year, q, by);
+    const { months, years } = await archiveYear(sql, year, q, by, c.get('scope')?.cust ?? null);
     const [range] = await sql<{ prefix: string; next_value: bigint }[]>`
       select prefix, next_value from app.number_ranges where key = 'invoice'`;
     const qs = (over: Record<string, string>) =>
@@ -386,12 +386,27 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
     const [range] = await sql<{ prefix: string; next_value: bigint }[]>`
       select prefix, next_value from app.number_ranges where key = 'invoice'`;
     const monat = /^\d{4}-\d{2}$/.test(c.req.query('monat') ?? '') ? c.req.query('monat')! : '';
-    const [allDrafts, monthly] = await Promise.all([
+    const [allDrafts0, monthly0] = await Promise.all([
       listInvoices(sql, { status: 'draft' }),
       sql<{ month: string; net: bigint; gross: bigint }[]>`
         select to_char(period_start, 'YYYY-MM') as month, sum(net_cents)::bigint as net, sum(gross_cents)::bigint as gross
           from app.invoices where status = 'draft' and period_start is not null group by 1 order by 1 desc`,
     ]);
+    const allDrafts = inBranchScope(c, allDrafts0);
+    const monthly = c.get('scope')
+      ? [
+          ...allDrafts
+            .filter((i) => i.period_start)
+            .reduce((m, i) => {
+              const k = i.period_start!.slice(0, 7);
+              const v = m.get(k) ?? { month: k, net: 0n, gross: 0n };
+              v.net += BigInt(i.net_cents);
+              v.gross += BigInt(i.gross_cents);
+              return m.set(k, v);
+            }, new Map<string, { month: string; net: bigint; gross: bigint }>())
+            .values(),
+        ].sort((a, b) => b.month.localeCompare(a.month))
+      : monthly0;
     const filtered = monat
       ? allDrafts.filter((i) => (i.period_start ?? '').slice(0, 7) === monat)
       : allDrafts;

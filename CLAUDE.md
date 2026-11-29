@@ -6210,3 +6210,11 @@ Testadresse.
   / `StatFilter.branchId`), Offene Posten, Rechnungsentwürfe, Abwesenheiten, Urlaubsanträge, fehlende Unterlagen,
   „ohne Einsatz“ und Personal-Kennzahlen nur dieser Niederlassung (Kunde bzw. Mitarbeiter, leer = München). Kontostand,
   Eingang und Hinweise bleiben für die ganze Firma (eine GmbH, ein Konto) – Hinweis oben auf der Startseite.
+- 2026-11-29: **Alle Daten nach Niederlassung** (Ahmed: „nicht nur Zahlen, alle Daten“): `branchScope` (services/branches.ts,
+  30 s zwischengespeichert, wird bei jeder Zuordnung geleert) = Kunden, Objekte (eigene oder vom Kunden), Mitarbeitende der
+  gewählten Niederlassung; in `c.get('scope')` gesetzt. Gefiltert: Startseite (alle Karten und Zahlen außer Kontostand und
+  Hinweise/Erinnerungen), Eingang (+ Zahl am Menüpunkt je Niederlassung), Rechnungen (Archiv, Entwürfe, Noch nicht
+  versendet), Offene Posten, Aufgaben (`tasksInBranch`: über Kunde/Objekt/Mitarbeiter/Rechnung/Ausschreibung; ohne Bezug =
+  München), Urlaub (Liste, Kalender, Anträge), Zeiterfassung, Stundenliste & Lohnarten (**Lohnexport dann nur diese
+  Niederlassung**), Arbeitsscheine, Qualität, Geräte, Fehlende Unterlagen, Vertretungen. `inScope(c, rows)` beachtet jetzt
+  auch die Niederlassung. Noch nicht: Auswertungen, Nachunternehmer/Eingangsrechnungen, Bank (eine Firma).

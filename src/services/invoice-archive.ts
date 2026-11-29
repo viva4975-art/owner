@@ -11,6 +11,7 @@ import type { Deps } from './workflow.js';
 
 export interface ArchiveRow {
   id: string;
+  customer_id?: string | null;
   number: string;
   kind: string;
   issue_date: string;
@@ -38,6 +39,8 @@ export async function archiveYear(
   year: number,
   q: string | null = null,
   by: 'leistung' | 'datum' = 'leistung',
+  /** nur Kunden dieser Niederlassung (null = alle) */
+  custIds: Set<string> | null = null,
 ) {
   if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new BusinessError('Jahr ungültig');
   // Mit Suchbegriff über alle Jahre suchen (Ahmed: „man findet die Rechnungen nach Rechnungsnummer nicht“ –
@@ -47,7 +50,7 @@ export async function archiveYear(
   const numLike = `%${(q ?? '').replace(/\s+/g, '').replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
   const inYear = (col: ReturnType<typeof sql>) => (q ? sql`true` : sql`extract(year from ${col}) = ${year}`);
   const rows = await sql<ArchiveRow[]>`
-    select i.id, i.number, i.kind::text, i.issue_date, i.period_start, i.period_end, c.name as customer_name,
+    select i.id, i.customer_id, i.number, i.kind::text, i.issue_date, i.period_start, i.period_end, c.name as customer_name,
            c.customer_no, s.name as site_name, i.net_cents, i.gross_cents, i.due_date,
            (select o.open_cents from app.open_items o where o.invoice_id = i.id and o.open_cents <> 0) as open_cents,
            (select d.status::text from app.invoice_deliveries d where d.invoice_id = i.id
@@ -74,7 +77,7 @@ export async function archiveYear(
              (select string_agg(distinct s.name, ', ') from app.legacy_invoice_lines x join app.sites s on s.id = x.site_id
                where x.invoice_id = l.id) as sites
         from app.legacy_invoices l left join app.customers c on c.id = l.customer_id)
-    select id, number, 'fortytools' as kind, issue_date, ps as period_start, pe as period_end,
+    select id, customer_id, number, 'fortytools' as kind, issue_date, ps as period_start, pe as period_end,
            coalesce(cname, 'Kunde ' || coalesce(customer_no, '?')) as customer_name, coalesce(cno, customer_no, '') as customer_no,
            sites as site_name, net_cents, gross_cents, due_date,
            (select o.open_cents from app.legacy_open_items o where o.invoice_id = l.id) as open_cents,
@@ -87,6 +90,11 @@ export async function archiveYear(
             or coalesce(cno, customer_no, '') ilike ${like} or coalesce(sites, '') ilike ${like}
             or coalesce(customer_reference, '') ilike ${like})`;
   rows.push(...legacy);
+  if (custIds) {
+    const keep = rows.filter((r) => r.customer_id && custIds.has(r.customer_id));
+    rows.length = 0;
+    rows.push(...keep);
+  }
   rows.sort(
     (a, b) => b.month.localeCompare(a.month) || b.number.localeCompare(a.number, 'de', { numeric: true }),
   );

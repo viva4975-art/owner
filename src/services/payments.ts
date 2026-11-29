@@ -44,7 +44,7 @@ export interface LedgerEntry {
 }
 export async function openItemLedger(
   sql: Sql,
-  f: { customerId?: string; q?: string | null; overdueOnly?: boolean } = {},
+  f: { customerId?: string; q?: string | null; overdueOnly?: boolean; custIds?: Set<string> | null } = {},
 ) {
   let items: (OpenItem & { legacy?: boolean })[] = [
     ...(await listOpenItems(sql, f.customerId)),
@@ -54,6 +54,7 @@ export async function openItemLedger(
   if (t)
     items = items.filter((i) => `${i.customer_no} ${i.customer_name} ${i.number}`.toLowerCase().includes(t));
   if (f.overdueOnly) items = items.filter((i) => i.overdue_days > 0);
+  if (f.custIds) items = items.filter((i) => !!i.customer_id && f.custIds!.has(i.customer_id));
   const ids = items.filter((i) => !i.legacy).map((i) => i.invoice_id);
   const lids = items.filter((i) => i.legacy).map((i) => i.invoice_id);
   const [lpays, ladj] = lids.length

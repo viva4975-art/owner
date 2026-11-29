@@ -406,7 +406,12 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
       listEntries(sql, { from: day, to: day }),
     ]);
     const scope = c.get('sites');
-    const shifts = scope ? allShifts.filter((s) => scope.includes(s.plan.site_id)) : allShifts;
+    const brSites = c.get('scope')?.sites;
+    const shifts = scope
+      ? allShifts.filter((s) => scope.includes(s.plan.site_id))
+      : brSites
+        ? allShifts.filter((s) => brSites.has(s.plan.site_id))
+        : allShifts;
     const entries = inScope(c, allEntries);
     const nowHm = new Date().toLocaleTimeString('de-DE', {
       timeZone: 'Europe/Berlin',
@@ -423,7 +428,9 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
       .filter((e) => e.end_at && ['erfasst', 'freigegeben'].includes(e.status))
       .reduce((a, e) => a + netMinutes(e), 0);
     const hol = holidayName(day);
-    const absent = await absentBetween(sql, day, addDays(day, 14), scope);
+    const absent = (await absentBetween(sql, day, addDays(day, 14), scope)).filter(
+      (a) => !c.get('scope') || c.get('scope')!.emp.has(a.employee_id),
+    );
     const head = await viewHead(c, 'tag', day);
     return shell(
       c,

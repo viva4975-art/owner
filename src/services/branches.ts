@@ -44,6 +44,51 @@ export function inBranch(rowBranch: string | null | undefined, selected: string 
   if (!selected) return true;
   return (rowBranch ?? MAIN_BRANCH_ID) === selected;
 }
+/** Was zur gewählten Niederlassung gehört: Kunden, Objekte (eigene oder vom Kunden), Mitarbeitende, Lieferanten ohne Bezug bleiben sichtbar. */
+export interface BranchScope {
+  branch: string;
+  cust: Set<string>;
+  sites: Set<string>;
+  emp: Set<string>;
+}
+const scopeCache = new Map<string, { at: number; v: BranchScope }>();
+export async function branchScope(sql: Sql, branch: string | null): Promise<BranchScope | null> {
+  if (!branch) return null;
+  const hit = scopeCache.get(branch);
+  if (hit && Date.now() - hit.at < 30_000) return hit.v;
+  const [cu, si, em] = await Promise.all([
+    sql<
+      { id: string }[]
+    >`select id from app.customers where coalesce(branch_id, ${MAIN_BRANCH_ID}::uuid) = ${branch}::uuid`,
+    sql<{ id: string }[]>`select s.id from app.sites s join app.customers c on c.id = s.customer_id
+                           where ${sql.unsafe(SITE_BRANCH_SQL)} = ${branch}::uuid`,
+    sql<
+      { id: string }[]
+    >`select id from app.employees where coalesce(branch_id, ${MAIN_BRANCH_ID}::uuid) = ${branch}::uuid`,
+  ]);
+  const v = {
+    branch,
+    cust: new Set(cu.map((r) => r.id)),
+    sites: new Set(si.map((r) => r.id)),
+    emp: new Set(em.map((r) => r.id)),
+  };
+  scopeCache.set(branch, { at: Date.now(), v });
+  return v;
+}
+export function clearScopeCache() {
+  scopeCache.clear();
+}
+/** Filter für Listen: Zeile gehört zur Niederlassung, wenn Kunde, Objekt oder Mitarbeiter dazu gehört. */
+export function rowInBranch(
+  sc: BranchScope | null,
+  r: { customer_id?: string | null; site_id?: string | null; employee_id?: string | null },
+): boolean {
+  if (!sc) return true;
+  if (r.site_id) return sc.sites.has(r.site_id);
+  if (r.customer_id) return sc.cust.has(r.customer_id);
+  if (r.employee_id) return sc.emp.has(r.employee_id);
+  return sc.branch === MAIN_BRANCH_ID;
+}
 /** SQL-Bedingung als Text-Parameter: coalesce(col, main) = selected */
 export const branchOf = (rowBranch: string | null | undefined) => rowBranch ?? MAIN_BRANCH_ID;
 
@@ -463,6 +508,7 @@ export async function applyBranch(
   isNew: boolean,
 ) {
   if (!(BRANCH_TABLES as readonly string[]).includes(table)) return;
+  clearScopeCache();
   let target: string | null | undefined;
   if (formValue === 'auto' || (isNew && !selected && (formValue === undefined || formValue === null))) {
     // „Alle Niederlassungen“ gewählt: nach PLZ/Ort des Datensatzes (Ahmed 29.11.)
@@ -476,4 +522,46 @@ export async function applyBranch(
   regionCache = null;
   await sql`update ${sql('app.' + table)} set branch_id = ${target} where id = ${id}
               and branch_id is distinct from ${target}`;
+}
+
+/** Aufgaben der Niederlassung: über verknüpften Kunden/Objekt/Mitarbeiter/Rechnung/Ausschreibung; ohne Bezug = Hauptsitz. */
+export async function tasksInBranch<T extends { entity_type: string | null; entity_id: string | null }>(
+  sql: Sql,
+  sc: BranchScope | null,
+  tasks: T[],
+): Promise<T[]> {
+  if (!sc) return tasks;
+  const inv = tasks.filter((t) => t.entity_type === 'invoice' && t.entity_id).map((t) => t.entity_id!);
+  const ten = tasks.filter((t) => t.entity_type === 'tender' && t.entity_id).map((t) => t.entity_id!);
+  const [ir, tr] = await Promise.all([
+    inv.length
+      ? sql<
+          { id: string; customer_id: string }[]
+        >`select id, customer_id from app.invoices where id = any(${inv}::uuid[])`
+      : [],
+    ten.length
+      ? sql<
+          { id: string; branch_id: string | null }[]
+        >`select id, branch_id from app.tenders where id = any(${ten}::uuid[])`
+      : [],
+  ]);
+  const invCust = new Map(ir.map((r) => [r.id, r.customer_id]));
+  const tenBr = new Map(tr.map((r) => [r.id, r.branch_id ?? MAIN_BRANCH_ID]));
+  return tasks.filter((t) => {
+    const id = t.entity_id;
+    switch (t.entity_type) {
+      case 'customer':
+        return !!id && sc.cust.has(id);
+      case 'site':
+        return !!id && sc.sites.has(id);
+      case 'employee':
+        return !!id && sc.emp.has(id);
+      case 'invoice':
+        return !!id && sc.cust.has(invCust.get(id) ?? '');
+      case 'tender':
+        return !!id && tenBr.get(id) === sc.branch;
+      default:
+        return sc.branch === MAIN_BRANCH_ID;
+    }
+  });
 }

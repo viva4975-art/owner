@@ -314,7 +314,14 @@ ${sheetTableHtml(s)}${sigHtml}
       sql<{ id: string; name: string }[]>`select id, name from app.wage_levels`,
     ]);
     const levelName = new Map(levels.map((l) => [l.id, l.name]));
-    const emps = filterEmps(all, siteLinks, { from, to, q, art, site });
+    const sc = c.get('scope');
+    const emps = filterEmps(sc ? all.filter((e) => sc.emp.has(e.id)) : all, siteLinks, {
+      from,
+      to,
+      q,
+      art,
+      site,
+    });
     const siteName = sites.find((x) => x.id === site)?.name ?? '';
     const sheets = await Promise.all(
       emps.map(async (e) => {

@@ -1,4 +1,6 @@
 import { vehiclesWithoutRegistration } from '../services/vehicles.js';
+import { applyBranch, canSwitchBranch, inBranch, listBranches } from '../services/branches.js';
+import { BranchField } from './branch-field.js';
 import { accountOverview } from '../services/bank-feed.js';
 import { timeAnomalies } from '../services/time-anomalies.js';
 import { monthlyRevenue } from '../services/statistics.js';
@@ -1576,7 +1578,7 @@ export function registerModuleRoutes(ctx: Ctx) {
       'Mitarbeiter',
       'personal',
       <EmployeeList
-        rows={rows}
+        rows={rows.filter((e) => inBranch(e.branch_id, c.get('branch') ?? null))}
         status={status}
         q={q}
         tag={tag}
@@ -1934,6 +1936,14 @@ export function registerModuleRoutes(ctx: Ctx) {
       <EmployeeForm
         wageLevels={wageLevels}
         id={id}
+        branchField={
+          <BranchField
+            branches={canSwitchBranch(c.get('user').role) ? await listBranches(sql) : []}
+            value={data?.employee.branch_id}
+            selected={c.get('branch')}
+            isNew={!data}
+          />
+        }
         bogenId={bogen ? bogenId : undefined}
         e={
           data?.employee ?? {
@@ -2043,7 +2053,16 @@ export function registerModuleRoutes(ctx: Ctx) {
       );
     if (['teilzeit', 'minijob'].includes(parsed.data.employment_type) && !parsed.data.weekly_hours)
       throw new BusinessError('Bitte die Wochenstunden angeben (Teilzeit/Minijob).');
+    const wasNew = (await sql`select 1 from app.employees where id = ${id}`).length === 0;
     await saveEmployee(sql, id, parsed.data, c.get('actor'));
+    await applyBranch(
+      sql,
+      'employees',
+      id,
+      typeof flat.branch_id === 'string' ? flat.branch_id : undefined,
+      c.get('branch') ?? null,
+      wasNew,
+    );
     // Aus dem Personalbogen angelegt: Fotos der Unterlagen in die Personalakte, Bogen erledigt
     const bogen = typeof flat.bogen === 'string' && /^[0-9a-f-]{36}$/.test(flat.bogen) ? flat.bogen : null;
     if (bogen) {

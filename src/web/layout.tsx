@@ -1680,6 +1680,7 @@ export const MENU: { key: string; label: string; href?: string; items?: MenuEntr
       { label: 'Lohn & DATEV', href: '/datev' },
       { label: 'Dokumente', href: '/transfer/dokumenteneingang', sep: true },
       { label: 'Briefe', href: '/verwaltung/briefe' },
+      { label: 'Niederlassungen', href: '/niederlassungen' },
       { label: 'Eigen-Compliance', href: '/eigen-compliance' },
       { label: 'App installieren (QR-Aushang)', href: '/app-aushang' },
       { label: 'Importe', href: '/transfer/import', sep: true },
@@ -1889,6 +1890,7 @@ const NUI_GROUPS: NuiGroup[] = [
       { label: 'Lohn & DATEV', href: '/datev' },
       { label: 'Dokumente', href: '/transfer/dokumenteneingang' },
       { label: 'Briefe', href: '/verwaltung/briefe' },
+      { label: 'Niederlassungen', href: '/niederlassungen' },
       { label: 'Eigen-Compliance', href: '/eigen-compliance' },
       { label: 'App installieren (QR-Aushang)', href: '/app-aushang' },
       { label: 'Importe', href: '/transfer/import' },
@@ -2081,6 +2083,9 @@ export const Layout: FC<{
   uiNew?: boolean;
   /** Anzahl offener Einträge im Eingang (Zahl am Menüpunkt) */
   inbox?: number;
+  /** Niederlassungen zum Wechseln (nur Büro-Rollen) und die gewählte (null = alle) */
+  branches?: { id: string; name: string }[];
+  branch?: string | null;
   flash?: { ok?: string | undefined; err?: string | undefined };
   children?: Child;
 }> = ({
@@ -2096,6 +2101,8 @@ export const Layout: FC<{
   path,
   uiNew,
   inbox,
+  branches,
+  branch,
   flash,
   children,
 }) => {
@@ -2312,6 +2319,40 @@ export const Layout: FC<{
                 )}
                 <div class="right">
                   {bare && env !== 'live' && <span class="env">{env === 'test' ? 'TEST' : 'LOKAL'}</span>}
+                  {user && branches && branches.length > 1 && (
+                    <details class="dd brsw">
+                      <summary
+                        class={`btn sm sec${branch ? ' br-on' : ''}`}
+                        title="Niederlassung wechseln – Listen zeigen dann nur diese Niederlassung"
+                      >
+                        <Icon name="pin" size={15} />{' '}
+                        <span>{branches.find((b) => b.id === branch)?.name ?? 'Alle Niederlassungen'}</span> ▾
+                      </summary>
+                      <div class="menu">
+                        {[{ id: '', name: 'Alle Niederlassungen' }, ...branches].map((b) => (
+                          <form method="post" action="/niederlassung/wechseln">
+                            <input type="hidden" name="branch" value={b.id} />
+                            <input type="hidden" name="zurueck" value={path ?? '/'} />
+                            <button
+                              class="btn ghost"
+                              style="width:100%;justify-content:flex-start"
+                              aria-current={(branch ?? '') === b.id ? 'true' : undefined}
+                            >
+                              {(branch ?? '') === b.id ? '✓ ' : ''}
+                              {b.name}
+                            </button>
+                          </form>
+                        ))}
+                        <a
+                          class="btn ghost"
+                          style="width:100%;justify-content:flex-start"
+                          href="/niederlassungen"
+                        >
+                          Niederlassungen & Aufbau …
+                        </a>
+                      </div>
+                    </details>
+                  )}
                   {user && (
                     <a
                       class="btn sm sec mytime"

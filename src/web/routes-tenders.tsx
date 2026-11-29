@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { applyBranch, inBranch } from '../services/branches.js';
 import { parseEuro } from '../domain/money/money.js';
 import { BusinessError } from '../services/errors.js';
 import { assigneeOptions } from '../services/crm.js';
@@ -90,7 +91,8 @@ export function registerTenderRoutes({ app, deps, page, back }: Ctx) {
     const v = c.req.query('ansicht');
     const view = v === 'abgeschlossen' || v === 'alle' || v === 'abgegeben' ? v : 'aktiv';
     const q = c.req.query('q') ?? '';
-    const [rows, events, counts] = await Promise.all([
+    const br = c.get('branch') ?? null;
+    const [rowsAll, events, counts] = await Promise.all([
       listTenders(sql, { view, q }),
       upcomingEvents(sql, 21),
       sql<{ aktiv: number; abg: number; zu: number; won: number; lost: number }[]>`
@@ -102,6 +104,13 @@ export function registerTenderRoutes({ app, deps, page, back }: Ctx) {
           from app.tenders`,
     ]);
     const k = counts[0]!;
+    const rows = rowsAll.filter((t) =>
+      inBranch(
+        (t as { branch_id?: string | null }).branch_id ??
+          (t as { customer_branch_id?: string | null }).customer_branch_id,
+        br,
+      ),
+    );
     return page(
       c,
       'Ausschreibungen',
@@ -528,6 +537,7 @@ export function registerTenderRoutes({ app, deps, page, back }: Ctx) {
     const id = c.req.param('id');
     const b = await c.req.parseBody({ all: true });
     const v = str(b, 'version');
+    const wasNew = !(await getTender(sql, id));
     try {
       const est = str(b, 'estimated');
       await saveTender(
@@ -564,6 +574,7 @@ export function registerTenderRoutes({ app, deps, page, back }: Ctx) {
         },
         c.get('actor'),
       );
+      await applyBranch(sql, 'tenders', id, undefined, c.get('branch') ?? null, wasNew);
     } catch (e) {
       if (e instanceof BusinessError) return back(c, `/ausschreibungen/${id}`, { fehler: e.message });
       throw e;

@@ -6165,3 +6165,23 @@ Testadresse.
   „Allgemein“-Objekten bzw. wenn befüllt; im PDF steht dann „Einsatzort“ statt der Objektanschrift. Kopie behält den
   Einsatzort nur am selben Objekt. Mitarbeiter-Häkchen gibt es dort nur für dem „Allgemein“-Objekt zugeordnete Leute –
   Regiestunden mit Namen gehen wie immer.
+- 2026-11-29: **Niederlassungen + Aufbau Stuttgart** (Ahmed: „in der App alles gleich, mit Wechsel zur Niederlassung, nur
+  Admin/Büro, nicht Objektleitung – damit wir Akquise usw. dort eintragen“): Tabelle `app.branches` (München = Hauptsitz,
+  Stuttgart Königstr. 5, Region BW; Migration `20270215000001`), `branch_id` an Kunden, Objekten, Mitarbeitenden, Akquise,
+  Ausschreibungen (leer = München; Objekt leer = wie Kunde). Eine Firma: Rechnungen, Nummernkreise, Buchhaltung, DATEV
+  bleiben gemeinsam. **Wechsel oben in der Kopfzeile** („Alle Niederlassungen / München / Stuttgart“, je Benutzer in
+  `user_prefs.branch_id`, nur Admin/Buchhaltung/Personal; Objektleitung sieht ihn nicht und bleibt auf ihre Objekte
+  begrenzt). Mit gewählter Niederlassung zeigen Kunden, Objekte (+ CSV, Serienbrief), Mitarbeiter, Akquise (+ CSV),
+  Angebote, Ausschreibungen und die Planungstafel nur diese; neue Einträge landen dort. Feld „Niederlassung“ in Kunde,
+  Objekt („wie Kunde“), Mitarbeiter, Akquise (`BranchField`, `applyBranch` in `src/services/branches.ts`).
+  **Feiertage je Bundesland:** Objekte einer BW-Niederlassung ohne Mariä Himmelfahrt (`holidayName(date, region)`,
+  `siteRegions`) in Einsatzplanung, Lohnarten/Feiertagslohn und Zuschlägen. **Verwaltung → Niederlassungen**
+  (`/niederlassungen`, `routes-branches.tsx`): je Standort Vertragsumsatz/Monat (laufende Pauschalen), Kunden, Objekte,
+  Mitarbeitende, Akquise, offene Angebote/Ausschreibungen; Stuttgart-Seite mit **Phase 1–5 nach Vertragsumsatz**
+  (0–10 T / 10–30 T / 30–80 T / 80–200 T / ab 200 T € je Monat) und **100-Tage-Plan** (19 Schritte aus dem Masterplan,
+  gekürzt; abhaken, Zuständig/Frist/Notiz, eigene Schritte; `app.branch_plan_items`). Noch nicht: Schulferien BW,
+  Auswertungen/Nachkalkulation/Budget je Niederlassung (zeigen weiter alles), Angebots-Statistik je Niederlassung.
+  **Risiken:** eigene Betriebsnummer für die Betriebsstätte Stuttgart (§ 18i SGB IV), Gewerbeanmeldung, Gewerbesteuer-
+  Zerlegung (§ 28 GewStG), BG-Meldung; Kaltakquise nur nach § 7 UWG (keine Werbe-Mails ohne Einwilligung). Fund nebenbei:
+  Prüfsumme von `20270213000001` war ein Zwischenstand (Datei seit Commit unverändert) → korrigiert. Test
+  `branches.db.test.ts`.

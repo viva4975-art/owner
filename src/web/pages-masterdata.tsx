@@ -476,7 +476,12 @@ const TextBox: FC<{ name: string; label: string; value: string | null | undefine
   </div>
 );
 
-export const CustomerForm: FC<{ id: string; c: Partial<Customer>; isNew: boolean }> = ({ id, c, isNew }) => (
+export const CustomerForm: FC<{ id: string; c: Partial<Customer>; isNew: boolean; branchField?: Child }> = ({
+  id,
+  c,
+  isNew,
+  branchField,
+}) => (
   <form
     method="post"
     action={`/kunden/${id}`}
@@ -492,6 +497,7 @@ export const CustomerForm: FC<{ id: string; c: Partial<Customer>; isNew: boolean
       <Field name="street" label="Straße *" value={c.street} required />
       <Field name="postal_code" label="PLZ *" value={c.postal_code} required />
       <Field name="city" label="Ort *" value={c.city} required />
+      {branchField && <div>{branchField}</div>}
       <div>
         <label for="status">Status</label>
         <select id="status" name="status">
@@ -1189,7 +1195,8 @@ export const SiteForm: FC<{
   customers: Customer[];
   isNew: boolean;
   managers?: { id: string; name: string }[];
-}> = ({ id, s, customers, isNew, managers }) => (
+  branchField?: Child;
+}> = ({ id, s, customers, isNew, managers, branchField }) => (
   <form
     method="post"
     action={`/objekte/${id}`}
@@ -1210,6 +1217,7 @@ export const SiteForm: FC<{
         </select>
       </div>
       <Field name="site_no" label="Objektnummer *" value={s.site_no} required />
+      {branchField && <div>{branchField}</div>}
       {managers && (
         <div>
           <label for="manager_user_id">Objektleitung</label>

@@ -8,6 +8,7 @@ import {
   surchargeMinutes,
 } from '../domain/time/surcharges.js';
 import { addDays, holidayName, isoWeekday } from '../domain/time/holidays.js';
+import { siteRegions } from './branches.js';
 import { listAbsenceHours } from './absences.js';
 import { BusinessError } from './errors.js';
 import { breakRange, listEntries, plannedShifts } from './time.js';
@@ -246,6 +247,8 @@ export async function payrollMonth(
   opts: { cutoff?: string | null; fillPlan?: boolean } = {},
 ): Promise<PayrollRow[]> {
   const { from, to } = monthRange(month);
+  // Feiertage je Bundesland des Objekts (Stuttgart = BW ohne Mariä Himmelfahrt, Ahmed 29.11.)
+  const regions = await siteRegions(sql);
   // „Ist, sonst Plan“ (Ahmed 28.10.): je Einsatz die erfasste Zeit, fehlt sie (noch nicht bestätigt, Nachtrag offen,
   // läuft, Zukunft) die geplante Zeit; ohne Einsatz nur erfasste Zeiten. Ersetzt den Stichtag.
   const fillPlan = !!opts.fillPlan;
@@ -475,6 +478,7 @@ export async function payrollMonth(
         null,
         f.holidayWork ? rates : nightOnly,
         e.regular_sunday_work,
+        regions.get(f.site_id ?? ''),
       );
       for (const k of SURCHARGES) m[k] += sm[k];
     }
@@ -489,7 +493,7 @@ export async function payrollMonth(
         continue;
       }
       const covered = holidayCovered(e.id, t.site_id, t.work_date);
-      if (!covered && holidayName(t.work_date)) {
+      if (!covered && holidayName(t.work_date, regions.get(t.site_id ?? ''))) {
         // Feiertag ohne festgelegte Feiertagsarbeit: Feiertagslohn statt Arbeit + Zuschlag. Steht dafür ein Einsatz im
         // Plan, zählt dessen Zeit (oben), sonst die erfasste Zeit.
         const key = `${e.id}|${t.work_date}`;
@@ -510,10 +514,19 @@ export async function payrollMonth(
         br?.to ?? null,
         covered ? rates : nightOnly,
         e.regular_sunday_work,
+        regions.get(t.site_id ?? ''),
       );
       for (const k of SURCHARGES) m[k] += sm[k];
       if (!covered) {
-        const full = surchargeMinutes(t.start_at, t.end_at, br?.from ?? null, br?.to ?? null, rates, false);
+        const full = surchargeMinutes(
+          t.start_at,
+          t.end_at,
+          br?.from ?? null,
+          br?.to ?? null,
+          rates,
+          false,
+          regions.get(t.site_id ?? ''),
+        );
         uncovered += full.sonntag + full.feiertag + full.feiertag_hoch;
       }
     }

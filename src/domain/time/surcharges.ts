@@ -1,4 +1,4 @@
-import { addDays, easterSunday, holidayName, isoWeekday } from './holidays.js';
+import { addDays, easterSunday, type HolidayRegion, holidayName, isoWeekday } from './holidays.js';
 
 /*
  * Zuschlagsstunden nach Rahmentarifvertrag Gebäudereinigung (RTV vom 31.10.2019, § 10, allgemeinverbindlich):
@@ -66,6 +66,7 @@ export function surchargeMinutes(
   breakTo: Date | null,
   rates: SurchargeRates = DEFAULT_RATES,
   regular = false,
+  region: HolidayRegion = 'BY',
 ): Record<SurchargeKind, number> {
   const out: Record<SurchargeKind, number> = { nacht: 0, sonntag: 0, feiertag: 0, feiertag_hoch: 0 };
   const s = Math.floor(start.getTime() / 60000) * 60000;
@@ -84,7 +85,7 @@ export function surchargeMinutes(
     let d = dayCache.get(date);
     if (!d) {
       const high = isHighHoliday(date);
-      d = { high, holiday: !high && !!holidayName(date), sunday: isoWeekday(date) === 7 };
+      d = { high, holiday: !high && !!holidayName(date, region), sunday: isoWeekday(date) === 7 };
       dayCache.set(date, d);
     }
     const night =

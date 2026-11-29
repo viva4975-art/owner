@@ -4,6 +4,7 @@ import { stripGreeting } from '../domain/letter/greeting.js';
 import { customerGreeting } from './letters.js';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import type { Sql } from '../db/client.js';
+import { MAIN_BRANCH_ID } from './branches.js';
 import { formatDateDe, todayBerlin } from '../domain/invoice/calc.js';
 import { BusinessError } from './errors.js';
 import { buildBuyerSnapshot, type Customer, getCustomer, getSeller } from './masterdata.js';
@@ -34,6 +35,8 @@ export interface CustomerFilter {
   status: CustomerStatus | null;
   letter: string | null;
   q: string | null;
+  /** Niederlassung (null/fehlt = alle) */
+  branch?: string | null;
 }
 
 /** Ehemalig = inaktiv (egal ob vorher Kunde oder Interessent). */
@@ -42,7 +45,9 @@ export async function filteredCustomers(sql: Sql, f: CustomerFilter) {
     select c.*, (select count(*)::int from app.sites s where s.customer_id = c.id) as site_count,
            coalesce((select sum(o.open_cents) from app.open_items o where o.customer_id = c.id), 0)::bigint as open_cents,
            case when not c.active then 'ehemalig' else c.status end as list_status
-      from app.customers c order by lower(c.name)`;
+      from app.customers c
+     where (${!f.branch} or coalesce(c.branch_id, ${MAIN_BRANCH_ID}::uuid) = ${f.branch ?? MAIN_BRANCH_ID}::uuid)
+     order by lower(c.name)`;
   const counts: Record<CustomerStatus, number> = { kunde: 0, interessent: 0, ehemalig: 0 };
   for (const c of all) counts[c.list_status]++;
   const t = f.q?.trim().toLowerCase() ?? '';

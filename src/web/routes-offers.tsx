@@ -1,4 +1,5 @@
 import type { Cents, Quantity } from '../domain/money/money.js';
+import { inBranch } from '../services/branches.js';
 import { randomUUID } from 'node:crypto';
 import { todayBerlin } from '../domain/invoice/calc.js';
 import { addDays } from '../domain/time/holidays.js';
@@ -45,10 +46,18 @@ export function registerOfferRoutes({ app, deps, page, back }: Ctx) {
   app.get('/angebote', async (c) => {
     const zr = (c.req.query('zeitraum') ?? '12m') as OfferPeriod;
     const period: OfferPeriod = zr in OFFER_PERIODS ? zr : '12m';
-    const [all, stats] = await Promise.all([
+    const br = c.get('branch') ?? null;
+    const [allRaw, stats, custBr] = await Promise.all([
       listOffers(sql),
       offerStats(sql, offerPeriodRange(period, todayBerlin())),
+      br
+        ? sql<{ id: string; b: string | null }[]>`
+            select o.id, coalesce(s.branch_id, c.branch_id) as b from app.offers o
+              join app.customers c on c.id = o.customer_id left join app.sites s on s.id = o.site_id`
+        : Promise.resolve([] as { id: string; b: string | null }[]),
     ]);
+    const obr = new Map(custBr.map((x) => [x.id, x.b]));
+    const all = br ? allRaw.filter((o) => inBranch(obr.get(o.id), br)) : allRaw;
     const view = c.req.query('ansicht');
     const status = c.req.query('status');
     let rows = [...all];

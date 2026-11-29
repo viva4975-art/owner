@@ -941,7 +941,8 @@ export const EmployeeForm: FC<{
   isNew: boolean;
   wageLevels?: WageLevel[];
   bogenId?: string | undefined;
-}> = ({ id, e, priv, isNew, wageLevels = [], bogenId }) => (
+  branchField?: Child;
+}> = ({ id, e, priv, isNew, wageLevels = [], bogenId, branchField }) => (
   <form
     method="post"
     action={`/personal/${id}`}
@@ -970,6 +971,7 @@ export const EmployeeForm: FC<{
       <Field name="mobile" label="Mobil" value={e.mobile} />
       <Field name="email" label="E-Mail" type="email" value={e.email} />
       <Field name="email_private" label="Weitere E-Mail" type="email" value={e.email_private} />
+      {branchField && <div>{branchField}</div>}
       <div>
         <label for="tag-in">Tags</label>
         <div class="chipin" data-chips="tags">

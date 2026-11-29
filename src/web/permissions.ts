@@ -12,6 +12,8 @@ const RULES: [RegExp, Role[]][] = [
   [/^\/(anmelden|abmelden|konto|static|health|m)(\/|$)/, ALL],
   // Suche oben für alle; Treffer werden je Rolle gefiltert (Objektleitung nur eigene Objekte, siehe searchFor)
   [/^\/suche(\.json)?$/, ALL],
+  // Niederlassungen: Wechsel und Aufbau-Seite nur Büro-Rollen (nicht Objektleitung, Ahmed 29.11.)
+  [/^\/niederlassung(en)?(\/|$)/, ['admin', 'buchhaltung', 'personal']],
   [/^\/benutzer(\/|$)/, ['admin']],
   [/^\/einstellungen\/firma(\/|$)/, ['admin']],
   [/^\/einstellungen\/nummernkreise(\/|$)/, ['admin']],

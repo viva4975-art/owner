@@ -1,4 +1,6 @@
 import { AddressBlock } from './address-block.js';
+import { applyBranch, canSwitchBranch, listBranches } from '../services/branches.js';
+import { BranchField } from './branch-field.js';
 import {
   AttendanceForm,
   attendancePdfForCustomer,
@@ -146,6 +148,8 @@ const versionOf = (v: unknown) => (typeof v === 'string' && v !== '' ? Number(v)
 
 /** Netto-Umsatz je Monat der letzten 16 Monate (ausgestellte Belege inkl. Storno). */
 export function registerMasterdataRoutes(ctx: Ctx) {
+  const branchesFor = async (c: Context<AppEnv>) =>
+    canSwitchBranch(c.get('user').role) ? listBranches(ctx.deps.sql) : [];
   const { app, deps, page, back, shells } = ctx;
   const { sql } = deps;
 
@@ -163,7 +167,7 @@ export function registerMasterdataRoutes(ctx: Ctx) {
   };
 
   app.get('/kunden', async (c) => {
-    const filter = customerFilter((k) => c.req.query(k));
+    const filter = { ...customerFilter((k) => c.req.query(k)), branch: c.get('branch') ?? null };
     const { rows, counts, total } = await filteredCustomers(sql, filter);
     const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
     const pageNo = Math.min(pages, Math.max(1, Number(c.req.query('seite') ?? 1) || 1));
@@ -193,10 +197,10 @@ export function registerMasterdataRoutes(ctx: Ctx) {
   });
 
   app.get('/kunden/export.csv', async (c) => {
-    const { rows } = await filteredCustomers(
-      sql,
-      customerFilter((k) => c.req.query(k)),
-    );
+    const { rows } = await filteredCustomers(sql, {
+      ...customerFilter((k) => c.req.query(k)),
+      branch: c.get('branch') ?? null,
+    });
     return new Response(customersCsv(rows), {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
@@ -209,7 +213,7 @@ export function registerMasterdataRoutes(ctx: Ctx) {
   app.post('/kunden/serienbrief', async (c) => {
     const b = await c.req.parseBody({ all: true });
     const filter = customerFilter((k) => str(b, k) ?? undefined);
-    const { rows } = await filteredCustomers(sql, filter);
+    const { rows } = await filteredCustomers(sql, { ...filter, branch: c.get('branch') ?? null });
     try {
       const pdf = await customerSerialLetter(deps, uploadConfig(ctx), {
         runId: str(b, 'run') ?? randomUUID(),
@@ -462,6 +466,14 @@ export function registerMasterdataRoutes(ctx: Ctx) {
           }
         }
         isNew={!cust}
+        branchField={
+          <BranchField
+            branches={await branchesFor(c)}
+            value={cust?.branch_id}
+            selected={c.get('branch')}
+            isNew={!cust}
+          />
+        }
       />
     );
     if (!cust) {
@@ -508,8 +520,17 @@ export function registerMasterdataRoutes(ctx: Ctx) {
       }),
     );
     if (!parsed.success) throw new BusinessError(parsed.error.issues.map((i) => i.message).join('\n'));
+    const wasNew = !(await getCustomer(sql, id));
     try {
       await saveCustomer(sql, id, parsed.data, c.get('actor'), versionOf(body.version));
+      await applyBranch(
+        sql,
+        'customers',
+        id,
+        typeof body.branch_id === 'string' ? body.branch_id : undefined,
+        c.get('branch') ?? null,
+        wasNew,
+      );
     } catch (err) {
       if ((err as { code?: string }).code === '23505')
         throw new BusinessError('Kundennummer ist bereits vergeben');
@@ -1939,7 +1960,7 @@ export function registerMasterdataRoutes(ctx: Ctx) {
   const siteFilter = parseSiteFilter;
 
   app.get('/objekte', async (c) => {
-    const filter = siteFilter((k) => c.req.query(k));
+    const filter = { ...siteFilter((k) => c.req.query(k)), branch: c.get('branch') ?? null };
     const { rows, counts, total } = await filteredSites(sql, c.get('sites'), filter);
     const pages = Math.max(1, Math.ceil(rows.length / SITE_PAGE_SIZE));
     const pageNo = Math.min(pages, Math.max(1, Number(c.req.query('seite') ?? 1) || 1));
@@ -1984,11 +2005,10 @@ export function registerMasterdataRoutes(ctx: Ctx) {
   });
 
   app.get('/objekte/export.csv', async (c) => {
-    const { rows } = await filteredSites(
-      sql,
-      c.get('sites'),
-      siteFilter((k) => c.req.query(k)),
-    );
+    const { rows } = await filteredSites(sql, c.get('sites'), {
+      ...siteFilter((k) => c.req.query(k)),
+      branch: c.get('branch') ?? null,
+    });
     return new Response(sitesCsv(rows), {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
@@ -2240,6 +2260,15 @@ export function registerMasterdataRoutes(ctx: Ctx) {
         customers={customers}
         isNew={!s}
         managers={await managers(sql)}
+        branchField={
+          <BranchField
+            branches={await branchesFor(c)}
+            value={s?.branch_id ?? null}
+            selected={c.get('branch')}
+            isNew={!s}
+            site
+          />
+        }
       />
     );
     if (!s) {
@@ -2340,8 +2369,17 @@ export function registerMasterdataRoutes(ctx: Ctx) {
     const body = await c.req.parseBody();
     const parsed = siteInput.safeParse(body);
     if (!parsed.success) throw new BusinessError(parsed.error.issues.map((i) => i.message).join('\n'));
+    const wasNew = !(await getSite(sql, id));
     try {
       await saveSite(sql, id, parsed.data, c.get('actor'), versionOf(body.version));
+      await applyBranch(
+        sql,
+        'sites',
+        id,
+        typeof body.branch_id === 'string' ? body.branch_id : undefined,
+        c.get('branch') ?? null,
+        wasNew,
+      );
     } catch (err) {
       if ((err as { code?: string }).code === '23505')
         throw new BusinessError('Objektnummer ist bereits vergeben');

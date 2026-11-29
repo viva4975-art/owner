@@ -1,4 +1,5 @@
 import { Icon } from './icons.js';
+import { inBranch } from '../services/branches.js';
 import { randomUUID } from 'node:crypto';
 import type { FC } from 'hono/jsx';
 import { todayBerlin } from '../domain/invoice/calc.js';
@@ -180,18 +181,23 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
     const group = q.gruppe ?? '';
     const selected = new Set(arr(c.req.queries() as Record<string, string[]>, 'ma'));
     const scope = c.get('sites');
-    const [allShifts, emps, sites, absences] = await Promise.all([
+    const br = c.get('branch') ?? null;
+    const [allShiftsRaw, empsRaw, sites, absences] = await Promise.all([
       plannedShifts(sql, { from: r.from, to: r.to, includeOpen: true }),
       listEmployees(sql, { plannable: true }),
-      sql<SiteInfo[]>`
+      sql<(SiteInfo & { branch_id: string | null })[]>`
         select s.id, s.street, s.postal_code, s.city, c.name as customer_name, m.name as manager,
-               m.phone as manager_phone
+               m.phone as manager_phone, coalesce(s.branch_id, c.branch_id) as branch_id
           from app.sites s join app.customers c on c.id = s.customer_id
           left join app.manager_contacts m on m.user_id = s.manager_user_id`,
       sql<{ employee_id: string; kind: AbsenceKind; start_date: string; end_date: string }[]>`
         select employee_id, kind, start_date, end_date from app.absences
          where status = 'genehmigt' and start_date <= ${r.to} and end_date >= ${r.from}`,
     ]);
+    // Niederlassung oben gewählt (Ahmed 29.11.): nur deren Mitarbeitende und Einsätze an deren Objekten
+    const brSites = new Set(sites.filter((x) => inBranch(x.branch_id, br)).map((x) => x.id));
+    const emps = br ? empsRaw.filter((e) => inBranch(e.branch_id, br)) : empsRaw;
+    const allShifts = br ? allShiftsRaw.filter((x) => brSites.has(x.plan.site_id)) : allShiftsRaw;
     // Filter Kunde/Objekt (Ahmed 24.11.)
     const siteOpts = (
       await sql<

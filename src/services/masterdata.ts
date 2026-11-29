@@ -45,6 +45,8 @@ export async function getSeller(sql: Sql): Promise<SellerSnapshot> {
 // ---------------------------------------------------------------------------
 
 export interface Customer {
+  /** Niederlassung, leer = Hauptsitz */
+  branch_id?: string | null;
   id: string;
   customer_no: string;
   name: string;
@@ -265,6 +267,8 @@ export async function saveCustomer(
 // ---------------------------------------------------------------------------
 
 export interface Site {
+  /** Niederlassung, leer = wie Kunde */
+  branch_id?: string | null;
   id: string;
   customer_id: string;
   site_no: string;

@@ -40,6 +40,8 @@ export interface Prospect {
   city: string | null;
   /** eingetragene Region; leer = aus dem Ort erkannt (regionOf) */
   region: string | null;
+  /** Niederlassung, leer = Hauptsitz */
+  branch_id: string | null;
   source: string | null;
   object: string | null;
   status: ProspectStatus;
@@ -374,7 +376,7 @@ export interface ProspectImportResult {
 export async function importProspects(
   sql: Sql,
   rows: string[][],
-  opts: { update: boolean },
+  opts: { update: boolean; branch?: string | null },
   actor: string,
 ): Promise<ProspectImportResult> {
   const hi = rows.findIndex((r) => r.some((c) => HEADERS[norm(c)] === 'company'));
@@ -457,6 +459,7 @@ export async function importProspects(
     };
     try {
       await saveProspect(sql, id, input, actor);
+      if (!ex && opts.branch) await sql`update app.prospects set branch_id = ${opts.branch} where id = ${id}`;
       const note = get(r, 'note');
       if (note && !ex)
         await addActivity(

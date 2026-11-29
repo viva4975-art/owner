@@ -1,4 +1,5 @@
 import type { Sql } from '../db/client.js';
+import { MAIN_BRANCH_ID } from './branches.js';
 import { toCsv } from './reports.js';
 
 /*
@@ -16,6 +17,8 @@ export interface SiteFilter {
   q: string | null;
   sort: SiteSort;
   desc: boolean;
+  /** Niederlassung (null/fehlt = alle) */
+  branch?: string | null;
 }
 
 export interface SiteListRow {
@@ -63,7 +66,8 @@ export async function filteredSites(sql: Sql, scope: string[] | null, f: SiteFil
       from app.sites s
       join app.customers c on c.id = s.customer_id
       left join app.manager_contacts p on p.user_id = s.manager_user_id
-     where (${scope === null} or s.id = any(${scope ?? []}::uuid[]))`;
+     where (${scope === null} or s.id = any(${scope ?? []}::uuid[]))
+       and (${!f.branch} or coalesce(s.branch_id, c.branch_id, ${MAIN_BRANCH_ID}::uuid) = ${f.branch ?? MAIN_BRANCH_ID}::uuid)`;
   const counts = { aktiv: all.filter((s) => s.active).length, inaktiv: all.filter((s) => !s.active).length };
   const t = f.q?.trim().toLowerCase() ?? '';
   const first = (n: string) =>

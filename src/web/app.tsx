@@ -76,6 +76,7 @@ import { registerTenderRoutes } from './routes-tenders.js';
 import { registerCashbookRoutes } from './routes-cashbook.js';
 import { registerLegacyRoutes } from './routes-legacy.js';
 import { registerProspectRoutes } from './routes-prospects.js';
+import { registerBranchRoutes } from './routes-branches.js';
 import { registerApplicantRoutes } from './routes-applicants.js';
 import { registerPublicJobRoutes } from './routes-public-jobs.js';
 import { registerGlassRoutes } from './routes-glass.js';
@@ -98,11 +99,20 @@ import { registerMyTimeRoutes } from './routes-my-time.js';
 import { registerQmTeamRoutes } from './routes-qm-team.js';
 import { registerOlAppRoutes } from './routes-ol-app.js';
 import { expandAddressBlocks } from './address-block.js';
+import { canSwitchBranch, listBranches } from '../services/branches.js';
 
 export const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
 export type AppEnv = {
-  Variables: { actor: string; user: User; sites: string[] | null; menuTop?: boolean; uiNew?: boolean };
+  Variables: {
+    actor: string;
+    user: User;
+    sites: string[] | null;
+    menuTop?: boolean;
+    uiNew?: boolean;
+    /** gewählte Niederlassung (null = alle); nur Büro-Rollen, Objektleitung immer null */
+    branch?: string | null;
+  };
 };
 
 /** Objektleitung: nur eigene Objekte. Wirft 403, wenn das Objekt nicht dazugehört. */
@@ -386,8 +396,8 @@ export function createApp(deps: Deps) {
     c.set('actor', user.login);
     const [[pref], sites] = await Promise.all([
       sql<
-        { menu_pos: string | null; ui: string | null }[]
-      >`select menu_pos, ui from app.user_prefs where user_id = ${user.id}`,
+        { menu_pos: string | null; ui: string | null; branch_id: string | null }[]
+      >`select menu_pos, ui, branch_id from app.user_prefs where user_id = ${user.id}`,
       managedSites(sql, user),
     ]);
     // Menü oben ist Standard (Ahmed 12.10.), „links“ nur, wenn im Konto so gewählt
@@ -395,6 +405,7 @@ export function createApp(deps: Deps) {
     // Neue Oberfläche ist Standard (Ahmed 13.11.), „bisherige“ unter Mein Konto → Darstellung
     c.set('uiNew', pref?.ui !== 'alt');
     c.set('sites', sites);
+    c.set('branch', canSwitchBranch(user.role) ? (pref?.branch_id ?? null) : null);
     if (!canAccess(user.role, path)) {
       return page(
         c,
@@ -495,6 +506,7 @@ export function createApp(deps: Deps) {
   ) {
     const u = c.get('user') as User | undefined;
     // Zahl am Menüpunkt „Eingang“ (nur neue Oberfläche, am PC)
+    const branches = u && canSwitchBranch(u.role) ? await listBranches(deps.sql).catch(() => []) : [];
     const inbox =
       u && c.get('uiNew') && !inAppFrame(c) ? await inboxCount(deps, c).catch(() => 0) : undefined;
     return c.html(
@@ -511,6 +523,12 @@ export function createApp(deps: Deps) {
             menuTop={c.get('menuTop') ?? false}
             uiNew={c.get('uiNew') ?? false}
             {...(inbox !== undefined ? { inbox } : {})}
+            {...(branches.length > 1
+              ? {
+                  branches: branches.map((b) => ({ id: b.id, name: b.name })),
+                  branch: c.get('branch') ?? null,
+                }
+              : {})}
             flash={{ ok: c.req.query('ok'), err: c.req.query('fehler') }}
           >
             {body}
@@ -726,6 +744,7 @@ export function createApp(deps: Deps) {
   registerCashbookRoutes(ctx);
   registerLegacyRoutes(ctx);
   registerProspectRoutes(ctx);
+  registerBranchRoutes(ctx);
   registerApplicantRoutes(ctx);
   registerGlassRoutes(ctx);
   registerGarageRoutes(ctx);

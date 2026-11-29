@@ -63,8 +63,12 @@ export function holidaysBavaria(year: number, opts: { assumption?: boolean } = {
   return m;
 }
 
-export function holidayName(date: string): string | undefined {
-  return holidaysBavaria(Number(date.slice(0, 4))).get(date);
+/** Bundesland für Feiertage: BY = Bayern (mit Mariä Himmelfahrt), BW = Baden-Württemberg (ohne). */
+export type HolidayRegion = 'BY' | 'BW';
+
+/** Feiertag am Tag (Bayern; BW = Bayern ohne Mariä Himmelfahrt – sonst gleiche gesetzliche Feiertage). */
+export function holidayName(date: string, region: HolidayRegion = 'BY'): string | undefined {
+  return holidaysBavaria(Number(date.slice(0, 4)), { assumption: region !== 'BW' }).get(date);
 }
 
 /** Arbeitstage (Mo–Fr ohne Feiertage) zwischen zwei Daten einschließlich. */

@@ -82,7 +82,7 @@ export type TenderRow = Tender & {
 };
 
 const SELECT = (sql: Sql) => sql`
-  select t.*, c.name as customer_name, o.number as offer_number,
+  select t.*, c.name as customer_name, c.branch_id as customer_branch_id, o.number as offer_number,
          case when t.deadline_at is null then null
               else (t.deadline_at at time zone 'Europe/Berlin')::date - (now() at time zone 'Europe/Berlin')::date end::int as days_left
     from app.tenders t

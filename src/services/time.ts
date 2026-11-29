@@ -1,4 +1,5 @@
 import { type GeoStatus, judgePosition } from '../domain/time/geo.js';
+import { siteRegions } from './branches.js';
 import { isClosed, siteClosureMap } from './site-closures.js';
 import type { Sql, Tx } from '../db/client.js';
 import { todayBerlin } from '../domain/invoice/calc.js';
@@ -865,6 +866,7 @@ export async function plannedShifts(
     originalAssignee?: boolean;
   },
 ): Promise<PlannedShift[]> {
+  const regions = await siteRegions(sql);
   // Vertretungen: Einsätze anderer Mitarbeiter, die dieser Mitarbeiter übernimmt
   const subPlans =
     f.employeeId && !f.originalAssignee
@@ -966,7 +968,7 @@ export async function plannedShifts(
           ex?.kind === 'ausfall' && !f.originalAssignee ? 0 : eh * 60 + em - (sh * 60 + sm) - p.break_minutes,
         absence: abs?.kind ?? null,
         // Feiertag frei (bezahlt), außer der Einsatz ist „auch an Sonn- und Feiertagen“
-        holiday: p.holiday_work ? undefined : holidayName(d),
+        holiday: p.holiday_work ? undefined : holidayName(d, regions.get(p.site_id)),
         entry: undefined,
         ...(ex
           ? {

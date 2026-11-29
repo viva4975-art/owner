@@ -19,6 +19,8 @@ import {
 import { toCsv } from '../services/reports.js';
 import { BusinessError } from '../services/errors.js';
 import { SheetError, readSheet } from '../domain/sheet/sheet.js';
+import { applyBranch, canSwitchBranch, inBranch, listBranches } from '../services/branches.js';
+import { BranchField } from './branch-field.js';
 import { type Ctx, UUID } from './app.js';
 import { str } from './forms.js';
 import { dateDe } from './layout.js';
@@ -64,6 +66,7 @@ export function registerProspectRoutes({ app, deps, page, back }: Ctx) {
     const rg = c.req.query('region') ?? '';
     const isDue = (p: Prospect) => !!p.followup_on && p.followup_on <= today && !isClosed(p.status);
     const rows = (await listProspects(sql))
+      .filter((p) => inBranch(p.branch_id, c.get('branch') ?? null))
       .filter(
         (p) =>
           !q || [p.company, p.contact, p.city, p.object].some((v) => (v ?? '').toLowerCase().includes(q)),
@@ -128,7 +131,12 @@ export function registerProspectRoutes({ app, deps, page, back }: Ctx) {
       if (e instanceof SheetError) throw new BusinessError(e.message);
       throw e;
     }
-    const r = await importProspects(sql, rows, { update: b.aktualisieren === '1' }, c.get('actor'));
+    const r = await importProspects(
+      sql,
+      rows,
+      { update: b.aktualisieren === '1', branch: c.get('branch') ?? null },
+      c.get('actor'),
+    );
     const parts = [
       `${r.created} neu`,
       r.updated ? `${r.updated} aktualisiert` : '',
@@ -153,7 +161,9 @@ export function registerProspectRoutes({ app, deps, page, back }: Ctx) {
     const rg = c.req.query('region') ?? '';
     const pg = Math.max(1, Number(c.req.query('seite') ?? 1) || 1);
     const searched = (await listProspects(sql)).filter(
-      (p) => !q || [p.company, p.contact, p.city, p.object].some((v) => (v ?? '').toLowerCase().includes(q)),
+      (p) =>
+        inBranch(p.branch_id, c.get('branch') ?? null) &&
+        (!q || [p.company, p.contact, p.city, p.object].some((v) => (v ?? '').toLowerCase().includes(q))),
     );
     const rc = regionCounts(searched);
     const all = searched.filter((p) => matchRegion(p, rg));
@@ -388,6 +398,7 @@ export function registerProspectRoutes({ app, deps, page, back }: Ctx) {
   app.get(`/akquise/:id{${UUID}}`, async (c) => {
     const id = c.req.param('id');
     const data = await getProspect(sql, id);
+    const branches = canSwitchBranch(c.get('user').role) ? await listBranches(sql) : [];
     const p = data?.p;
     return page(
       c,
@@ -447,6 +458,16 @@ export function registerProspectRoutes({ app, deps, page, back }: Ctx) {
                   ))}
                 </datalist>
               </div>
+              {branches.length > 1 && (
+                <div>
+                  <BranchField
+                    branches={branches}
+                    value={p?.branch_id}
+                    selected={c.get('branch')}
+                    isNew={!p}
+                  />
+                </div>
+              )}
               <div>
                 <label for="quelle">Quelle</label>
                 <input
@@ -606,6 +627,14 @@ export function registerProspectRoutes({ app, deps, page, back }: Ctx) {
         expectedVersion: str(b, 'version') ? Number(str(b, 'version')) : null,
       },
       c.get('actor'),
+    );
+    await applyBranch(
+      sql,
+      'prospects',
+      id,
+      str(b, 'branch_id') ?? undefined,
+      c.get('branch') ?? null,
+      !existed,
     );
     return back(c, existed ? '/akquise' : `/akquise/${id}`, { ok: existed ? 'Aktualisiert' : 'Gespeichert' });
   });

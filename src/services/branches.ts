@@ -177,89 +177,138 @@ export async function branchStats(sql: Sql, branchId: string): Promise<BranchSta
   };
 }
 
-/** Vereinfachte 100-Tage-Liste für eine neue Niederlassung (aus dem Masterplan Stuttgart, gekürzt). */
-export const DEFAULT_PLAN: { phase: string; title: string; days: number }[] = [
-  { phase: '1. Grundlagen (Tag 1–30)', title: 'Gewerbe für die Betriebsstätte Stuttgart anmelden', days: 14 },
+/**
+ * 100-Tage-Plan für eine neue Niederlassung in der Reihenfolge, wie ein Konzern einen Standort aufbaut
+ * (Ahmed 29.11.): erst Führung vor Ort, dann Vertrieb, Personal erst mit Auftrag, dann Anlauf und Auswertung.
+ * Gewerbe/Betriebsnummer/Finanzamt sind schon erledigt und stehen bewusst nicht darin.
+ */
+export const PLAN_PRINCIPLES: { title: string; text: string }[] = [
   {
-    phase: '1. Grundlagen (Tag 1–30)',
-    title: 'Eigene Betriebsnummer für Stuttgart bei der Arbeitsagentur beantragen (§ 18i SGB IV)',
+    title: '1. Führung zuerst',
+    text: 'Kunden kaufen einen Ansprechpartner vor Ort. Ohne verantwortliche Person in Stuttgart leidet die Qualität der ersten Objekte – und damit die Referenz.',
+  },
+  {
+    title: '2. Dann Vertrieb',
+    text: 'Umsatz trägt alles Weitere. Akquise startet sofort mit Bestandskunden in Baden-Württemberg, Zielkunden-Liste und Ausschreibungen.',
+  },
+  {
+    title: '3. Personal erst mit Auftrag',
+    text: 'Bewerberpool früh aufbauen, aber erst einstellen, wenn ein Auftrag sicher ist. Lohn ohne Objekt kostet und die Leute springen ab. Anlauf mit Vorarbeitern aus München, Nachunternehmer als Puffer.',
+  },
+  {
+    title: '4. Anlauf sauber führen',
+    text: 'Jedes neue Objekt mit Anlaufplan, Einweisung und früher Qualitätskontrolle – die ersten Objekte sind die Referenz für alle weiteren.',
+  },
+  {
+    title: '5. Messen und nächste Stufe',
+    text: 'Nach 100 Tagen Zahlen prüfen (Vertragsumsatz, Deckungsbeitrag, Zuschlagsquote). Erst danach feste Strukturen (Büro, Vorarbeiter vor Ort) aufbauen.',
+  },
+];
+
+export const DEFAULT_PLAN: { phase: string; title: string; days: number }[] = [
+  {
+    phase: '1. Führung & Vorbereitung (Tag 1–14)',
+    title:
+      'Verantwortliche Person für Stuttgart benennen (Objektleitung/Niederlassungsleitung) – Ansprechpartner vor Ort für Kunden',
+    days: 7,
+  },
+  {
+    phase: '1. Führung & Vorbereitung (Tag 1–14)',
+    title:
+      'Zielmarkt festlegen: Zielbranchen (Verwaltung, Schulen/Kitas, Praxen, Wohnungsbau), Gebiet Stuttgart + 30 km',
+    days: 10,
+  },
+  {
+    phase: '1. Führung & Vorbereitung (Tag 1–14)',
+    title:
+      'Preisniveau Stuttgart kalkulieren (Tariflohn, Anfahrt, Zuschlag) – Kalkulationsvorlage für Angebote',
     days: 14,
   },
   {
-    phase: '1. Grundlagen (Tag 1–30)',
-    title: 'Finanzamt informieren (Betriebsstätte, Gewerbesteuer-Zerlegung)',
+    phase: '1. Führung & Vorbereitung (Tag 1–14)',
+    title: 'Auftritt vor Ort: Telefonnummer, Website-Seite und Google-Unternehmensprofil Stuttgart',
+    days: 14,
+  },
+  {
+    phase: '1. Führung & Vorbereitung (Tag 1–14)',
+    title: 'In der App: Niederlassung Stuttgart nutzen, Benutzer + Handy-App für die Objektleitung',
+    days: 7,
+  },
+  {
+    phase: '2. Vertrieb zuerst (Tag 7–60)',
+    title: '100 Zielkunden im Großraum Stuttgart in die Akquise eintragen (Region Stuttgart)',
     days: 21,
   },
   {
-    phase: '1. Grundlagen (Tag 1–30)',
-    title: 'BG BAU: Betriebsstätte melden; Haftpflicht-Versicherung für Stuttgart prüfen',
+    phase: '2. Vertrieb zuerst (Tag 7–60)',
+    title:
+      'Bestandskunden mit Standorten in Baden-Württemberg ansprechen (schnellster Weg zum ersten Auftrag)',
     days: 21,
   },
   {
-    phase: '1. Grundlagen (Tag 1–30)',
-    title: 'Büro/Lager Königstr. 5: Schlüssel, Post, Telefonnummer, Lager für Material',
+    phase: '2. Vertrieb zuerst (Tag 7–60)',
+    title: 'Vergabeplattformen Baden-Württemberg beobachten, passende Ausschreibungen vormerken',
+    days: 21,
+  },
+  {
+    phase: '2. Vertrieb zuerst (Tag 7–60)',
+    title: 'Wochenziel: 10 Kontakte, 3 Besichtigungstermine, 2 Angebote – jeden Montag in der Akquise prüfen',
     days: 30,
   },
   {
-    phase: '1. Grundlagen (Tag 1–30)',
-    title: 'Website und Google-Unternehmensprofil „Viva-Deluxe Stuttgart“ anlegen',
-    days: 30,
+    phase: '2. Vertrieb zuerst (Tag 7–60)',
+    title: 'Referenzmappe (München-Objekte, ISO 9001/14001, Meisterbetrieb) für Termine und Angebote',
+    days: 21,
   },
   {
-    phase: '1. Grundlagen (Tag 1–30)',
-    title: 'Objektleitung für Stuttgart festlegen (Benutzer + Handy-App)',
-    days: 30,
-  },
-  {
-    phase: '2. Akquise (Tag 15–60)',
-    title: 'Zielkunden-Liste: 100 Firmen/Verwaltungen im Großraum Stuttgart in die Akquise eintragen',
-    days: 45,
-  },
-  {
-    phase: '2. Akquise (Tag 15–60)',
-    title: 'Vergabeplattformen Baden-Württemberg (Stuttgart, Landkreise) beobachten',
-    days: 30,
-  },
-  {
-    phase: '2. Akquise (Tag 15–60)',
-    title: 'Bestandskunden mit Standorten in BW ansprechen (Empfehlung)',
-    days: 45,
-  },
-  {
-    phase: '2. Akquise (Tag 15–60)',
-    title: 'Je Woche 10 Kontakte (Anruf/Brief/Besuch) – in der Akquise festhalten',
+    phase: '2. Vertrieb zuerst (Tag 7–60)',
+    title: 'Angebote innerhalb von 48 Stunden nach Besichtigung abgeben, Wiedervorlage nach 7 Tagen',
     days: 60,
   },
-  { phase: '2. Akquise (Tag 15–60)', title: 'Erste 5 Angebote abgeben', days: 60 },
   {
-    phase: '3. Personal (Tag 30–90)',
-    title: 'Stellen für Stuttgart anlegen (Plakat, Website) und Bewerber sammeln',
+    phase: '3. Personal nach Auftrag (Tag 30–90)',
+    title: 'Bewerberpool aufbauen (Stellenplakat, Website, Empfehlungen) – noch nicht einstellen',
     days: 45,
   },
-  { phase: '3. Personal (Tag 30–90)', title: 'Einen Vorarbeiter/eine Vorarbeiterin einstellen', days: 75 },
   {
-    phase: '3. Personal (Tag 30–90)',
-    title: 'Nachunternehmer für Spitzen/Glas in Stuttgart mit vollständigen Nachweisen',
-    days: 75,
+    phase: '3. Personal nach Auftrag (Tag 30–90)',
+    title: 'Anlauf-Team festlegen: Vorarbeiter/Springer aus München für die ersten Wochen',
+    days: 45,
   },
   {
-    phase: '4. Erste Objekte (Tag 60–100)',
-    title: 'Erstes Objekt übernehmen (Anlaufplan, Objektordner, Einweisung)',
+    phase: '3. Personal nach Auftrag (Tag 30–90)',
+    title: 'Nachunternehmer-Partner in Stuttgart als Puffer suchen (Nachweise vollständig)',
+    days: 60,
+  },
+  {
+    phase: '3. Personal nach Auftrag (Tag 30–90)',
+    title: 'Einstellen erst mit Zusage: 2–4 Wochen vor Leistungsbeginn aus dem Bewerberpool',
     days: 90,
   },
   {
-    phase: '4. Erste Objekte (Tag 60–100)',
-    title: 'Qualitätskontrolle in jedem Objekt im ersten Monat',
-    days: 100,
+    phase: '4. Anlauf erste Objekte (ab Zusage)',
+    title: 'Anlaufplan Objektübernahme je neuem Objekt anlegen (Begehung, Schlüssel, Raumbuch)',
+    days: 70,
   },
   {
-    phase: '4. Erste Objekte (Tag 60–100)',
-    title: 'Monatlicher Vertragsumsatz 10.000 € erreicht (Phase 2)',
-    days: 100,
+    phase: '4. Anlauf erste Objekte (ab Zusage)',
+    title: 'Einweisung + Unterweisung der neuen Kräfte am Objekt, Handy-App und QR-Code',
+    days: 75,
   },
   {
-    phase: '4. Erste Objekte (Tag 60–100)',
-    title: 'Auswertung nach 100 Tagen: Nachkalkulation je Objekt, Plan fürs nächste Halbjahr',
+    phase: '4. Anlauf erste Objekte (ab Zusage)',
+    title: 'Erste Qualitätskontrolle 2 Wochen nach Start, Kundengespräch nach 30 Tagen',
+    days: 90,
+  },
+  {
+    phase: '5. Auswerten & nächste Stufe (Tag 90–100)',
+    title: 'Nachkalkulation je Objekt prüfen (Deckungsbeitrag mindestens wie München)',
+    days: 95,
+  },
+  {
+    phase: '5. Auswerten & nächste Stufe (Tag 90–100)',
+    title:
+      'Bilanz 100 Tage: Vertragsumsatz, Angebote, Zuschlagsquote – nächste Phase und Einstellungen festlegen',
     days: 100,
   },
 ];

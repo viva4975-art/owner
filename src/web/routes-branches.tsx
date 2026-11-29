@@ -16,6 +16,7 @@ import {
   setUserBranch,
   updatePlanItem,
 } from '../services/branches.js';
+import { branchPlanPdf } from '../services/branch-plan-pdf.js';
 import { BusinessError } from '../services/errors.js';
 import { fullName } from '../services/users.js';
 import type { Ctx } from './app.js';
@@ -221,6 +222,9 @@ export function registerBranchRoutes({ app, deps, page, back }: Ctx) {
       'verwaltung',
       <>
         <PageHead title={`Niederlassung ${b.name}`} crumbs={[['Niederlassungen', '/niederlassungen']]}>
+          <a class="btn sm" href={`/niederlassungen/${b.id}/plan.pdf`} target="_blank">
+            Aufbauplan als PDF
+          </a>
           {self && (
             <form method="post" action="/niederlassung/wechseln" style="display:inline">
               <input type="hidden" name="branch" value={b.id} />
@@ -439,6 +443,15 @@ export function registerBranchRoutes({ app, deps, page, back }: Ctx) {
         </div>
       </>,
     );
+  });
+
+  app.get(`/niederlassungen/:id{${UUID}}/plan.pdf`, async (c) => {
+    const r = await branchPlanPdf(sql, c.req.param('id'));
+    if (!r) return c.notFound();
+    return c.body(r.pdf as Uint8Array<ArrayBuffer>, 200, {
+      'content-type': 'application/pdf',
+      'content-disposition': `inline; filename="${r.filename}"`,
+    });
   });
 
   app.post(`/niederlassungen/:id{${UUID}}/plan/start`, async (c) => {

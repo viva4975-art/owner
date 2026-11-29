@@ -6185,3 +6185,14 @@ Testadresse.
   Zerlegung (§ 28 GewStG), BG-Meldung; Kaltakquise nur nach § 7 UWG (keine Werbe-Mails ohne Einwilligung). Fund nebenbei:
   Prüfsumme von `20270213000001` war ein Zwischenstand (Datei seit Commit unverändert) → korrigiert. Test
   `branches.db.test.ts`.
+- 2026-11-29: **Aufbauplan Stuttgart neu, Reihenfolge wie ein Konzern + PDF** (Ahmed: „Gewerbe und so haben wir schon“,
+  „Akquise zuerst oder Personal zuerst?“): 100-Tage-Plan (`DEFAULT_PLAN`, 20 Schritte) jetzt in 5 Stufen:
+  1 Führung & Vorbereitung (verantwortliche Person vor Ort, Zielmarkt, Preisniveau, Auftritt) → 2 Vertrieb zuerst
+  (Bestandskunden BW, 100 Zielkunden, Vergabeplattformen, Wochenziel 10 Kontakte/3 Besichtigungen/2 Angebote, Angebot in
+  48 Std.) → 3 Personal nach Auftrag (Bewerberpool früh, einstellen erst mit Zusage 2–4 Wochen vor Beginn; Anlauf mit
+  Vorarbeitern aus München, NU als Puffer) → 4 Anlauf erste Objekte → 5 Auswerten nach 100 Tagen. Gewerbe/Betriebsnummer/
+  Finanzamt/BG entfernt. Migration `20270216000001` entfernt einen schon angelegten Standard-Plan, solange daran nichts
+  bearbeitet wurde (dann „100-Tage-Plan anlegen“ neu klicken). Neu **„Aufbauplan als PDF“** auf der Niederlassungsseite
+  (`/niederlassungen/:id/plan.pdf`, `src/services/branch-plan-pdf.ts`): Stand (Vertragsumsatz, Kunden, Objekte,
+  Mitarbeitende, Akquise), Grundsätze der Reihenfolge, Phasen nach Vertragsumsatz, 100-Tage-Plan mit Fristen/Zuständig/
+  Erledigt (angelegter Plan, sonst Vorschlag ab heute), Wochen-Kennzahlen.

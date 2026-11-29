@@ -130,6 +130,8 @@ details.dd{position:relative}details.dd:not([open])>.drop{display:none}details.d
 details.dd>summary{list-style:none}details.dd>summary::-webkit-details-marker{display:none}
 details.dd>.drop{position:absolute;left:0;top:100%;min-width:280px;background:#fff;z-index:30}
 details.dd>.drop.right{left:auto;right:0}
+.brsw-drop{display:flex;flex-direction:column;gap:2px;padding:6px!important;min-width:240px!important}.brsw-drop form{margin:0}html details.dd.brsw>.drop.brsw-drop{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+@media (max-width:760px){.brsw summary:not(.br-on) .brsw-name{display:none}details.dd.brsw>.drop{position:fixed;left:12px;right:12px;top:64px;min-width:0!important;z-index:1000;background:#fff}}
 .drop a{display:flex;justify-content:space-between;align-items:center;gap:16px;color:var(--ink);text-decoration:none}
 .drop .soon{font-size:11px;font-weight:600;color:var(--faint);background:var(--head);border:1px solid var(--line);padding:0 8px}
 .drop .sep{border-top:1px solid var(--line);margin:6px 4px}
@@ -2326,9 +2328,12 @@ export const Layout: FC<{
                         title="Niederlassung wechseln – Listen zeigen dann nur diese Niederlassung"
                       >
                         <Icon name="pin" size={15} />{' '}
-                        <span>{branches.find((b) => b.id === branch)?.name ?? 'Alle Niederlassungen'}</span> ▾
+                        <span class="brsw-name">
+                          {branches.find((b) => b.id === branch)?.name ?? 'Alle Niederlassungen'}
+                        </span>{' '}
+                        <span class="hide-m">▾</span>
                       </summary>
-                      <div class="menu">
+                      <div class="drop right brsw-drop">
                         {[{ id: '', name: 'Alle Niederlassungen' }, ...branches].map((b) => (
                           <form method="post" action="/niederlassung/wechseln">
                             <input type="hidden" name="branch" value={b.id} />

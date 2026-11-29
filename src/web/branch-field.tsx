@@ -19,11 +19,16 @@ export function BranchField({
   site?: boolean;
 }) {
   if (branches.length < 2) return null;
-  const cur = value ?? (isNew ? (selected ?? (site ? '' : MAIN_BRANCH_ID)) : site ? '' : MAIN_BRANCH_ID);
+  const cur = value ?? (isNew ? (selected ?? (site ? '' : 'auto')) : site ? '' : MAIN_BRANCH_ID);
   return (
     <>
       <label for="branch_id">Niederlassung</label>
       <select id="branch_id" name="branch_id">
+        {!site && isNew && (
+          <option value="auto" selected={cur === 'auto'}>
+            automatisch nach PLZ / Ort
+          </option>
+        )}
         {site && (
           <option value="" selected={cur === ''}>
             wie Kunde

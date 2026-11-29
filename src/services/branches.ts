@@ -1,3 +1,4 @@
+import { guessRegion } from '../domain/geo/regions.js';
 import type { Sql } from '../db/client.js';
 import { BusinessError } from './errors.js';
 
@@ -411,6 +412,43 @@ export async function saveBranch(
   regionCache = null;
 }
 
+/**
+ * Niederlassung aus PLZ/Ort: PLZ 68–79 und 88–89 (Baden-Württemberg) bzw. Ort/Region mit dem Namen einer
+ * Niederlassung → diese, sonst Hauptsitz. Nur Vorschlag beim Anlegen; im Formular jederzeit änderbar.
+ */
+export function branchForPlace(
+  branches: Branch[],
+  p: { postal?: string | null; city?: string | null; region?: string | null },
+): string {
+  const main = branches.find((b) => b.is_main)?.id ?? MAIN_BRANCH_ID;
+  const text = `${p.region ?? ''} ${p.city ?? ''}`.toLowerCase();
+  for (const b of branches) if (!b.is_main && text.includes(b.name.toLowerCase())) return b.id;
+  const plz = /\b(\d{5})\b/.exec(`${p.postal ?? ''} ${p.city ?? ''}`)?.[1];
+  const regionOfPlz = plz ? guessRegion(plz) : null;
+  if (regionOfPlz) for (const b of branches) if (!b.is_main && regionOfPlz === b.name) return b.id;
+  const two = plz ? Number(plz.slice(0, 2)) : NaN;
+  if ((two >= 68 && two <= 79) || two === 88 || two === 89) {
+    const bw = branches.find((b) => b.region === 'BW' && b.active);
+    if (bw) return bw.id;
+  }
+  return main;
+}
+
+async function guessBranch(sql: Sql, table: string, id: string): Promise<string> {
+  const branches = await listBranches(sql, { all: true });
+  let p: { postal?: string | null; city?: string | null; region?: string | null } = {};
+  if (table === 'customers')
+    [p = {}] = await sql<{ postal: string | null; city: string | null }[]>`
+      select postal_code as postal, city from app.customers where id = ${id}`;
+  else if (table === 'employees')
+    [p = {}] = await sql<{ postal: string | null; city: string | null }[]>`
+      select postal_code as postal, city from app.employee_private where employee_id = ${id}`;
+  else if (table === 'prospects')
+    [p = {}] = await sql<{ city: string | null; region: string | null }[]>`
+      select city, coalesce(region, '') as region from app.prospects where id = ${id}`;
+  return branchForPlace(branches, p);
+}
+
 const BRANCH_TABLES = ['customers', 'sites', 'employees', 'prospects', 'tenders'] as const;
 /**
  * Niederlassung nach dem Speichern setzen: Formularwert (Auswahl) geht vor; ohne Feld bekommt ein neuer Datensatz
@@ -426,7 +464,11 @@ export async function applyBranch(
 ) {
   if (!(BRANCH_TABLES as readonly string[]).includes(table)) return;
   let target: string | null | undefined;
-  if (formValue !== undefined && formValue !== null) {
+  if (formValue === 'auto' || (isNew && !selected && (formValue === undefined || formValue === null))) {
+    // „Alle Niederlassungen“ gewählt: nach PLZ/Ort des Datensatzes (Ahmed 29.11.)
+    if (table === 'sites') return; // Objekte folgen dem Kunden
+    target = await guessBranch(sql, table, id);
+  } else if (formValue !== undefined && formValue !== null) {
     if (formValue === '') target = table === 'sites' ? null : MAIN_BRANCH_ID;
     else if ((await listBranches(sql, { all: true })).some((b) => b.id === formValue)) target = formValue;
   } else if (isNew && selected) target = selected;

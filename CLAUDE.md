@@ -6196,3 +6196,12 @@ Testadresse.
   (`/niederlassungen/:id/plan.pdf`, `src/services/branch-plan-pdf.ts`): Stand (Vertragsumsatz, Kunden, Objekte,
   Mitarbeitende, Akquise), Grundsätze der Reihenfolge, Phasen nach Vertragsumsatz, 100-Tage-Plan mit Fristen/Zuständig/
   Erledigt (angelegter Plan, sonst Vorschlag ab heute), Wochen-Kennzahlen.
+- 2026-11-29: **Niederlassungs-Wechsel am Handy + Zuordnung nach PLZ** (Ahmed, iPhone: „man sieht nix“, „woher weiß die App,
+  ob es zu Stuttgart oder München gehört?“): **Fund:** Das Auswahlmenü hatte keine Klasse für Hintergrund/Lage – die
+  Einträge standen durchsichtig über der Seite, und der lange Name „Alle Niederlassungen“ drückte Kopfzeile und Suche
+  über den Inhalt. Jetzt deckend weiß, am Handy über die ganze Breite unter der Kopfzeile; Knopf am Handy nur mit Symbol
+  (mit Namen, sobald eine Niederlassung gewählt ist). **Zuordnung:** Ist oben eine Niederlassung gewählt, landen neue
+  Einträge dort. Bei „Alle“ steht im Formular (Kunde, Mitarbeiter, Akquise) neu „automatisch nach PLZ / Ort“: PLZ 68–79
+  und 88–89 (Baden-Württemberg), Region/Ort mit dem Namen einer Niederlassung (z. B. Akquise-Region „Stuttgart“) →
+  Stuttgart, sonst München (`branchForPlace` in `branches.ts`). Objekte folgen dem Kunden. Feld im Formular jederzeit
+  änderbar; bestehende Einträge bleiben, wie sie sind.

@@ -1,4 +1,5 @@
 import type { Sql } from '../db/client.js';
+import { type BranchScope, MAIN_BRANCH_ID, tasksInBranch } from './branches.js';
 import { formatDateDe, hourBerlin, todayBerlin } from '../domain/invoice/calc.js';
 import { addDays } from '../domain/time/holidays.js';
 import { composeMail, loadSignature, NO_PERSON } from '../mail/compose.js';
@@ -48,8 +49,15 @@ const dayDiff = (from: string, to: string) =>
   Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 const fristText = (d: number) => (d < 0 ? `seit ${-d} Tg. abgelaufen` : d === 0 ? 'heute' : `in ${d} Tg.`);
 
-export async function collectReminders(sql: Sql, today = todayBerlin()): Promise<Reminder[]> {
+export async function collectReminders(
+  sql: Sql,
+  today = todayBerlin(),
+  /** gewählte Niederlassung: nur deren Personen/Objekte/Ausschreibungen; Firmenweites nur beim Hauptsitz */
+  sc: BranchScope | null = null,
+): Promise<Reminder[]> {
   const out: Reminder[] = [];
+  const keepEmp = (id: string) => !sc || sc.emp.has(id);
+  const keepSite = (id: string) => !sc || sc.sites.has(id);
   const [hr, subs, vehicles, events, ec, tasks, skonto] = await Promise.all([
     hrReminders(sql),
     complianceOverview(sql),
@@ -57,15 +65,17 @@ export async function collectReminders(sql: Sql, today = todayBerlin()): Promise
       select id, plate, hu_due::text, service_due::text from app.vehicles where active`,
     upcomingEvents(sql, 7),
     ecOverview(sql, today),
-    sql<{ id: string; title: string; due_date: string }[]>`
-      select id, title, due_date::text from app.tasks where status = 'open' and due_date <= ${today}::date
+    sql<
+      { id: string; title: string; due_date: string; entity_type: string | null; entity_id: string | null }[]
+    >`
+      select id, title, due_date::text, entity_type, entity_id from app.tasks where status = 'open' and due_date <= ${today}::date
        order by due_date limit 50`,
     sql<{ id: string; invoice_no: string; supplier: string; skonto_until: string }[]>`
       select i.id, i.invoice_no, s.name as supplier, i.skonto_until::text from app.incoming_invoices i
         join app.suppliers s on s.id = i.supplier_id
        where i.status = 'freigegeben' and i.skonto_until between ${today}::date and ${today}::date + 3`,
   ]);
-  for (const p of hr.permits) {
+  for (const p of hr.permits.filter((x) => keepEmp(x.id))) {
     const d = dayDiff(today, p.residence_permit_until);
     out.push({
       area: 'Personal',
@@ -136,7 +146,15 @@ export async function collectReminders(sql: Sql, today = todayBerlin()): Promise
         });
     }
   }
-  for (const e of events) {
+  const tenBr = sc
+    ? new Map(
+        (
+          await sql<{ id: string; branch_id: string | null }[]>`
+            select id, branch_id from app.tenders where id = any(${events.map((e) => e.tender_id)}::uuid[])`
+        ).map((r) => [r.id, r.branch_id ?? MAIN_BRANCH_ID]),
+      )
+    : null;
+  for (const e of events.filter((x) => !tenBr || tenBr.get(x.tender_id) === sc!.branch)) {
     out.push({
       area: 'Ausschreibungen',
       level: e.days <= 2 ? 'rot' : 'gelb',
@@ -154,7 +172,7 @@ export async function collectReminders(sql: Sql, today = todayBerlin()): Promise
       days: null,
     });
   }
-  for (const t of tasks) {
+  for (const t of await tasksInBranch(sql, sc, tasks)) {
     const d = dayDiff(today, t.due_date);
     out.push({
       area: 'Aufgaben',
@@ -175,7 +193,7 @@ export async function collectReminders(sql: Sql, today = todayBerlin()): Promise
     });
   }
   // Kein Resturlaub mehr (0 oder überzogen) – als erledigt markierbar unter Auswertungen → Urlaubskonten
-  const lw = (await leaveWarnings(sql, today)).filter(isOpen);
+  const lw = (await leaveWarnings(sql, today)).filter(isOpen).filter((w) => keepEmp(w.employee_id));
   for (const w of lw.slice(0, lw.length > 8 ? 7 : 8))
     out.push({
       area: 'Personal',
@@ -195,7 +213,7 @@ export async function collectReminders(sql: Sql, today = todayBerlin()): Promise
   // Einsätze von gestern ohne erfasste Zeit (nicht abwesend, kein Ausfall)
   const y = addDays(today, -1);
   const missing = (await plannedShifts(sql, { from: y, to: y })).filter(
-    (s) => !s.entry && !s.absence && s.exception?.kind !== 'ausfall',
+    (s) => !s.entry && !s.absence && s.exception?.kind !== 'ausfall' && keepSite(s.plan.site_id),
   );
   if (missing.length)
     out.push({
@@ -209,7 +227,7 @@ export async function collectReminders(sql: Sql, today = todayBerlin()): Promise
       days: -1,
     });
   // Zyklus-Leistungen (2-monatlich … jährlich), die nach Ausführung abgerechnet werden und fällig sind
-  for (const v of await dueCycleServices(sql, today)) {
+  for (const v of (await dueCycleServices(sql, today)).filter((x) => keepSite(x.site_id))) {
     const d = dayDiff(today, v.next_due);
     out.push({
       area: 'Leistungen',
@@ -257,6 +275,13 @@ export async function collectReminders(sql: Sql, today = todayBerlin()): Promise
       href: '/einstellungen/system',
       days: -999,
     });
+  // Firmenweites (Nachunternehmer, Fahrzeuge, Eigen-Compliance, Rechnungseingang, Firma) gehört zum Hauptsitz
+  const COMPANY = ['Nachunternehmer', 'Fahrzeuge', 'Eigen-Compliance', 'Rechnungseingang', 'Firma'];
+  if (sc && sc.branch !== MAIN_BRANCH_ID) {
+    const keep = out.filter((r) => !COMPANY.includes(r.area));
+    out.length = 0;
+    out.push(...keep);
+  }
   const lv = { rot: 0, gelb: 1 };
   return out.sort((a, b) => lv[a.level] - lv[b.level] || (a.days ?? 999) - (b.days ?? 999));
 }

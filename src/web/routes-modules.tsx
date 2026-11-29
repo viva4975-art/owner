@@ -470,23 +470,42 @@ export function registerModuleRoutes(ctx: Ctx) {
       supplierWarnings(sql),
       listDevices(sql),
       proposals(sql),
-      sql<{ n: number }[]>`select count(*)::int as n from app.dunnings where status = 'erstellt'`,
+      sql<{ n: number }[]>`select count(*)::int as n from app.dunnings where status = 'erstellt'
+        and ${brSets ? sql`customer_id = any(${[...brSets.cust]}::uuid[])` : sql`true`}`,
     ]);
+    // Firmenweites (Lager, Lieferanten, Fahrzeuge) gehört zum Hauptsitz
+    const company = !br || br === MAIN_BRANCH_ID;
+    const tenderBr = br
+      ? new Map(
+          (
+            await sql<{ id: string; b: string }[]>`
+            select id, coalesce(branch_id, ${MAIN_BRANCH_ID}::uuid)::text as b from app.tenders`
+          ).map((r) => [r.id, r.b]),
+        )
+      : null;
     const todo: DashboardTodo = {
-      deadlines: (await upcomingEvents(sql, 14)).map((e) => ({
-        id: e.tender_id,
-        title: e.title,
-        kind: e.kind,
-        authority: e.authority,
-        at: e.at,
-        days_left: e.days,
-        required: e.required,
-      })),
-      reorder,
+      deadlines: (await upcomingEvents(sql, 14))
+        .filter((e) => !tenderBr || tenderBr.get(e.tender_id) === br)
+        .map((e) => ({
+          id: e.tender_id,
+          title: e.title,
+          kind: e.kind,
+          authority: e.authority,
+          at: e.at,
+          days_left: e.days,
+          required: e.required,
+        })),
+      reorder: company ? reorder : [],
       followups: { due: [], week: [] },
-      suppliers,
-      devices: devices.filter((d) => d.active && d.days !== null && d.days <= 30),
-      proposals: dun.proposals.length,
+      suppliers: company ? suppliers : [],
+      devices: devices.filter(
+        (d) =>
+          d.active &&
+          d.days !== null &&
+          d.days <= 30 &&
+          (!brSets || (d.site_id ? brSets.sites.has(d.site_id) : company)),
+      ),
+      proposals: dun.proposals.filter((x) => !brSets || brSets.cust.has(x.customer_id)).length,
       unsentDunnings: unsentDunnings[0]!.n,
     };
     const today = todayBerlin();
@@ -539,6 +558,7 @@ export function registerModuleRoutes(ctx: Ctx) {
         select d.id, d.title, count(*)::int as open from app.sign_documents d
           join app.sign_requests r on r.document_id = d.id and r.status = 'offen'
          where d.due_date is not null and d.due_date < ${todayBerlin()} and d.archived_at is null
+           and ${brSets ? sql`r.employee_id = any(${[...brSets.emp]}::uuid[])` : sql`true`}
          group by d.id, d.title order by d.title`,
     ]);
     const absent = byEmp(absent0);
@@ -738,7 +758,7 @@ export function registerModuleRoutes(ctx: Ctx) {
         reminders={
           !canAccess(role, '/erinnerungen')
             ? { n: 0, red: 0 }
-            : await collectReminders(sql).then((l) => ({
+            : await collectReminders(sql, undefined, c.get('scope') ?? null).then((l) => ({
                 n: l.length,
                 red: l.filter((r) => r.level === 'rot').length,
               }))
@@ -756,7 +776,8 @@ export function registerModuleRoutes(ctx: Ctx) {
         }
         bank={bank}
         appRequests={{
-          fahrzeugschein: canAccess(role, '/fahrzeuge') ? (await vehiclesWithoutRegistration(sql)).length : 0,
+          fahrzeugschein:
+            canAccess(role, '/fahrzeuge') && company ? (await vehiclesWithoutRegistration(sql)).length : 0,
           auffaellig: canAccess(role, '/zeiterfassung/auffaellig')
             ? (await timeAnomalies(sql)).filter((a) => !brSets || brSets.sites.has(a.siteId)).length
             : 0,
@@ -774,7 +795,8 @@ export function registerModuleRoutes(ctx: Ctx) {
             ? Number(
                 (
                   await sql<{ n: number }[]>`
-                    select count(*)::int as n from app.subcontracts where status = 'entwurf' and requested_by is not null`
+                    select count(*)::int as n from app.subcontracts where status = 'entwurf' and requested_by is not null
+                       and ${brSets ? sql`site_id = any(${[...brSets.sites]}::uuid[])` : sql`true`}`
                 )[0]!.n,
               )
             : 0,
@@ -783,7 +805,8 @@ export function registerModuleRoutes(ctx: Ctx) {
                 (
                   await sql<
                     { n: number }[]
-                  >`select count(*)::int as n from app.personnel_forms where status = 'neu'`
+                  >`select count(*)::int as n from app.personnel_forms where status = 'neu'
+                      and ${brSets ? sql`coalesce(site_id::text, '') = any(${[...brSets.sites, ...(company ? [''] : [])]}::text[])` : sql`true`}`
                 )[0]!.n,
               )
             : 0,

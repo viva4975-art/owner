@@ -38,7 +38,10 @@ export function registerReminderRoutes({ app, deps, page, back }: Ctx) {
   const { sql } = deps;
 
   app.get('/erinnerungen', async (c) => {
-    const [list, s] = await Promise.all([collectReminders(sql), getReminderSettings(sql)]);
+    const [list, s] = await Promise.all([
+      collectReminders(sql, undefined, c.get('scope') ?? null),
+      getReminderSettings(sql),
+    ]);
     const areas = [...new Set(list.map((r) => r.area))];
     return page(
       c,

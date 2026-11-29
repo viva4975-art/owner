@@ -102,7 +102,8 @@ import { RecurringRows, registerRecurringRoutes } from './routes-recurring.js';
 import { markRecurringPaid } from '../services/recurring-payments.js';
 import { EXPENSE_CATEGORY, quickSupplier } from '../services/bank.js';
 import { pendingEInvoices } from '../services/einvoice-inbox.js';
-import { type AppEnv, type Ctx, UUID } from './app.js';
+import { type AppEnv, type Ctx, inBranchScope, UUID } from './app.js';
+import { MAIN_BRANCH_ID } from '../services/branches.js';
 import { FileArea } from './files.js';
 import {
   criticalSupplierIds,
@@ -1111,11 +1112,14 @@ export function registerPurchasingRoutes(ctx: Ctx) {
 
   app.get('/rechnungseingang', async (c) => {
     const st = (c.req.query('status') ?? 'erfasst') as IncomingStatus | 'alle' | 'erwartet';
-    const [all, expected, pendingE] = await Promise.all([
+    const [all0, expected0, pendingE] = await Promise.all([
       listIncoming(sql),
       expectedInvoices(sql),
       pendingEInvoices(sql),
     ]);
+    // Niederlassung: über das Objekt der Rechnung bzw. Bestellung; ohne Objekt = Hauptsitz
+    const all = inBranchScope(c, all0);
+    const expected = inBranchScope(c, expected0);
     const today = todayBerlin();
     const qs = c.req.query();
     const search = (qs.q ?? '').trim().toLowerCase();
@@ -3754,7 +3758,8 @@ var b=document.querySelector('[data-nu-add]');if(b)b.addEventListener('click',fu
       planCosting(sql, { from: von, to: bis }),
       getAccountingSettings(sql),
     ]);
-    const { rows: all, employees, rates, months } = plan;
+    const { rows: all0, employees, rates, months } = plan;
+    const all = inBranchScope(c, all0);
     const rows = all.filter(
       (r) =>
         (!fKunde || r.customer_id === fKunde) &&
@@ -4526,7 +4531,7 @@ var b=document.querySelector('[data-nu-add]');if(b)b.addEventListener('click',fu
     const groupOf =
       view === 'gruppe' ? await contractGroupOfSite(sql) : new Map<string, { id: string; name: string }>();
     const filtered = !!(fKunde || fObjekte.length || fOl);
-    const withData = rows.filter(
+    const withData = inBranchScope(c, rows).filter(
       (r) =>
         r.revenue !== 0n ||
         r.actual_minutes > 0 ||
@@ -4541,7 +4546,8 @@ var b=document.querySelector('[data-nu-add]');if(b)b.addEventListener('click',fu
         (!fOl || (fOl === 'ohne' ? !r.manager_user_id : r.manager_user_id === fOl)) &&
         (!fVerlust || r.margin < 0n),
     );
-    const general = filtered || fVerlust ? [] : allGeneral;
+    const general =
+      filtered || fVerlust || (c.get('branch') && c.get('branch') !== MAIN_BRANCH_ID) ? [] : allGeneral;
     const customers = [
       ...new Map(
         withData.map((r) => [

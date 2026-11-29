@@ -6218,3 +6218,12 @@ Testadresse.
   München), Urlaub (Liste, Kalender, Anträge), Zeiterfassung, Stundenliste & Lohnarten (**Lohnexport dann nur diese
   Niederlassung**), Arbeitsscheine, Qualität, Geräte, Fehlende Unterlagen, Vertretungen. `inScope(c, rows)` beachtet jetzt
   auch die Niederlassung. Noch nicht: Auswertungen, Nachunternehmer/Eingangsrechnungen, Bank (eine Firma).
+- 2026-11-29: **Niederlassung auch für Hinweise, Erinnerungen, Auswertungen, Einkauf** (Ahmed: „Geburtstage, Hinweise, alles“):
+  `collectReminders(sql, today, scope)` (Erinnerungen-Seite, Hinweis-Zahl, Startseite): Personen/Objekte/Ausschreibungen/
+  Aufgaben der Niederlassung; firmenweite Punkte (Nachunternehmer-Nachweise, Fahrzeuge, Eigen-Compliance,
+  Rechnungseingang/wiederkehrende Zahlungen, Firma) nur beim Hauptsitz, Systemstörungen immer. Startseiten-Hinweise:
+  Geburtstage/Jubiläen, Unterschriften, Geräte, NU-Anfragen, Personalbögen, Mahnvorschläge, Ausschreibungs-Termine je
+  Niederlassung; Lager/Lieferanten/Fahrzeugschein nur Hauptsitz. Statistik (Kunden der Niederlassung), Nach-/Plan-
+  Kalkulation (Objekte; allgemeine Kostenstellen nur Hauptsitz), Rechnungseingang + „Rechnung erwartet“ (Objekt der
+  Rechnung/Bestellung, ohne Objekt = Hauptsitz), Nachunternehmer (mit Bestellung an Objekten der Niederlassung; ohne
+  Bestellung und Lieferanten = Hauptsitz). Noch nicht: Budget, Bank/Kasse (eine Firma).

@@ -167,8 +167,15 @@ export function registerReportRoutes({ app, deps, page, back }: Ctx) {
     const customerId = /^[0-9a-f-]{36}$/.test(q('kunde') ?? '') ? q('kunde')! : null;
     const shiftY = (d: string) => `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`.replace('-02-29', '-02-28');
     const [st, prev, kpi, customers] = await Promise.all([
-      revenueStats(sql, { from, to, basis, group, customerId }),
-      revenueStats(sql, { from: shiftY(from), to: shiftY(to), basis, group, customerId }),
+      revenueStats(sql, { from, to, basis, group, customerId, branchId: c.get('branch') ?? null }),
+      revenueStats(sql, {
+        from: shiftY(from),
+        to: shiftY(to),
+        basis,
+        group,
+        customerId,
+        branchId: c.get('branch') ?? null,
+      }),
       statKpis(sql, { from, to, customerId }),
       sql<{ id: string; customer_no: string; name: string }[]>`
         select id, customer_no, name from app.customers where not is_internal order by name`,
@@ -431,7 +438,14 @@ export function registerReportRoutes({ app, deps, page, back }: Ctx) {
       expenseStats(sql, { from, to, group, basis, mode }),
       expenseStats(sql, { from: shiftY(from), to: shiftY(to), group, basis, mode }),
       bankIncome(sql, from, to),
-      revenueStats(sql, { from, to, basis: 'rechnung', group, customerId: null }),
+      revenueStats(sql, {
+        from,
+        to,
+        basis: 'rechnung',
+        group,
+        customerId: null,
+        branchId: c.get('branch') ?? null,
+      }),
       openIncoming(sql),
     ]);
     const prevBy = new Map(
@@ -706,7 +720,14 @@ export function registerReportRoutes({ app, deps, page, back }: Ctx) {
     const group: StatGroup =
       q('gruppe') === 'quartal' ? 'quartal' : q('gruppe') === 'jahr' ? 'jahr' : 'monat';
     const customerId = /^[0-9a-f-]{36}$/.test(q('kunde') ?? '') ? q('kunde')! : null;
-    const st = await revenueStats(sql, { from, to, basis, group, customerId });
+    const st = await revenueStats(sql, {
+      from,
+      to,
+      basis,
+      group,
+      customerId,
+      branchId: c.get('branch') ?? null,
+    });
     const e = (v: bigint) => (Number(v) / 100).toFixed(2).replace('.', ',');
     const lines: string[][] = [
       ...st.periods.map((p) => [p.key, e(p.cents)]),

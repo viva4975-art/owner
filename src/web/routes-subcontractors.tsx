@@ -1,3 +1,4 @@
+import { MAIN_BRANCH_ID } from '../services/branches.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { SiteOptions } from './site-options.js';
 import { ensureGeneralSite } from '../services/fortytools-more-import.js';
@@ -255,6 +256,25 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
          where status = 'erteilt' and signed_file_path is null and signed_external is null
          group by supplier_id`,
     ]);
+    // Niederlassung: Nachunternehmer mit Bestellungen an Objekten dieser Niederlassung; ohne Bestellung und
+    // Lieferanten gehören zum Hauptsitz
+    const sc = c.get('scope') ?? null;
+    if (sc) {
+      const links = await sql<{ supplier_id: string; site_id: string }[]>`
+        select supplier_id, site_id from app.subcontracts where site_id is not null
+        union
+        select sc.supplier_id, ss.site_id from app.subcontract_sites ss join app.subcontracts sc on sc.id = ss.subcontract_id`;
+      const has = new Set<string>();
+      const inB = new Set<string>();
+      for (const l of links) {
+        has.add(l.supplier_id);
+        if (sc.sites.has(l.site_id)) inB.add(l.supplier_id);
+      }
+      const main = sc.branch === MAIN_BRANCH_ID;
+      const keep = suppliers.filter((x) => inB.has(x.id) || (main && !has.has(x.id)));
+      suppliers.length = 0;
+      suppliers.push(...keep);
+    }
     const unsignedBy = new Map(unsignedRows.map((r) => [r.supplier_id, r.n]));
     const comp = new Map(compliance.map((r) => [r.supplier.id, r]));
     const orders = new Map(openOrders.map((r) => [r.supplier_id, r.n]));

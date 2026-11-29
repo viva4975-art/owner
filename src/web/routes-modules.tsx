@@ -1,5 +1,11 @@
 import { vehiclesWithoutRegistration } from '../services/vehicles.js';
-import { applyBranch, canSwitchBranch, inBranch, listBranches } from '../services/branches.js';
+import {
+  applyBranch,
+  canSwitchBranch,
+  inBranch,
+  listBranches,
+  MAIN_BRANCH_ID,
+} from '../services/branches.js';
 import { BranchField } from './branch-field.js';
 import { accountOverview } from '../services/bank-feed.js';
 import { timeAnomalies } from '../services/time-anomalies.js';
@@ -440,7 +446,21 @@ export function registerModuleRoutes(ctx: Ctx) {
     const role = c.get('user').role;
     if (role === 'objektleitung') return olHome(c);
     if (role !== 'admin' && role !== 'buchhaltung' && role !== 'personal') return c.redirect(homeFor(role));
-    const [tasks, drafts, balances, unsent, hr] = await Promise.all([
+    // Niederlassung oben gewählt → Kennzahlen nur dieser Niederlassung (Kunden/Mitarbeitende); Bank bleibt gesamt
+    const br = c.get('branch') ?? null;
+    const brSets = br
+      ? await Promise.all([
+          sql<{ id: string }[]>`select id from app.customers
+                                 where coalesce(branch_id, ${MAIN_BRANCH_ID}::uuid) = ${br}::uuid`,
+          sql<{ id: string }[]>`select id from app.employees
+                                 where coalesce(branch_id, ${MAIN_BRANCH_ID}::uuid) = ${br}::uuid`,
+        ]).then(([cu, em]) => ({ cust: new Set(cu.map((r) => r.id)), emp: new Set(em.map((r) => r.id)) }))
+      : null;
+    const byCust = <T extends { customer_id: string | null }>(l: T[]) =>
+      brSets ? l.filter((x) => x.customer_id && brSets.cust.has(x.customer_id)) : l;
+    const byEmp = <T extends { employee_id: string }>(l: T[]) =>
+      brSets ? l.filter((x) => brSets.emp.has(x.employee_id)) : l;
+    const [tasks, drafts0, balances0, unsent, hr] = await Promise.all([
       listTasks(sql, { status: 'open', withinDays: 7 }),
       listInvoices(sql, { status: 'draft' }),
       listBalances(sql),
@@ -499,6 +519,8 @@ export function registerModuleRoutes(ctx: Ctx) {
       'November',
       'Dezember',
     ];
+    const drafts = byCust(drafts0);
+    const balances = byCust(balances0);
     const kpi = {
       monthNet: rev!.cur,
       prevNet: rev!.prev,
@@ -506,11 +528,11 @@ export function registerModuleRoutes(ctx: Ctx) {
       today,
     };
     const bank = canAccess(role, '/transfer/kontoumsaetze') ? await accountOverview(sql) : null;
-    const leaveRequests = canAccess(role, '/urlaub') ? await openLeaveRequests(c) : [];
+    const leaveRequests = byEmp(canAccess(role, '/urlaub') ? await openLeaveRequests(c) : []);
     const missingN = canAccess(role, '/personal/unterlagen')
-      ? (await missingDocs(sql, { siteIds: c.get('sites'), limited: false })).length
+      ? byEmp(await missingDocs(sql, { siteIds: c.get('sites'), limited: false })).length
       : 0;
-    const [absent, signOverdue] = await Promise.all([
+    const [absent0, signOverdue] = await Promise.all([
       absentBetween(sql, todayBerlin(), addDays(todayBerlin(), 14), null),
       sql<{ id: string; title: string; open: number }[]>`
         select d.id, d.title, count(*)::int as open from app.sign_documents d
@@ -518,6 +540,7 @@ export function registerModuleRoutes(ctx: Ctx) {
          where d.due_date is not null and d.due_date < ${todayBerlin()} and d.archived_at is null
          group by d.id, d.title order by d.title`,
     ]);
+    const absent = byEmp(absent0);
     let hero: HeroTile[];
     let quick: [string, string][] | undefined;
     let allowed: DashCardKey[] | undefined;
@@ -526,7 +549,8 @@ export function registerModuleRoutes(ctx: Ctx) {
         select count(*) filter (where status = 'aktiv')::int as aktiv,
                count(*) filter (where to_char(entry_date, 'YYYY-MM') = ${today.slice(0, 7)})::int as ein,
                count(*) filter (where to_char(exit_date, 'YYYY-MM') = ${today.slice(0, 7)})::int as aus
-          from app.employees`;
+          from app.employees
+         where ${br ? sql`coalesce(branch_id, ${MAIN_BRANCH_ID}::uuid) = ${br}::uuid` : sql`true`}`;
       const now = absent.filter((a) => a.start_date <= today);
       const sick = now.filter((a) => a.kind === 'krank' || a.kind === 'kind_krank').length;
       hero = [
@@ -575,9 +599,9 @@ export function registerModuleRoutes(ctx: Ctx) {
       sd.setUTCMonth(sd.getUTCMonth() - 11);
       const y = Number(today.slice(0, 4));
       const [series, ytd, ytdPrev] = await Promise.all([
-        monthlyRevenue(sql, sd.toISOString().slice(0, 10), lmEnd),
-        monthlyRevenue(sql, `${y}-01-01`, today),
-        monthlyRevenue(sql, `${y - 1}-01-01`, `${y - 1}${today.slice(4)}`),
+        monthlyRevenue(sql, sd.toISOString().slice(0, 10), lmEnd, br),
+        monthlyRevenue(sql, `${y}-01-01`, today, br),
+        monthlyRevenue(sql, `${y - 1}-01-01`, `${y - 1}${today.slice(4)}`, br),
       ]);
       const months: string[] = [];
       for (const d = new Date(sd); d.toISOString().slice(0, 7) <= lm; d.setUTCMonth(d.getUTCMonth() + 1))
@@ -629,7 +653,11 @@ export function registerModuleRoutes(ctx: Ctx) {
             ? {
                 label: 'Kontostand',
                 value: euroShort(bankSum),
-                sub: bankNew ? `${bankNew} neue Umsätze zuordnen` : 'alles zugeordnet',
+                sub: br
+                  ? 'alle Niederlassungen (ein Konto)'
+                  : bankNew
+                    ? `${bankNew} neue Umsätze zuordnen`
+                    : 'alles zugeordnet',
                 tone: bankNew ? 'warn' : undefined,
                 href: '/transfer/kontoumsaetze',
               }
@@ -652,7 +680,9 @@ export function registerModuleRoutes(ctx: Ctx) {
           ? {
               absent: nowAbs.length,
               sick: nowAbs.filter((a) => a.kind === 'krank' || a.kind === 'kind_krank').length,
-              noShift: canAccess(role, '/einsatzplanung') ? await countWithoutShift(sql, c.get('sites')) : 0,
+              noShift: canAccess(role, '/einsatzplanung')
+                ? await countWithoutShift(sql, c.get('sites'), brSets ? [...brSets.emp] : null)
+                : 0,
               permits: inbox.filter((i) => i.key.startsWith('p:')).length,
               missing: missingN,
             }
@@ -669,6 +699,20 @@ export function registerModuleRoutes(ctx: Ctx) {
             ]).then(([u, [x]]) => ({ uncovered: u.length, tickets: x!.tickets, auditDue: x!.audit }))
           : undefined;
       cockpit = <CockpitRow d={{ inbox, personal, objects }} />;
+    }
+    if (br) {
+      const bn =
+        (await listBranches(sql, { all: true })).find((b) => b.id === br)?.name ?? 'gewählte Niederlassung';
+      cockpit = (
+        <>
+          <p class="notice">
+            Niederlassung <b>{bn}</b>: Umsatz, Offene Posten, Entwürfe, Abwesenheiten und Personal nur für{' '}
+            {bn}. Kontostand, Eingang und Hinweise gelten für die ganze Firma. Alle Zahlen: oben „Alle
+            Niederlassungen“ wählen.
+          </p>
+          {cockpit}
+        </>
+      );
     }
     return page(
       c,

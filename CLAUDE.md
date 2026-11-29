@@ -6205,3 +6205,8 @@ Testadresse.
   und 88–89 (Baden-Württemberg), Region/Ort mit dem Namen einer Niederlassung (z. B. Akquise-Region „Stuttgart“) →
   Stuttgart, sonst München (`branchForPlace` in `branches.ts`). Objekte folgen dem Kunden. Feld im Formular jederzeit
   änderbar; bestehende Einträge bleiben, wie sie sind.
+- 2026-11-29: **Übersicht je Niederlassung** (Ahmed: „Stuttgart ist ausgewählt und ich sehe alles?“): Mit gewählter
+  Niederlassung zeigt die Startseite Umsatz (Vormonat, Jahr, Verlauf – Kunden der Niederlassung, `monthlyRevenue(..., branchId)`
+  / `StatFilter.branchId`), Offene Posten, Rechnungsentwürfe, Abwesenheiten, Urlaubsanträge, fehlende Unterlagen,
+  „ohne Einsatz“ und Personal-Kennzahlen nur dieser Niederlassung (Kunde bzw. Mitarbeiter, leer = München). Kontostand,
+  Eingang und Hinweise bleiben für die ganze Firma (eine GmbH, ein Konto) – Hinweis oben auf der Startseite.

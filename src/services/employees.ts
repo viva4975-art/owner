@@ -353,8 +353,13 @@ const hasShift = (sql: Sql) => sql`exists (
 /**
  * Aktive Mitarbeitende ohne laufenden Einsatz (Hinweis Startseite). Objektleitung: nur Mitarbeitende ihrer Objekte.
  */
-export async function countWithoutShift(sql: Sql, siteIds: string[] | null = null): Promise<number> {
+export async function countWithoutShift(
+  sql: Sql,
+  siteIds: string[] | null = null,
+  employeeIds: string[] | null = null,
+): Promise<number> {
   if (siteIds && siteIds.length === 0) return 0;
+  if (employeeIds && employeeIds.length === 0) return 0;
   const [r] = await sql<{ n: number }[]>`
     select count(*)::int as n from app.employees e
      where e.status = 'aktiv' and not ${hasShift(sql)} and not ${isObjectLead(sql)}
@@ -362,7 +367,8 @@ export async function countWithoutShift(sql: Sql, siteIds: string[] | null = nul
          siteIds
            ? sql`exists (select 1 from app.employee_sites es where es.employee_id = e.id and es.site_id in ${sql(siteIds)})`
            : sql`true`
-       }`;
+       }
+       and ${employeeIds ? sql`e.id = any(${employeeIds}::uuid[])` : sql`true`}`;
   return r!.n;
 }
 

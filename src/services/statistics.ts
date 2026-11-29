@@ -1,3 +1,4 @@
+import { MAIN_BRANCH_ID } from './branches.js';
 import type { Sql } from '../db/client.js';
 
 /*
@@ -18,6 +19,8 @@ export interface StatFilter {
   basis: StatBasis;
   group: StatGroup;
   customerId?: string | null;
+  /** nur Kunden dieser Niederlassung (leer = alle) */
+  branchId?: string | null;
 }
 
 export interface Stats {
@@ -33,6 +36,10 @@ type Row = { month: string; customer_id: string | null; customer: string; type: 
 
 export async function lineRows(sql: Sql, f: StatFilter, rechnung: boolean) {
   const cust = f.customerId ? sql`and customer_id = ${f.customerId}` : sql``;
+  const br = f.branchId
+    ? sql`and customer_id in (select id from app.customers
+                               where coalesce(branch_id, ${MAIN_BRANCH_ID}::uuid) = ${f.branchId}::uuid)`
+    : sql``;
   return sql<Row[]>`
     with src as (
       select x.net_cents, l.issue_date, l.customer_id, coalesce(c.name, 'Kunde ' || l.customer_no, 'ohne Kunde') as customer,
@@ -53,7 +60,7 @@ export async function lineRows(sql: Sql, f: StatFilter, rechnung: boolean) {
     ), base as (
       select net_cents, customer_id, customer, type,
              ${rechnung ? sql`issue_date` : sql`s`} as s, ${rechnung ? sql`issue_date` : sql`e`} as e
-        from src where true ${cust}
+        from src where true ${cust} ${br}
     ), seg as (
       select b.*, gs::date as ms, (gs + interval '1 month - 1 day')::date as me
         from base b, generate_series(date_trunc('month', b.s), date_trunc('month', b.e), interval '1 month') gs
@@ -180,8 +187,13 @@ export async function statKpis(
  * Netto-Umsatz je Monat nach Leistungszeitraum (wie die Statistik: eigene + übernommene Rechnungen, tageweise
  * verteilt, Abschläge in Schlussrechnungen nicht doppelt). Für die Kennzahlen der Übersicht.
  */
-export async function monthlyRevenue(sql: Sql, from: string, to: string): Promise<Map<string, bigint>> {
-  const rows = await lineRows(sql, { from, to, basis: 'leistung', group: 'monat' }, false);
+export async function monthlyRevenue(
+  sql: Sql,
+  from: string,
+  to: string,
+  branchId: string | null = null,
+): Promise<Map<string, bigint>> {
+  const rows = await lineRows(sql, { from, to, basis: 'leistung', group: 'monat', branchId }, false);
   const out = new Map<string, bigint>();
   for (const r of rows) out.set(r.month, (out.get(r.month) ?? 0n) + r.cents);
   return out;

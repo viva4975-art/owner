@@ -6227,3 +6227,7 @@ Testadresse.
   Kalkulation (Objekte; allgemeine Kostenstellen nur Hauptsitz), Rechnungseingang + „Rechnung erwartet“ (Objekt der
   Rechnung/Bestellung, ohne Objekt = Hauptsitz), Nachunternehmer (mit Bestellung an Objekten der Niederlassung; ohne
   Bestellung und Lieferanten = Hauptsitz). Noch nicht: Budget, Bank/Kasse (eine Firma).
+- 2026-11-29: **Restliche Zahlen je Niederlassung** (Ahmed, Screenshots Stuttgart): Cockpit „Objekte“ (Vertretung fehlt,
+  Tickets offen, Audit fällig) nur Objekte der Niederlassung; Bankkonten-Karte/Kontostand nur beim Hauptsitz bzw. „Alle“
+  (eine Firma, ein Konto); Mitarbeiterliste: Tag-Zähler (Minijob, Teilzeit …) und Hinweis „ohne laufenden Einsatz“ nur
+  Mitarbeitende der Niederlassung (`allTags(sql, ids)`, `countWithoutShift(sql, null, ids)`).

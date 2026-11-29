@@ -669,10 +669,12 @@ export async function exportEmployeesCsv(sql: Sql): Promise<string> {
 }
 
 /** Alle verwendeten Tags (für Filter-Chips). */
-export async function allTags(sql: Sql) {
+export async function allTags(sql: Sql, employeeIds: string[] | null = null) {
   return sql<{ tag: string; n: number }[]>`
     select t as tag, count(*)::int as n from app.employees, unnest(tags) t
-     where status = 'aktiv' group by t order by t`;
+     where status = 'aktiv'
+       and ${employeeIds ? sql`id = any(${employeeIds}::uuid[])` : sql`true`}
+     group by t order by t`;
 }
 
 // ---------------------------------------------------------------------------

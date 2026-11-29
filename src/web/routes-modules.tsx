@@ -547,7 +547,7 @@ export function registerModuleRoutes(ctx: Ctx) {
       monthLabel: MONTHS[Number(today.slice(5, 7)) - 1]!,
       today,
     };
-    const bank = canAccess(role, '/transfer/kontoumsaetze') ? await accountOverview(sql) : null;
+    const bank = company && canAccess(role, '/transfer/kontoumsaetze') ? await accountOverview(sql) : null;
     const leaveRequests = byEmp(canAccess(role, '/urlaub') ? await openLeaveRequests(c) : []);
     const missingN = canAccess(role, '/personal/unterlagen')
       ? byEmp(await missingDocs(sql, { siteIds: c.get('sites'), limited: false })).length
@@ -711,10 +711,12 @@ export function registerModuleRoutes(ctx: Ctx) {
       const objects =
         canAccess(role, '/objekte') || canAccess(role, '/einsatzplanung')
           ? await Promise.all([
-              uncoveredShifts(sql, today, addDays(today, 7)),
+              uncoveredShifts(sql, today, addDays(today, 7), brSets ? [...brSets.sites] : null),
               sql<{ tickets: number; audit: number }[]>`
-                select (select count(*)::int from app.site_tickets where status <> 'erledigt') as tickets,
+                select (select count(*)::int from app.site_tickets where status <> 'erledigt'
+                          and ${brSets ? sql`site_id = any(${[...brSets.sites]}::uuid[])` : sql`true`}) as tickets,
                        (select count(*)::int from app.sites s where s.active and s.manager_user_id is not null
+                          and ${brSets ? sql`s.id = any(${[...brSets.sites]}::uuid[])` : sql`true`}
                           and not exists (select 1 from app.quality_checks q where q.site_id = s.id
                                             and q.status <> 'entwurf' and q.check_date >= current_date - 60)) as audit`,
             ]).then(([u, [x]]) => ({ uncovered: u.length, tickets: x!.tickets, auditDue: x!.audit }))
@@ -1638,6 +1640,7 @@ export function registerModuleRoutes(ctx: Ctx) {
     const q = c.req.query('q')?.trim() || null;
     const tag = c.req.query('tag')?.trim() || null;
     const ohne = c.req.query('einsatz') === 'ohne';
+    const brEmp = c.get('branch') ? [...(c.get('scope')?.emp ?? [])] : null;
     const [rows, tags, templates, noShift] = await Promise.all([
       listEmployees(sql, {
         ...(status === 'aktiv' || status === 'ausgetreten' ? { status } : {}),
@@ -1645,9 +1648,9 @@ export function registerModuleRoutes(ctx: Ctx) {
         ...(tag ? { tag } : {}),
         ...(ohne ? { withoutShift: true } : {}),
       }),
-      allTags(sql),
+      allTags(sql, brEmp),
       listTemplates(sql),
-      countWithoutShift(sql),
+      countWithoutShift(sql, null, brEmp),
     ]);
     return page(
       c,

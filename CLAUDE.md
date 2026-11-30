@@ -6231,3 +6231,22 @@ Testadresse.
   Tickets offen, Audit fällig) nur Objekte der Niederlassung; Bankkonten-Karte/Kontostand nur beim Hauptsitz bzw. „Alle“
   (eine Firma, ein Konto); Mitarbeiterliste: Tag-Zähler (Minijob, Teilzeit …) und Hinweis „ohne laufenden Einsatz“ nur
   Mitarbeitende der Niederlassung (`allTags(sql, ids)`, `countWithoutShift(sql, null, ids)`).
+- 2026-11-30: **Leistungen je Woche + LV-Position** (Ahmed, Prüfung der Rechnung 1038591 durch HumanHome/LHM Baureferat,
+  Containerreinigung: dort wurde nach Kalenderwochen gerechnet, KW 45–48 = 4 Wochen): Leistung am Objekt → Einheit
+  **„Woche“** (Code WEE, UN/ECE Rec 20) mit Häkchen „Menge automatisch“: Menge = Kalenderwochen im Abrechnungszeitraum,
+  eine Woche zählt im Monat ihres Donnerstags (ISO-Regel, keine Woche doppelt am Monatswechsel), nur Wochen mit einem
+  gewählten Wochentag innerhalb Beginn/Ende, ohne Feiertage/Schließzeiten (`countServiceWeeks`/`autoQuantity` in
+  `calc.ts`; Monatslauf, „Leistungen verrichten“ – dort zählt jede berührte Woche –, Plan-Kalkulation, Budget). Feld
+  **„LV-Position (optional)“** je Leistung (`site_services.lv_pos`, Migration `20270217000001`): steht auf der Rechnung
+  vor dem Text („1.1.1 Reinigung …“, `serviceLineText`). **Offen aus der Prüfung:** 3 % Sicherheitseinbehalt
+  (Zahlung 1.165,84 statt 1.201,90 → 36,06 € bleiben offen, nicht ausbuchen); Bauabzugsteuer → Freistellungsbescheinigung
+  § 48b EStG dem Auftraggeber geben; Rechnung 1038591 (1.305,95 netto statt freigegeben 1.010,00) per Rechnungskorrektur
+  berichtigen; Position Verbrauchsmaterial hat im LV keine Nummer – mit dem Auftraggeber klären.
+- 2026-11-30: **Neu abrechnen nach voller Korrektur** (Ahmed: „Rechnungskorrektur über die gesamte Summe, dann neue
+  Rechnung nach Leistungszeitraum“): Ist eine ausgestellte Rechnung durch Storno bzw. Rechnungskorrektur(en) auf 0
+  (netto Rechnung + ausgestellte Storno/Korrekturen ≤ 0), zeigt sie den Kasten „… – neu abrechnen?“ mit **„Aus den
+  Leistungen neu abrechnen“** (`POST /rechnungen/:id/neu-abrechnen`, `rebillFromServices` in `invoices.ts`): die
+  Sperre „schon abgerechnet“ (`monthly_run_services`) der Rechnung wird gelöst, verrichtete Einzelleistungen werden
+  wieder offen, dann läuft der Monatslauf für diese Objekte und Monate → neuer Entwurf mit den heutigen Angaben der
+  Leistungen (Menge, Preis, LV-Position); Protokoll `rebill`. Einzelleistungen erscheinen wieder unter Entwürfe →
+  „Aus Einzelleistungen erstellen“. Daneben bleibt „Als neue Rechnung kopieren“. Test in `services-billing.db.test.ts`.

@@ -7,6 +7,7 @@ import {
   isPeriodic,
   monthBounds,
   monthLabelDe,
+  isAutoQtyUnit,
   serviceQuantity,
   todayBerlin,
 } from '../domain/invoice/calc.js';
@@ -81,7 +82,10 @@ const ServiceGroup: FC<{
           <div class="svc-line">
             <a class="svc-row" href={`/objekte/${siteId}/leistungen/${sv.id}`}>
               <div class="svc-main">
-                <b>{sv.description}</b>
+                <b>
+                  {sv.lv_pos ? <span class="mut">{sv.lv_pos} </span> : null}
+                  {sv.description}
+                </b>
                 <div class="small mut">
                   {[
                     sv.type_name,
@@ -605,6 +609,19 @@ export const ServiceForm: FC<{
             </div>
           </div>
           <div>
+            <label for="lv_pos">LV-Position (optional)</label>
+            <input
+              id="lv_pos"
+              name="lv_pos"
+              value={sv?.lv_pos ?? ''}
+              maxlength={30}
+              placeholder="z. B. 1.1.1"
+            />
+            <div class="small mut">
+              Positionsnummer aus dem Leistungsverzeichnis des Kunden – steht auf der Rechnung vor dem Text.
+            </div>
+          </div>
+          <div>
             <label for="order_reference">Bestellnummer des Kunden</label>
             <input
               id="order_reference"
@@ -654,19 +671,12 @@ export const ServiceForm: FC<{
               ))}
             </select>
           </div>
-          <div
-            id="qty-fixed"
-            hidden={!!sv?.work_days?.length && (sv.unit_code === 'DAY' || sv.unit_code === 'HUR')}
-          >
+          <div id="qty-fixed" hidden={!!sv?.work_days?.length && isAutoQtyUnit(sv.unit_code)}>
             <label for="quantity">Menge *</label>
             <input id="quantity" name="quantity" value={sv ? milliToInput(sv.quantity_milli) : '1'} />
           </div>
           {/* Ahmed 24.10.: je Tag / je Stunde – Menge je Monat aus den Arbeitstagen ohne Feiertage */}
-          <div
-            id="svc-days"
-            style="grid-column:1/-1"
-            hidden={(sv?.unit_code ?? 'LS') !== 'DAY' && (sv?.unit_code ?? 'LS') !== 'HUR'}
-          >
+          <div id="svc-days" style="grid-column:1/-1" hidden={!isAutoQtyUnit(sv?.unit_code ?? 'LS')}>
             <div class="chk">
               <input
                 type="checkbox"
@@ -675,7 +685,7 @@ export const ServiceForm: FC<{
                 data-reveal="#svc-days-f"
               />
               <label for="days_auto">
-                Menge automatisch nach Arbeitstagen berechnen (je Abrechnungszeitraum)
+                Menge automatisch nach Arbeitstagen bzw. Wochen berechnen (je Abrechnungszeitraum)
               </label>
             </div>
             <div id="svc-days-f" class="ln-days" hidden={!sv?.work_days?.length}>
@@ -703,14 +713,16 @@ export const ServiceForm: FC<{
               </label>
               <span class="small mut">
                 Menge = Arbeitstage im Abrechnungszeitraum (ohne Feiertage Bayern, nur innerhalb Beginn/Ende){' '}
-                × Std. je Tag – im Monatslauf je Monat neu berechnet.
+                × Std. je Tag – im Monatslauf je Monat neu berechnet. Einheit Woche: Kalenderwochen (Mo–So)
+                mit mindestens einem dieser Tage; eine Woche zählt in dem Monat, in dem ihr Donnerstag liegt
+                (z. B. November 2026 = KW 45–48 = 4 Wochen).
               </span>
             </div>
           </div>
           <script
             dangerouslySetInnerHTML={{
               __html: `(function(){var u=document.getElementById('unit_code'),box=document.getElementById('svc-days'),a=document.getElementById('days_auto'),f=document.getElementById('svc-days-f'),q=document.getElementById('qty-fixed'),h=document.getElementById('svc-hpd');if(!u||!box)return;
-function sync(){var on=u.value==='DAY'||u.value==='HUR';box.hidden=!on;h.hidden=u.value!=='HUR';var auto=on&&a.checked;f.hidden=!auto;q.hidden=auto;f.querySelectorAll('input').forEach(function(i){i.disabled=!auto;});}
+function sync(){var on=u.value==='DAY'||u.value==='HUR'||u.value==='WEE';box.hidden=!on;h.hidden=u.value!=='HUR';var auto=on&&a.checked;f.hidden=!auto;q.hidden=auto;f.querySelectorAll('input').forEach(function(i){i.disabled=!auto;});}
 u.addEventListener('change',sync);a.addEventListener('change',sync);sync();})();`,
             }}
           />

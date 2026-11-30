@@ -144,6 +144,7 @@ export const UNIT_LABELS: Record<string, string> = {
   LS: 'pauschal',
   // MON bleibt für bestehende Daten lesbar; neue Pauschalen nutzen LS (wie Fortytools: Einheit leer).
   DAY: 'Tag',
+  WEE: 'Woche',
   E48: 'Leistung',
   MTR: 'lfm',
 };
@@ -156,6 +157,7 @@ export function unitLabel(code: string, quantityMilli?: bigint | number | null):
   const one = q === 1000n || q === -1000n;
   if (one) return label;
   if (code === 'DAY') return 'Tage';
+  if (code === 'WEE') return 'Wochen';
   if (code === 'MON') return 'Monate';
   return label;
 }

@@ -6,7 +6,7 @@ import {
   type PayBand,
   type PlanCostRates,
 } from '../domain/hr/employer-cost.js';
-import { countWorkDays, monthBounds } from '../domain/invoice/calc.js';
+import { autoQuantity, monthBounds } from '../domain/invoice/calc.js';
 import { type Cents, lineNet, type Quantity } from '../domain/money/money.js';
 import {
   afterExecutionEstimates,
@@ -277,16 +277,19 @@ export async function planCosting(
       // Monate ohne Rechnung (z. B. Schule im August) – nur bei monatlicher Abrechnung eindeutig
       if (sv.billing_cycle === 'monatlich' && sv.no_bill_months?.includes(Number(m.slice(5, 7)))) continue;
       // nach Arbeitstagen: Menge des Monats
-      const qty = sv.work_days?.length
-        ? BigInt(
-            countWorkDays(
-              sv.valid_from > start ? sv.valid_from : start,
-              sv.valid_to && sv.valid_to < end ? sv.valid_to : end,
-              sv.work_days,
-              closedMap.get(sv.site_id),
-            ).days,
-          ) * (sv.unit_code === 'HUR' ? BigInt(sv.hours_per_day_milli ?? 0n) : 1000n)
-        : BigInt(sv.quantity_milli);
+      const qty =
+        autoQuantity(
+          {
+            unitCode: sv.unit_code,
+            workDays: sv.work_days,
+            hoursPerDay: sv.hours_per_day_milli,
+            closures: closedMap.get(sv.site_id) ?? null,
+          },
+          start,
+          end,
+          sv.valid_from,
+          sv.valid_to,
+        ) ?? BigInt(sv.quantity_milli);
       const net = lineNet(qty as Quantity, BigInt(sv.unit_price_cents) as Cents);
       const cm = BigInt(CYCLE_MONTHS[sv.billing_cycle] ?? 1);
       const share = (net + cm / 2n) / cm;

@@ -79,14 +79,94 @@ export interface ServiceForRun {
   note?: string | null;
   /** Abrechnungszyklus (Standard monatlich); fällig ab dem Monat von validFrom im Abstand des Zyklus */
   cycle?: BillingCycle;
-  /** Einheit Tag/Stunde: Menge = Arbeitstage (ISO-Wochentage 1–7) im Zeitraum ohne Feiertage (× Std. je Tag) */
+  /** Einheit Tag/Stunde/Woche: Menge = Arbeitstage (ISO-Wochentage 1–7) im Zeitraum ohne Feiertage (× Std. je Tag)
+   *  bzw. bei Woche die Kalenderwochen mit mindestens einem Leistungstag */
   workDays?: readonly number[] | null;
   hoursPerDay?: Quantity | null;
   /** Schließzeiten des Objekts – Tage zählen bei „nach Arbeitstagen“ nicht */
   closures?: readonly { from: string; to: string }[] | null;
   /** Monate (1–12) ohne Rechnung, z. B. Schule im August – fällige Zeiträume in diesen Monaten entfallen */
   noBillMonths?: readonly number[] | null;
+  /** Positionsnummer aus dem Leistungsverzeichnis des Kunden (z. B. „1.1.1“) – steht vor dem Text */
+  lvPos?: string | null;
 }
+
+/** Einheiten, deren Menge sich aus den Wochentagen berechnen lässt. */
+export const AUTO_QTY_UNITS = ['DAY', 'HUR', 'WEE'] as const;
+export const isAutoQtyUnit = (u: string) => (AUTO_QTY_UNITS as readonly string[]).includes(u);
+
+/** Leistungstag: Wochentag gewählt, kein Feiertag, keine Schließzeit. */
+function serviceDay(d: string, set: Set<number>, closures?: readonly { from: string; to: string }[] | null) {
+  return set.has(isoWeekday(d)) && !holidayName(d) && !closures?.some((c) => c.from <= d && d <= c.to);
+}
+
+/**
+ * Kalenderwochen (Mo–So) für die Abrechnung „je Woche“ (Ahmed 30.11., Prüfung HumanHome: KW 45–48 = 4 Wochen).
+ * - `thursday` (Abrechnungszeitraum): eine Woche gehört zu dem Zeitraum, der ihren Donnerstag enthält (ISO-Regel) –
+ *   so zählt jede Woche nur in einem Monat, auch wenn sie über den Monatswechsel geht.
+ * - `touch` (frei gewählter Zeitraum, z. B. „Leistungen verrichten“): jede Woche mit einem Leistungstag im Zeitraum.
+ * Gezählt wird nur, wenn in der Woche mindestens ein Leistungstag innerhalb der Gültigkeit liegt.
+ */
+export function countServiceWeeks(
+  start: string,
+  end: string,
+  days: readonly number[],
+  closures?: readonly { from: string; to: string }[] | null,
+  validFrom: string = start,
+  validTo: string | null = end,
+  mode: 'thursday' | 'touch' = 'thursday',
+): number {
+  const set = new Set(days);
+  // Montag der Woche von start
+  let mon = addDays(start, 1 - isoWeekday(start));
+  let n = 0;
+  for (; mon <= end; mon = addDays(mon, 7)) {
+    const thu = addDays(mon, 3);
+    if (mode === 'thursday' && (thu < start || thu > end)) continue;
+    let ok = false;
+    for (let i = 0; i < 7 && !ok; i++) {
+      const d = addDays(mon, i);
+      if (d < validFrom || (validTo && d > validTo)) continue;
+      if (mode === 'touch' && (d < start || d > end)) continue;
+      ok = serviceDay(d, set, closures);
+    }
+    if (ok) n++;
+  }
+  return n;
+}
+
+/**
+ * Menge „automatisch nach Wochentagen“ (Einheit Tag, Std. oder Woche) für den Zeitraum start–end, beschränkt auf
+ * die Gültigkeit; null = feste Menge (keine Wochentage bzw. andere Einheit).
+ */
+export function autoQuantity(
+  s: {
+    unitCode: string;
+    workDays?: readonly number[] | null;
+    hoursPerDay?: bigint | null;
+    closures?: readonly { from: string; to: string }[] | null;
+  },
+  start: string,
+  end: string,
+  validFrom: string = start,
+  validTo: string | null = end,
+  weekMode: 'thursday' | 'touch' = 'thursday',
+): bigint | null {
+  if (!s.workDays?.length || !isAutoQtyUnit(s.unitCode)) return null;
+  if (s.unitCode === 'WEE')
+    return (
+      BigInt(countServiceWeeks(start, end, s.workDays, s.closures, validFrom, validTo, weekMode)) * 1000n
+    );
+  const from = validFrom > start ? validFrom : start;
+  const to = validTo && validTo < end ? validTo : end;
+  if (to < from) return 0n;
+  const { days } = countWorkDays(from, to, s.workDays, s.closures);
+  return BigInt(days) * (s.unitCode === 'HUR' ? BigInt(s.hoursPerDay ?? 0n) : 1000n);
+}
+
+/** Text der Position mit LV-Positionsnummer davor („1.1.1 Reinigung Büro“). */
+export const serviceLineText = (description: string, lvPos?: string | null) =>
+  lvPos?.trim() ? `${lvPos.trim()} ${description}` : description;
 
 /** Arbeitstage zwischen from und to (einschließlich) an den Wochentagen, ohne Feiertage (Bayern). */
 export function countWorkDays(
@@ -111,13 +191,8 @@ export function countWorkDays(
 
 /** Menge einer Leistung „nach Arbeitstagen“ für den Zeitraum (Gültigkeit beachtet), sonst die feste Menge. */
 export function serviceQuantity(s: ServiceForRun, start: string, end: string): Quantity {
-  if (!s.workDays?.length || (s.unitCode !== 'DAY' && s.unitCode !== 'HUR')) return s.quantity;
-  const from = s.validFrom > start ? s.validFrom : start;
-  const to = s.validTo && s.validTo < end ? s.validTo : end;
-  if (to < from) return 0n as Quantity;
-  const { days } = countWorkDays(from, to, s.workDays, s.closures);
-  const per = s.unitCode === 'HUR' ? BigInt(s.hoursPerDay ?? 0n) : 1000n;
-  return (BigInt(days) * per) as Quantity;
+  const q = autoQuantity(s, start, end, s.validFrom, s.validTo);
+  return (q ?? s.quantity) as Quantity;
 }
 
 export type BillingCycle =
@@ -238,7 +313,7 @@ export function monthlyRunLines(
     if (quantity <= 0n) return [];
     return [
       {
-        description: s.description,
+        description: serviceLineText(s.description, s.lvPos),
         detail: serviceDetail(s.note, site, p.start, p.end),
         quantity,
         unitCode: s.unitCode,

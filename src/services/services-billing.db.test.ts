@@ -3,7 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Sql } from '../db/client.js';
 import { todayBerlin } from '../domain/invoice/calc.js';
 import { saveInvoiceGroup, groupBillingInput } from './invoice-groups.js';
-import { getInvoice, markReviewed, runMonthly } from './invoices.js';
+import {
+  createReductionCorrection,
+  getInvoice,
+  issue,
+  markReviewed,
+  rebillFromServices,
+  runMonthly,
+} from './invoices.js';
 import { saveService, serviceInput, syncEndedServices } from './masterdata.js';
 import { DEMO } from './seed.js';
 import { type FakeMailer, dbAvailable, freshDatabase, testDeps } from './testing.js';
@@ -336,5 +343,30 @@ describe.skipIf(!available)('Leistung mit Ende wird automatisch inaktiv', () => 
     expect((await syncEndedServices(sql)).reactivated).toBeGreaterThanOrEqual(1);
     const [s2] = await sql<{ active: boolean }[]>`select active from app.site_services where id = ${id}`;
     expect(s2?.active).toBe(true);
+  });
+
+  it('nach Rechnungskorrektur über die volle Summe: neu abrechnen nach Leistungszeitraum', async () => {
+    const run = await runMonthly(sql, '2026-05', 't', { siteIds: [DEMO.siteHq] });
+    const id = run.created[0]!.invoiceId;
+    await issue(sql, id, 't', '2026-06-02');
+    await expect(rebillFromServices(sql, id, 't')).rejects.toThrow(/volle Summe/);
+    const inv = (await getInvoice(sql, id))!.invoice;
+    const corr = await createReductionCorrection(
+      sql,
+      id,
+      { grossCents: BigInt(inv.gross_cents), reason: 'falsch' },
+      't',
+    );
+    await issue(sql, corr, 't', '2026-06-03');
+    const again = await runMonthly(sql, '2026-05', 't', { siteIds: [DEMO.siteHq] });
+    expect(again.created.length + again.appended.length).toBe(0);
+    const r = await rebillFromServices(sql, id, 't');
+    expect(r.created).toHaveLength(1);
+    const neu = (await getInvoice(sql, r.created[0]!))!;
+    expect(neu.invoice.status).toBe('draft');
+    expect(neu.invoice.period_start).toBe('2026-05-01');
+    expect(neu.lines.map((l) => l.description)).toEqual(
+      (await getInvoice(sql, id))!.lines.map((l) => l.description),
+    );
   });
 });

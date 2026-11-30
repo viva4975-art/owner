@@ -3,7 +3,7 @@ import { siteClosureMap } from './site-closures.js';
 import { z } from 'zod';
 import type { Sql, Tx } from '../db/client.js';
 import { assertVersion } from './crm.js';
-import type { BillingCycle } from '../domain/invoice/calc.js';
+import { type BillingCycle, isAutoQtyUnit } from '../domain/invoice/calc.js';
 import { BusinessError } from './errors.js';
 import {
   UNIT_LABELS,
@@ -404,6 +404,7 @@ export interface SiteService {
   invoice_group_id: string | null;
   separate_invoice: boolean;
   order_reference: string | null;
+  lv_pos?: string | null;
   /** abweichende Rechnungsanschrift nur für diese Leistung (eigene Rechnung) */
   bill_address: {
     name: string;
@@ -504,6 +505,8 @@ export const serviceInput = z.object({
   execution_notes: optText,
   cost_center: optText,
   order_reference: optText,
+  /** Positionsnummer im Leistungsverzeichnis des Kunden (z. B. 1.1.1) */
+  lv_pos: z.preprocess(emptyToNull, z.string().trim().nullable()).optional(),
   labor_share: optPercentBp,
   always_unfinished: z.preprocess((v) => v === 'on' || v === 'true' || v === true, z.boolean()),
   /** nur gesetzt, wenn das Formular das Feld enthält (Importe lassen den Wert unverändert) */
@@ -590,9 +593,9 @@ export async function saveService(
   opts?: { reason?: string | null; requireReason?: boolean },
 ) {
   const [site] = await sql<{ site_no: string }[]>`select site_no from app.sites where id = ${siteId}`;
-  // Menge nach Arbeitstagen nur bei Einheit Tag/Stunde (Ahmed 24.10.)
+  // Menge nach Arbeitstagen nur bei Einheit Tag/Stunde (Ahmed 24.10.), nach Kalenderwochen bei Einheit Woche (30.11.)
   const byDays =
-    (input.unit_code === 'DAY' || input.unit_code === 'HUR') && input.work_days.length > 0
+    isAutoQtyUnit(input.unit_code) && input.work_days.length > 0
       ? [...new Set(input.work_days)].sort((a, b) => a - b)
       : null;
   if (byDays && input.unit_code === 'HUR' && !input.hours_per_day)
@@ -620,6 +623,7 @@ export async function saveService(
     cost_center: input.cost_center ?? site?.site_no ?? null,
     labor_share_bp: input.labor_share,
     order_reference: input.order_reference ? input.order_reference.slice(0, 100) : null,
+    ...(input.lv_pos !== undefined ? { lv_pos: input.lv_pos ? input.lv_pos.slice(0, 30) : null } : {}),
     always_unfinished: input.always_unfinished,
     ...(input.attach_timesheet !== undefined ? { attach_timesheet: input.attach_timesheet } : {}),
     ...(input.auto_invoice !== undefined ? { auto_invoice: input.auto_invoice } : {}),

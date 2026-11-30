@@ -451,6 +451,8 @@ export interface RunService {
   closures?: { from: string; to: string }[] | null;
   /** Monate ohne Rechnung (1–12) */
   no_bill_months?: number[] | null;
+  /** Positionsnummer aus dem LV des Kunden */
+  lv_pos?: string | null;
   separate_invoice: boolean;
   /** Bestellnummer des Kunden für diese Leistung */
   order_reference?: string | null;
@@ -734,6 +736,7 @@ export const toRunService = (s: RunService) => ({
   hoursPerDay: (s.hours_per_day_milli ?? null) as Quantity | null,
   closures: s.closures ?? null,
   noBillMonths: s.no_bill_months ?? null,
+  lvPos: s.lv_pos ?? null,
 });
 
 const siteForRun = (s: RunSite) => ({
@@ -1506,4 +1509,51 @@ export async function copyLegacyToDraft(
     actor,
   );
   return id;
+}
+
+/**
+ * Neu abrechnen nach Storno bzw. Rechnungskorrektur über die volle Summe (Ahmed 30.11.): Die Leistungen und
+ * Leistungszeiträume der Rechnung werden für den Abrechnungslauf wieder freigegeben und sofort neu als Entwurf
+ * abgerechnet – mit den heutigen Einstellungen der Leistungen (z. B. Einheit Woche, LV-Position, neuer Preis).
+ * Ausführungen (Einzelleistungen) werden wieder offen und stehen unter Entwürfe → „Aus Einzelleistungen erstellen“.
+ * Nur wenn die Rechnung durch ausgestellte Storno-/Korrekturrechnungen vollständig auf 0 gebracht ist.
+ */
+export async function rebillFromServices(
+  sql: Sql,
+  id: string,
+  actor: string,
+): Promise<{ created: string[]; executions: number; months: string[] }> {
+  const [inv] = await sql<{ status: string; kind: string; net_cents: bigint; number: string | null }[]>`
+    select status, kind, net_cents, number from app.invoices where id = ${id}`;
+  if (!inv || inv.status !== 'issued' || !['invoice', 'partial'].includes(inv.kind))
+    throw new BusinessError('Nur bei ausgestellten Rechnungen möglich');
+  const [cor] = await sql<{ net: bigint }[]>`
+    select coalesce(sum(net_cents), 0)::bigint as net from app.invoices
+     where original_invoice_id = ${id} and status = 'issued' and kind in ('cancellation', 'correction')`;
+  if (BigInt(inv.net_cents) + BigInt(cor!.net) > 0n)
+    throw new BusinessError(
+      'Die Rechnung ist noch nicht vollständig storniert bzw. korrigiert – erst Storno oder Rechnungskorrektur über die volle Summe ausstellen.',
+    );
+  const { runs, execs } = await sql.begin(async (tx) => {
+    const runs = await tx<{ service_id: string; month: string; site_id: string }[]>`
+      delete from app.monthly_run_services r using app.site_services s
+       where r.invoice_id = ${id} and s.id = r.service_id
+      returning r.service_id, r.month, s.site_id`;
+    const execs = await tx`
+      update app.service_executions set invoice_id = null where invoice_id = ${id} returning id`;
+    await audit(tx, actor, 'rebill', id, {
+      months: [...new Set(runs.map((r) => r.month))],
+      service_ids: runs.map((r) => r.service_id),
+      executions: execs.length,
+    });
+    return { runs, execs: execs.length };
+  });
+  const created: string[] = [];
+  const months = [...new Set(runs.map((r) => r.month))].sort();
+  for (const m of months) {
+    const siteIds = [...new Set(runs.filter((r) => r.month === m).map((r) => r.site_id))];
+    const res = await runMonthly(sql, m, actor, { siteIds });
+    created.push(...res.created.map((x) => x.invoiceId), ...res.appended.map((x) => x.invoiceId));
+  }
+  return { created: [...new Set(created)], executions: execs, months };
 }

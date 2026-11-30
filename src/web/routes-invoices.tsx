@@ -26,6 +26,7 @@ import {
   saveDraft,
   setPlannedIssueDate,
   invoiceSites,
+  rebillFromServices,
 } from '../services/invoices.js';
 import { parseEuro, parseQuantity } from '../domain/money/money.js';
 import {
@@ -781,6 +782,26 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
     return back(c, `/rechnungen/${newId}/bearbeiten`, { ok: 'Kopie als Entwurf angelegt – bitte prüfen.' });
   });
 
+  // Neu abrechnen nach Storno/Rechnungskorrektur über die volle Summe (Ahmed 30.11.)
+  app.post(`/rechnungen/:id{${UUID}}/neu-abrechnen`, async (c) => {
+    const id = c.req.param('id');
+    const r = await rebillFromServices(sql, id, c.get('actor'));
+    const parts = [
+      r.created.length
+        ? `${r.created.length === 1 ? 'Neuer Rechnungsentwurf' : `${r.created.length} neue Rechnungsentwürfe`} aus den Leistungen angelegt`
+        : null,
+      r.executions
+        ? `${r.executions} Einzelleistung(en) wieder offen – unter Entwürfe → „Aus Einzelleistungen erstellen“`
+        : null,
+    ].filter(Boolean);
+    if (r.created.length === 1) return back(c, `/rechnungen/${r.created[0]}`, { ok: `${parts.join('. ')}.` });
+    return back(c, r.created.length ? '/rechnungen/entwuerfe' : `/rechnungen/${id}`, {
+      ok: parts.length
+        ? `${parts.join('. ')}.`
+        : 'Leistungen wieder freigegeben – keine fällige Leistung gefunden (Leistung inaktiv oder Zeitraum außerhalb der Gültigkeit).',
+    });
+  });
+
   app.post(`/rechnungen/:id{${UUID}}/adresse`, async (c) => {
     const id = c.req.param('id');
     const body = await c.req.parseBody();
@@ -1291,6 +1312,7 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
       LS: 'psch.',
       MTK: 'm²',
       DAY: 'Tag',
+      WEE: 'Woche',
       MON: 'Monat',
       MTR: 'lfm',
     };

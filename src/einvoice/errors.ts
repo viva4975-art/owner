@@ -83,6 +83,8 @@ export function unitCodeOf(v: string | null | undefined): string {
     m: 'MTR',
     tag: 'DAY',
     tage: 'DAY',
+    woche: 'WEE',
+    wochen: 'WEE',
     monat: 'MON',
   };
   return map[t.toLowerCase()] ?? t;

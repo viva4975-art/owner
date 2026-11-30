@@ -3,10 +3,11 @@ import { siteClosureMap } from './site-closures.js';
 import type { Sql } from '../db/client.js';
 import {
   type BillingCycle,
-  countWorkDays,
+  autoQuantity,
   formatDateDe,
   nextDueDate,
   serviceDetail,
+  serviceLineText,
 } from '../domain/invoice/calc.js';
 import type { Cents, Quantity, VatRate } from '../domain/money/money.js';
 import { BusinessError } from './errors.js';
@@ -152,16 +153,22 @@ export async function executeServices(sql: Sql, p: ExecuteInput, actor: string):
       // Menge nach Arbeitstagen (Leistung je Tag/Stunde mit Wochentagen): leer = aus dem Zeitraum berechnet
       const qty =
         it.quantity ??
-        (sv.work_days?.length && (sv.unit_code === 'DAY' || sv.unit_code === 'HUR')
-          ? BigInt(
-              countWorkDays(
-                p.dateFrom,
-                to,
-                sv.work_days,
-                (await siteClosureMap(tx, [p.siteId])).get(p.siteId),
-              ).days,
-            ) * (sv.unit_code === 'HUR' ? BigInt(sv.hours_per_day_milli ?? 0n) : 1000n)
-          : sv.quantity_milli);
+        autoQuantity(
+          {
+            unitCode: sv.unit_code,
+            workDays: sv.work_days,
+            hoursPerDay: sv.hours_per_day_milli,
+            closures: sv.work_days?.length
+              ? ((await siteClosureMap(tx, [p.siteId])).get(p.siteId) ?? null)
+              : null,
+          },
+          p.dateFrom,
+          to,
+          p.dateFrom,
+          to,
+          'touch',
+        ) ??
+        sv.quantity_milli;
       if (qty <= 0n) throw new BusinessError(`„${sv.description}“: Menge muss größer 0 sein`);
       const res = await tx`
         insert into app.service_executions (id, service_id, site_id, date_from, date_to, quantity_milli,
@@ -199,7 +206,7 @@ export interface OpenExecution {
 export async function listOpenExecutions(sql: Sql, f: { siteId?: string } = {}) {
   return sql<OpenExecution[]>`
     select e.id, e.service_id, e.site_id, e.date_from::text as date_from, e.date_to::text as date_to,
-           e.quantity_milli, e.unit_price_cents, v.description, v.unit_code, v.note, s.site_no, s.name as site_name,
+           e.quantity_milli, e.unit_price_cents, v.description, v.lv_pos, v.unit_code, v.note, s.site_no, s.name as site_name,
            c.id as customer_id, c.customer_no, c.name as customer_name, e.created_by
       from app.service_executions e
       join app.site_services v on v.id = e.service_id
@@ -295,6 +302,7 @@ export async function draftsFromExecutions(
         group_name: string | null;
         order_reference: string | null;
         sv_order_reference: string | null;
+        lv_pos: string | null;
         intro_text: string | null;
         closing_text: string | null;
         reverse_charge: boolean;
@@ -362,7 +370,7 @@ export async function draftsFromExecutions(
         tx,
         id,
         items.map((i) => ({
-          description: i.description,
+          description: serviceLineText(i.description, i.lv_pos),
           detail: [
             serviceDetail(
               i.note,

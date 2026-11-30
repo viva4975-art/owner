@@ -755,6 +755,15 @@ export const IssuedLetter: FC<{
   const intro = stripGreeting(doc.introText) || INVOICE_INTRO_DEFAULT;
   const isCredit = inv.kind === 'cancellation' || inv.kind === 'correction';
   const cancelled = p.derived.some((d) => d.kind === 'cancellation' && d.status === 'issued');
+  // Storno bzw. Rechnungskorrekturen über die volle Summe → Leistungen neu abrechnen
+  const zeroed =
+    inv.status === 'issued' &&
+    p.derived.some((d) => d.status === 'issued' && (d.kind === 'cancellation' || d.kind === 'correction')) &&
+    BigInt(inv.net_cents) +
+      p.derived
+        .filter((d) => d.status === 'issued' && (d.kind === 'cancellation' || d.kind === 'correction'))
+        .reduce((a, d) => a + BigInt(d.net_cents), 0n) <=
+      0n;
   const paid = !isCredit && p.open != null && p.open <= 0n;
   const latest = p.docs.reduce(
     (m, d) => (d.kind !== 'attachment' && (d.revision ?? 0) > m ? (d.revision ?? 0) : m),
@@ -976,12 +985,23 @@ export const IssuedLetter: FC<{
           </div>
         </div>
         <aside class="lt-side">
-          {cancelled && ['invoice', 'partial'].includes(inv.kind) && (
+          {zeroed && ['invoice', 'partial'].includes(inv.kind) && (
             <div class="card lt-next">
-              <h3>Storniert – neu abrechnen?</h3>
+              <h3>{cancelled ? 'Storniert' : 'Voll korrigiert'} – neu abrechnen?</h3>
               <p class="small" style="margin:0 0 8px">
-                Der Monatslauf rechnet stornierte Leistungen nicht noch einmal ab. Für die richtige Rechnung
-                hier eine Kopie als Entwurf anlegen, ändern und ausstellen.
+                Neue Rechnung nach Leistungszeitraum aus den Leistungen des Objekts – mit ihren heutigen
+                Angaben (Menge, Einheit, Preis, LV-Position). Entsteht als Entwurf zum Prüfen.
+              </p>
+              <form
+                method="post"
+                action={`/rechnungen/${inv.id}/neu-abrechnen`}
+                onsubmit="return confirm('Leistungen dieser Rechnung neu abrechnen? Es entsteht ein neuer Rechnungsentwurf.')"
+                style="margin-bottom:8px"
+              >
+                <button class="btn">Aus den Leistungen neu abrechnen</button>
+              </form>
+              <p class="small" style="margin:0 0 8px">
+                Oder die alte Rechnung als Entwurf kopieren und ändern:
               </p>
               <form method="post" action={`/rechnungen/${inv.id}/kopieren`}>
                 <input type="hidden" name="new_id" value={p.newId} />

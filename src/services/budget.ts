@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Sql } from '../db/client.js';
-import { type BillingCycle, billingPeriod, countWorkDays, monthBounds } from '../domain/invoice/calc.js';
+import { type BillingCycle, autoQuantity, billingPeriod, monthBounds } from '../domain/invoice/calc.js';
 import { employerCost, isManagingDirector } from '../domain/hr/employer-cost.js';
 import { type Cents, lineNet, type Quantity } from '../domain/money/money.js';
 import { laborFromPayroll } from './costing-labor.js';
@@ -332,16 +332,19 @@ export async function budgetRevenue(
     r.increase[i]! += round(net * BigInt(sv.labor_bp) * BigInt(opts.wageBp), 100_000_000n);
   };
   const netOf = (sv: (typeof services)[number], start: string, end: string) => {
-    const qty = sv.work_days?.length
-      ? BigInt(
-          countWorkDays(
-            sv.valid_from > start ? sv.valid_from : start,
-            sv.valid_to && sv.valid_to < end ? sv.valid_to : end,
-            sv.work_days,
-            closed.get(sv.site_id),
-          ).days,
-        ) * (sv.unit_code === 'HUR' ? BigInt(sv.hours_per_day_milli ?? 0n) : 1000n)
-      : BigInt(sv.quantity_milli);
+    const qty =
+      autoQuantity(
+        {
+          unitCode: sv.unit_code,
+          workDays: sv.work_days,
+          hoursPerDay: sv.hours_per_day_milli,
+          closures: closed.get(sv.site_id) ?? null,
+        },
+        start,
+        end,
+        sv.valid_from,
+        sv.valid_to,
+      ) ?? BigInt(sv.quantity_milli);
     return lineNet(qty as Quantity, BigInt(sv.unit_price_cents) as Cents);
   };
   for (const sv of services) {

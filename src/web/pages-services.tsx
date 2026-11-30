@@ -309,6 +309,7 @@ export const ServicesPanel: FC<{
     line: { detail?: string | null; quantity: bigint; unitPrice: bigint };
     billedInvoice: string | null;
     billedNumber: string | null;
+    billedVoid?: boolean;
   }[];
   progress?: Map<string, SvcStep[]> | undefined;
   /** Regiestundensätze: Formular-ID und Zahl der aktiven Objekte des Kunden (für „alle Objekte“) */
@@ -317,7 +318,7 @@ export const ServicesPanel: FC<{
   const rates = services.filter((s) => s.active && isRegieRate(s));
   const active = services.filter((s) => s.active && !isRegieRate(s));
   const inactive = services.filter((s) => !s.active);
-  const open = preview.filter((p) => !p.billedInvoice);
+  const open = preview.filter((p) => !p.billedInvoice || p.billedVoid);
   const hours = active.reduce((a, s) => a + (s.hours_target_milli ?? 0n), 0n);
   const isRun = (s: SiteServiceRow) => !billsInMonthlyRun(s.kind, s.billing_cycle);
   const regular = active.filter((s) => !isRun(s));
@@ -402,7 +403,12 @@ export const ServicesPanel: FC<{
                   <td class="small">{(p.line.detail ?? '').split('\n').pop()}</td>
                   <td class="r">{euro((p.line.quantity * p.line.unitPrice + 500n) / 1000n)}</td>
                   <td>
-                    {p.billedInvoice ? (
+                    {p.billedInvoice && p.billedVoid ? (
+                      <span class="badge warn">
+                        <a href={`/rechnungen/${p.billedInvoice}`}>{p.billedNumber}</a> storniert/korrigiert –
+                        neu abrechnen
+                      </span>
+                    ) : p.billedInvoice ? (
                       <a href={`/rechnungen/${p.billedInvoice}`} class="badge ok">
                         abgerechnet {p.billedNumber ?? '(Entwurf)'}
                       </a>

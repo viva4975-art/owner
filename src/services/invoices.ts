@@ -747,6 +747,31 @@ const siteForRun = (s: RunSite) => ({
   city: s.city,
 });
 
+/** Rechnung `i` ist ausgestellt und durch Storno/Rechnungskorrektur(en) vollständig auf 0 gebracht. */
+const VOIDED_SQL = (sql: Sql) => sql`(i.status = 'issued' and i.kind in ('invoice', 'partial') and
+  i.net_cents + coalesce((select sum(c.net_cents) from app.invoices c
+     where c.original_invoice_id = i.id and c.status = 'issued' and c.kind in ('cancellation', 'correction')), 0) <= 0)`;
+
+/**
+ * Leistungen eines Objekts, deren Abrechnung im Monat storniert bzw. voll korrigiert wurde, für den Lauf wieder
+ * freigeben (Ahmed 30.11.: „Regelmäßige Leistungen abrechnen“ soll sie wieder anbieten). Protokoll `rebill`.
+ */
+export async function releaseVoidedRuns(sql: Sql, siteId: string, month: string, actor: string) {
+  return sql.begin(async (tx) => {
+    const rows = await tx<{ service_id: string; invoice_id: string }[]>`
+      delete from app.monthly_run_services r using app.site_services ss, app.invoices i
+       where r.service_id = ss.id and ss.site_id = ${siteId} and r.month = ${month}
+         and i.id = r.invoice_id and ${VOIDED_SQL(tx as unknown as Sql)}
+      returning r.service_id, r.invoice_id`;
+    for (const inv of new Set(rows.map((r) => r.invoice_id)))
+      await audit(tx, actor, 'rebill', inv, {
+        months: [month],
+        service_ids: rows.filter((r) => r.invoice_id === inv).map((r) => r.service_id),
+      });
+    return rows.length;
+  });
+}
+
 /** Was ist für den Monat noch abzurechnen? (Vorschau für „Leistungen abrechnen“ am Objekt) */
 export async function billingPreview(sql: Sql, siteId: string, month: string) {
   const [site] = await sql<RunSite[]>`
@@ -754,9 +779,10 @@ export async function billingPreview(sql: Sql, siteId: string, month: string) {
            true as customer_active, s.invoice_group_id from app.sites s where s.id = ${siteId}`;
   if (!site) return [];
   const services = await sql<
-    (RunService & { billed_invoice: string | null; billed_number: string | null })[]
+    (RunService & { billed_invoice: string | null; billed_number: string | null; billed_void: boolean })[]
   >`
-    select ss.*, r.invoice_id as billed_invoice, i.number as billed_number
+    select ss.*, r.invoice_id as billed_invoice, i.number as billed_number,
+           coalesce(${VOIDED_SQL(sql)}, false) as billed_void
       from app.site_services ss
       left join app.monthly_run_services r on r.service_id = ss.id and r.month = ${month}
       left join app.invoices i on i.id = r.invoice_id
@@ -765,7 +791,15 @@ export async function billingPreview(sql: Sql, siteId: string, month: string) {
   return services.flatMap((sv) => {
     const [line] = monthlyRunLines([toRunService({ ...sv, closures })], month, siteForRun(site));
     return line
-      ? [{ service: sv, line, billedInvoice: sv.billed_invoice, billedNumber: sv.billed_number }]
+      ? [
+          {
+            service: sv,
+            line,
+            billedInvoice: sv.billed_invoice,
+            billedNumber: sv.billed_number,
+            billedVoid: sv.billed_void,
+          },
+        ]
       : [];
   });
 }

@@ -31,7 +31,7 @@ import { BusinessError } from '../services/errors.js';
 import { assigneeOptions } from '../services/crm.js';
 import { UNIT_LABELS } from '../domain/invoice/types.js';
 import { CYCLE_LABEL, formatDateDe, monthBounds, monthLabelDe, todayBerlin } from '../domain/invoice/calc.js';
-import { billingPreview, parseBillAddress, runMonthly } from '../services/invoices.js';
+import { billingPreview, parseBillAddress, releaseVoidedRuns, runMonthly } from '../services/invoices.js';
 import {
   groupBillingInput,
   listInvoiceGroups,
@@ -2581,6 +2581,7 @@ export function registerMasterdataRoutes(ctx: Ctx) {
     const month = String(b.monat ?? '');
     if (!/^\d{4}-\d{2}$/.test(month)) throw new BusinessError('Abrechnungsmonat ungültig');
     const date = typeof b.datum === 'string' && b.datum ? b.datum : null;
+    await releaseVoidedRuns(sql, id, month, c.get('actor'));
     const r = await runMonthly(sql, month, c.get('actor'), { siteIds: [id], invoiceDate: date });
     if (r.created.length === 1) {
       return back(c, `/rechnungen/${r.created[0]!.invoiceId}`, { ok: 'Rechnungsentwurf erstellt.' });

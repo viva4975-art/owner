@@ -9,6 +9,8 @@ import {
   issue,
   markReviewed,
   rebillFromServices,
+  releaseVoidedRuns,
+  billingPreview,
   runMonthly,
 } from './invoices.js';
 import { saveService, serviceInput, syncEndedServices } from './masterdata.js';
@@ -368,5 +370,28 @@ describe.skipIf(!available)('Leistung mit Ende wird automatisch inaktiv', () => 
     expect(neu.lines.map((l) => l.description)).toEqual(
       (await getInvoice(sql, id))!.lines.map((l) => l.description),
     );
+  });
+
+  it('Objekt → regelmäßige Leistungen abrechnen: voll korrigierte Rechnung wird wieder angeboten', async () => {
+    const run = await runMonthly(sql, '2026-03', 't', { siteIds: [DEMO.siteHq] });
+    const id = run.created[0]!.invoiceId;
+    await issue(sql, id, 't', '2026-04-02');
+    let pv = await billingPreview(sql, DEMO.siteHq, '2026-03');
+    expect(pv.every((p) => p.billedInvoice === id && !p.billedVoid)).toBe(true);
+    const inv = (await getInvoice(sql, id))!.invoice;
+    const corr = await createReductionCorrection(
+      sql,
+      id,
+      { grossCents: BigInt(inv.gross_cents), reason: 'x' },
+      't',
+    );
+    await issue(sql, corr, 't', '2026-04-03');
+    pv = await billingPreview(sql, DEMO.siteHq, '2026-03');
+    expect(pv.every((p) => p.billedVoid)).toBe(true);
+    expect(await releaseVoidedRuns(sql, DEMO.siteHq, '2026-03', 't')).toBe(pv.length);
+    const again = await runMonthly(sql, '2026-03', 't', { siteIds: [DEMO.siteHq] });
+    expect(again.created).toHaveLength(1);
+    pv = await billingPreview(sql, DEMO.siteHq, '2026-03');
+    expect(pv.every((p) => p.billedInvoice === again.created[0]!.invoiceId)).toBe(true);
   });
 });

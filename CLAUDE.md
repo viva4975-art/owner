@@ -6250,3 +6250,8 @@ Testadresse.
   wieder offen, dann läuft der Monatslauf für diese Objekte und Monate → neuer Entwurf mit den heutigen Angaben der
   Leistungen (Menge, Preis, LV-Position); Protokoll `rebill`. Einzelleistungen erscheinen wieder unter Entwürfe →
   „Aus Einzelleistungen erstellen“. Daneben bleibt „Als neue Rechnung kopieren“. Test in `services-billing.db.test.ts`.
+- 2026-11-30: **Neu abrechnen direkt am Objekt** (Ahmed, Screenshot „Regelmäßige Leistungen abrechnen“: „das muss hier
+  sein“): Objekt → Leistungen & Preise → „Regelmäßige Leistungen abrechnen“ zeigt Leistungen, deren Rechnung im Monat
+  storniert bzw. voll korrigiert ist, als gelb „<Nr.> storniert/korrigiert – neu abrechnen“; sie zählen in
+  „Leistungen abrechnen (n)“. Der Knopf gibt sie für Objekt + Monat frei (`releaseVoidedRuns` in `invoices.ts`,
+  Protokoll `rebill`) und erzeugt den neuen Entwurf wie gewohnt. Test in `services-billing.db.test.ts`.

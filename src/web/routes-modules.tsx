@@ -550,7 +550,11 @@ export function registerModuleRoutes(ctx: Ctx) {
     const bank = company && canAccess(role, '/transfer/kontoumsaetze') ? await accountOverview(sql) : null;
     const leaveRequests = byEmp(canAccess(role, '/urlaub') ? await openLeaveRequests(c) : []);
     const missingN = canAccess(role, '/personal/unterlagen')
-      ? byEmp(await missingDocs(sql, { siteIds: c.get('sites'), limited: false })).length
+      ? byEmp(
+          (await missingDocs(sql, { siteIds: c.get('sites'), limited: false })).filter(
+            (r) => r.missing.length,
+          ),
+        ).length
       : 0;
     const [absent0, signOverdue] = await Promise.all([
       absentBetween(sql, todayBerlin(), addDays(todayBerlin(), 14), null),

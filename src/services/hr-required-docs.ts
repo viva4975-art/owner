@@ -104,6 +104,8 @@ export interface MissingRow {
   managers: string[];
   sites: string[];
   missing: string[];
+  /** nicht (gültig) unterschriebene Stundenlisten – getrennt von den Unterlagen, nur Erinnerung (Ahmed 01.12.) */
+  sheets: string[];
 }
 
 /** Stundenlisten erst ab Echtbetrieb prüfen – frühere Monate stammen aus dem Import (nie in der App unterschrieben). */
@@ -235,8 +237,8 @@ export async function missingDocs(
       else if (until < today)
         missing.push(`Aufenthaltstitel abgelaufen (${until.split('-').reverse().join('.')})`);
     }
-    missing.push(...(sheets.get(r.id) ?? []));
-    if (missing.length)
+    const sh = sheets.get(r.id) ?? [];
+    if (missing.length || sh.length)
       out.push({
         employee_id: r.id,
         personnel_no: r.personnel_no,
@@ -244,6 +246,7 @@ export async function missingDocs(
         managers: r.managers?.length ? r.managers.sort() : ['ohne Objekt'],
         sites: r.sites ?? [],
         missing,
+        sheets: sh,
       });
   }
   return out;

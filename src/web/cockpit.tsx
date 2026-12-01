@@ -1,6 +1,6 @@
 import type { FC } from 'hono/jsx';
 import { Icon } from './icons.js';
-import { INBOX_KIND, type InboxItem, type InboxKind } from './routes-inbox.js';
+import { INBOX_KIND, countsInInbox, type InboxItem, type InboxKind } from './routes-inbox.js';
 
 /*
  * Cockpit-Zeile der Übersicht (neue Oberfläche, Ahmed 13.11.): Eingang, Personal, Objekte mit großen Zahlen bzw.
@@ -45,9 +45,12 @@ const TONE: Record<string, string> = {
 
 export const CockpitRow: FC<{ d: CockpitData }> = ({ d }) => {
   const kinds = (Object.keys(INBOX_KIND) as InboxKind[])
+    .filter((k) => k !== 'erinnerung')
     .map((k) => ({ k, n: d.inbox.filter((i) => i.kind === k).length }))
     .filter((x) => x.n > 0);
-  const urgent = d.inbox.filter((i) => i.tags.some((t) => t.tone === 'err')).length;
+  // Erinnerungen (Ausschreibungsfristen) zählen nicht als offen – eigene Zeile
+  const reminders = d.inbox.filter((i) => !countsInInbox(i)).length;
+  const urgent = d.inbox.filter((i) => countsInInbox(i) && i.tags.some((t) => t.tone === 'err')).length;
   return (
     <div class="ck-row">
       <section class="ck">
@@ -71,6 +74,11 @@ export const CockpitRow: FC<{ d: CockpitData }> = ({ d }) => {
               </a>
             ))}
           </div>
+        )}
+        {reminders > 0 && (
+          <a class="small mut" style="display:block;margin-top:8px" href="/eingang?art=erinnerung">
+            + {reminders} {reminders === 1 ? 'Erinnerung' : 'Erinnerungen'} (Fristen, nicht mitgezählt)
+          </a>
         )}
         {urgent > 0 && (
           <div class="small" style="margin-top:8px;color:#B42323">

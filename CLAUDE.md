@@ -6268,3 +6268,12 @@ Testadresse.
   verrichten“: jede berührte Woche. Ohne angekreuzte Wochentage (feste Menge) keine KW-Zeile. Fund nebenbei: Rechnungen
   aus „Leistungen verrichten“ trugen die LV-Position nicht (fehlte in der Abfrage) – behoben. Bestehende Entwürfe
   unverändert; neu erzeugen bzw. KW im Entwurf von Hand ergänzen.
+- 2026-12-01: **Eingang neu sortiert, Aufenthaltstitel eine Meldung, Fristen als Erinnerung, Stundenlisten getrennt** (Ahmed):
+  Gruppen im Eingang jetzt Urlaubsanträge → Zeiterfassung (Nachträge, auffällige Zeiten) → Personal → Tickets → Aufgaben →
+  **Erinnerungen (Fristen)** (`INBOX_KIND` in `routes-inbox.tsx`). Fehlen/enden Aufenthaltstitel **und** Arbeitserlaubnis
+  einer Person, steht **eine** Meldung da („Aufenthaltstitel und Arbeitserlaubnis …“, je Teil der Stand, Frist = der
+  frühere). Ausschreibungs-Aufgaben (Abgabefrist, Ortsbesichtigung) und nicht unterschriebene Stundenlisten sind
+  Erinnerungen: sichtbar im Eingang, aber **nicht** in der Zahl am Menüpunkt, „Alle offen“ und im Cockpit
+  (`countsInInbox`; Cockpit zeigt „+ n Erinnerungen“). **Fehlende Pflichtunterlagen:** Stundenlisten stehen nicht mehr bei
+  den Unterlagen, sondern unten im eigenen Abschnitt „Erinnerung: Stundenlisten unterschreiben“ (`MissingRow.sheets`);
+  Zähler auf der Startseite, Filter, CSV und PDF betreffen nur noch Unterlagen.

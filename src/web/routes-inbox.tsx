@@ -5,6 +5,7 @@ import { todayBerlin } from '../domain/invoice/calc.js';
 import { ABSENCE_LABEL, listAbsences, plannedAtSites } from '../services/absences.js';
 import { listTasks, type Task } from '../services/crm.js';
 import { hrReminders, permitWarningsForSites } from '../services/employees.js';
+import { missingDocs } from '../services/hr-required-docs.js';
 import { listTickets } from '../services/qm.js';
 import { expiringQualifications } from '../services/qualifications.js';
 import { timeAnomalies } from '../services/time-anomalies.js';
@@ -22,14 +23,18 @@ import { canAccess } from './permissions.js';
  * vorhandenen Seiten; gespeichert wird dort wie bisher. Objektleitung: nur ihre Objekte bzw. ihre Leute.
  */
 
-export type InboxKind = 'antrag' | 'nachtrag' | 'ticket' | 'aufgabe' | 'personal';
+export type InboxKind = 'antrag' | 'nachtrag' | 'personal' | 'ticket' | 'aufgabe' | 'erinnerung';
+/** Reihenfolge = Reihenfolge der Gruppen im Eingang (Ahmed 01.12.: zuerst, was entschieden werden muss) */
 export const INBOX_KIND: Record<InboxKind, { label: string; icon: string; tone: string }> = {
   antrag: { label: 'Urlaub & Abwesenheit', icon: 'sun', tone: 'g' },
   nachtrag: { label: 'Zeiterfassung', icon: 'clock', tone: 'y' },
+  personal: { label: 'Personal', icon: 'users', tone: 'r' },
   ticket: { label: 'Reklamation / Ticket', icon: 'msg', tone: 'b' },
   aufgabe: { label: 'Aufgabe', icon: 'check2', tone: 'n' },
-  personal: { label: 'Personal', icon: 'users', tone: 'r' },
+  erinnerung: { label: 'Erinnerungen (Fristen)', icon: 'bell', tone: 'n' },
 };
+/** Erinnerungen (z. B. Ausschreibungsfristen) stehen im Eingang, zählen aber nicht als offen */
+export const countsInInbox = (i: InboxItem) => i.kind !== 'erinnerung';
 
 export interface InboxItem {
   key: string;
@@ -57,6 +62,11 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
   const today = todayBerlin();
   const may = (p: string) => canAccess(role, p);
   const quals0 = may('/personal') ? await expiringQualifications(sql) : [];
+  // nicht unterschriebene Stundenlisten = Erinnerung (zählt nicht als offen)
+  const sheets0 =
+    may('/personal/unterlagen') && (!sites || sites.length)
+      ? (await missingDocs(sql, { siteIds: sites, limited: ol })).filter((r) => r.sheets.length)
+      : [];
   const [leave0, requests0, tickets0, tasks0, forms0, permits0, odd0] = await Promise.all([
     may('/urlaub') ? listAbsences(sql, { status: ['beantragt'] }) : Promise.resolve([]),
     may('/zeiterfassung') && (!sites || sites.length)
@@ -192,7 +202,8 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
     const over = !!t.due_date && t.due_date < today;
     items.push({
       key: `k:${t.id}`,
-      kind: 'aufgabe',
+      // Fristen aus Ausschreibungen (Abgabe, Ortsbesichtigung) = Erinnerung, nicht mitgezählt
+      kind: t.entity_type === 'tender' ? 'erinnerung' : 'aufgabe',
       date: iso(t.created_at),
       title: t.title,
       sub: t.entity_label ?? undefined,
@@ -228,14 +239,42 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
       status: 'neu',
     });
   }
+  // Aufenthaltstitel und Arbeitserlaubnis derselben Person = eine Meldung (Ahmed 01.12.)
+  const permitBy = new Map<
+    string,
+    { id: string; name: string; parts: { kind: string; until: string | null }[] }
+  >();
   for (const p of permits) {
-    const left = p.until ? Math.round((Date.parse(p.until) - Date.parse(today)) / 86_400_000) : null;
+    const e = permitBy.get(p.id) ?? { id: p.id, name: p.name, parts: [] };
+    if (!e.parts.some((x) => x.kind === p.kind)) e.parts.push({ kind: p.kind, until: p.until });
+    permitBy.set(p.id, e);
+  }
+  for (const p of permitBy.values()) {
+    const left0 = (u: string | null) =>
+      u ? Math.round((Date.parse(u) - Date.parse(today)) / 86_400_000) : null;
+    // dringlichster Teil zählt: fehlt > abgelaufen > läuft zuerst ab
+    const worst = [...p.parts].sort((a, b) => {
+      const la = left0(a.until);
+      const lb = left0(b.until);
+      return (la === null ? -1e9 : la) - (lb === null ? -1e9 : lb);
+    })[0]!;
+    const left = left0(worst.until);
+    const what = p.parts.map((x) => x.kind).join(' und ');
+    const state = (u: string | null) => {
+      const l = left0(u);
+      return l === null ? 'fehlt' : l < 0 ? `abgelaufen seit ${dateDe(u!)}` : `gültig bis ${dateDe(u!)}`;
+    };
     items.push({
-      key: `p:${p.id}:${p.kind}`,
+      key: `p:${p.id}`,
       kind: 'personal',
       date: today,
-      title: `${p.kind} ${left === null ? 'fehlt' : left < 0 ? 'abgelaufen' : 'läuft ab'}: ${p.name}`,
-      sub: p.until ? `gültig bis ${dateDe(p.until)}` : 'Datum in den Stammdaten fehlt',
+      title: `${what} ${left === null ? 'fehlt' : left < 0 ? 'abgelaufen' : 'läuft ab'}: ${p.name}`,
+      sub:
+        p.parts.length > 1
+          ? p.parts.map((x) => `${x.kind} ${state(x.until)}`).join(' · ')
+          : worst.until
+            ? `gültig bis ${dateDe(worst.until)}`
+            : 'Datum in den Stammdaten fehlt',
       tags: [
         {
           t: left === null || left < 0 ? 'dringend' : `in ${left} Tagen`,
@@ -244,7 +283,7 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
       ],
       href: ol ? `/team/${p.id}` : `/personal/${p.id}`,
       status: 'neu',
-      due: p.until,
+      due: worst.until,
     });
   }
   for (const q of quals) {
@@ -259,6 +298,24 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
       href: `/personal/${q.employee_id}#qualifikationen`,
       status: 'neu',
       due: q.valid_until,
+    });
+  }
+  const sheetRows = sheets0.filter((r) => rowInBranch(sc, { employee_id: r.employee_id }));
+  if (sheetRows.length) {
+    const n = sheetRows.length;
+    items.push({
+      key: 'sheets',
+      kind: 'erinnerung',
+      date: today,
+      title: `${n} ${n === 1 ? 'Stundenliste' : 'Stundenlisten'} noch nicht unterschrieben`,
+      sub: sheetRows
+        .slice(0, 6)
+        .map((r) => r.name)
+        .join(', ')
+        .concat(n > 6 ? ` … und ${n - 6} weitere` : ''),
+      tags: [],
+      href: '/personal/unterlagen#stundenlisten',
+      status: 'neu',
     });
   }
   if (odd.length) {
@@ -285,7 +342,7 @@ export async function inboxCount(deps: Ctx['deps'], c: Context<AppEnv>): Promise
   const id = `${c.get('user').id}:${c.get('branch') ?? ''}`;
   const hit = countCache.get(id);
   if (hit && Date.now() - hit.at < 60_000) return hit.n;
-  const n = (await inboxItems(deps, c)).length;
+  const n = (await inboxItems(deps, c)).filter(countsInInbox).length;
   countCache.set(id, { at: Date.now(), n });
   return n;
 }
@@ -304,7 +361,8 @@ export function registerInboxRoutes(ctx: Ctx) {
 
   app.get('/eingang', async (c) => {
     const all = await inboxItems(deps, c);
-    countCache.set(`${c.get('user').id}:${c.get('branch') ?? ''}`, { at: Date.now(), n: all.length });
+    const open = all.filter(countsInInbox).length;
+    countCache.set(`${c.get('user').id}:${c.get('branch') ?? ''}`, { at: Date.now(), n: open });
     const art = c.req.query('art') as InboxKind | undefined;
     const mine = c.req.query('zustaendig') === 'ich';
     const names = [c.get('user').name, c.get('user').login].filter(Boolean).map((s) => s.toLowerCase());
@@ -333,7 +391,7 @@ export function registerInboxRoutes(ctx: Ctx) {
       <>
         <PageHead title="Eingang" />
         <div class="ib-bar">
-          {chip('Alle offen', q({ art: undefined }), !art, all.length)}
+          {chip('Alle offen', q({ art: undefined }), !art, open)}
           {(Object.keys(INBOX_KIND) as InboxKind[])
             .filter((k) => count(k) > 0)
             .map((k) => chip(INBOX_KIND[k].label, q({ art: k }), art === k, count(k)))}

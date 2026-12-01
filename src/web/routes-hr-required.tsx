@@ -14,12 +14,13 @@ import { PageHead, dateDe } from './layout.js';
  * Personal → Fehlende Unterlagen: alle aktiven Mitarbeitenden mit fehlenden Pflichtunterlagen, sortiert nach
  * Objektleitung (je Objektleitung eine Liste zum Nachfassen), Filter, Export CSV/PDF.
  */
-const ITEMS = [...REQUIRED_DOCS, 'Aufenthaltstitel', 'Staatsangehörigkeit', 'Stundenliste'];
+const ITEMS = [...REQUIRED_DOCS, 'Aufenthaltstitel', 'Staatsangehörigkeit'];
 
 /** Je Objektleitung eine Zeile pro Mitarbeiter (wer an Objekten mehrerer Objektleitungen arbeitet, steht bei jeder). */
 function byManager(rows: MissingRow[], manager: string, item: string) {
   const out: { manager: string; r: MissingRow }[] = [];
   for (const r of rows) {
+    if (!r.missing.length) continue;
     if (item && !r.missing.some((m) => m.startsWith(item))) continue;
     for (const m of r.managers) if (!manager || m === manager) out.push({ manager: m, r });
   }
@@ -50,7 +51,19 @@ export function registerHrRequiredRoutes({ app, deps, page }: Ctx) {
     const managers = [...new Set(all.flatMap((r) => r.managers))].sort((a, b) => a.localeCompare(b, 'de'));
     const manager = q('objektleitung') ?? '';
     const item = q('fehlt') ?? '';
-    return { all, managers, manager, item, list: byManager(all, manager, item) };
+    // Stundenlisten getrennt (Erinnerung), je Objektleitung wie die Unterlagen
+    const sheets: { manager: string; r: MissingRow }[] = [];
+    for (const r of all)
+      if (r.sheets.length)
+        for (const m of r.managers) if (!manager || m === manager) sheets.push({ manager: m, r });
+    sheets.sort(
+      (a, b) =>
+        Number(a.manager.startsWith('ohne ')) - Number(b.manager.startsWith('ohne ')) ||
+        a.manager.localeCompare(b.manager, 'de') ||
+        a.r.name.localeCompare(b.r.name, 'de'),
+    );
+    const docs = all.filter((r) => r.missing.length);
+    return { all, docs, managers, manager, item, list: byManager(all, manager, item), sheets };
   };
 
   app.get('/personal/unterlagen', async (c) => {
@@ -74,8 +87,9 @@ export function registerHrRequiredRoutes({ app, deps, page }: Ctx) {
         <p class="mut" style="margin-top:-6px">
           Pflicht: {REQUIRED_DOCS.join(', ')} – dazu Aufenthaltstitel/Arbeitserlaubnis außerhalb
           EU/EWR/Schweiz (nicht abgelaufen). Kleidung zählt auch über Übergaben, Schlüssel über das
-          Schlüsselbuch (Objekt → Schlüssel). Schild anklicken = direkt nachtragen. {d.all.length} von den
-          aktiven Mitarbeitenden haben Lücken.
+          Schlüsselbuch (Objekt → Schlüssel). Schild anklicken = direkt nachtragen. {d.docs.length} von den
+          aktiven Mitarbeitenden haben Lücken. Nicht unterschriebene Stundenlisten stehen getrennt unten als
+          Erinnerung.
         </p>
         <input
           type="search"
@@ -180,6 +194,64 @@ export function registerHrRequiredRoutes({ app, deps, page }: Ctx) {
                     </tr>
                   );
                 })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <h2 id="stundenlisten" style="margin-top:28px">
+          Erinnerung: Stundenlisten unterschreiben{' '}
+          <span class="small mut" style="font-weight:400">
+            ({new Set(d.sheets.map((x) => x.r.employee_id)).size}{' '}
+            {new Set(d.sheets.map((x) => x.r.employee_id)).size === 1 ? 'Person' : 'Personen'})
+          </span>
+        </h2>
+        <p class="small mut" style="margin-top:-4px">
+          Letzte zwei abgeschlossene Monate mit erfasster Zeit. Keine Pflichtunterlage – die Unterschrift ist
+          nach § 17 MiLoG nicht vorgeschrieben, dient aber als Nachweis. Unterschrieben wird in der
+          Mitarbeiter-App.
+        </p>
+        {d.sheets.length === 0 ? (
+          <div class="empty">Alle Stundenlisten unterschrieben.</div>
+        ) : (
+          <div class="tbl">
+            <table class="stack-m">
+              <thead>
+                <tr>
+                  <th>Objektleitung</th>
+                  <th>Mitarbeiter</th>
+                  <th>Stundenliste</th>
+                </tr>
+              </thead>
+              <tbody class="req-rows">
+                {(() => {
+                  let lastS = '';
+                  return d.sheets.map(({ manager, r }) => {
+                    const head = manager !== lastS;
+                    lastS = manager;
+                    return (
+                      <tr style={head ? 'border-top:2px solid var(--line-2)' : ''}>
+                        <td data-l="Objektleitung">
+                          {head ? <b>{manager}</b> : <span class="mut small">″</span>}
+                        </td>
+                        <td data-l="Mitarbeiter">
+                          <a href={`/personal/${r.employee_id}/stundenzettel`}>{r.name}</a>{' '}
+                          <span class="small mut">{r.personnel_no}</span>
+                        </td>
+                        <td data-l="Stundenliste">
+                          {r.sheets.map((m) => (
+                            <a
+                              class="badge warn"
+                              style="margin:0 4px 4px 0;text-decoration:none"
+                              href={`/personal/${r.employee_id}/stundenzettel`}
+                            >
+                              {m.replace(/^Stundenliste /, '')}
+                            </a>
+                          ))}
+                        </td>
+                      </tr>
+                    );
+                  });
+                })()}
               </tbody>
             </table>
           </div>

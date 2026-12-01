@@ -131,7 +131,7 @@ describe.skipIf(!available)('Runde 44 (Datenbank)', () => {
     const row = (
       await missingDocs(sql, { siteIds: [DEMO.siteSchool], limited: true, today: '2026-11-15' })
     ).find((r) => r.employee_id === emp);
-    expect(row?.missing.some((x) => x.startsWith('Stundenliste'))).toBe(true);
+    expect(row?.sheets.some((x) => x.startsWith('Stundenliste'))).toBe(true);
     expect(row?.missing.some((x) => x.startsWith('Stammdaten'))).toBe(false);
   });
 

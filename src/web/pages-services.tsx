@@ -532,18 +532,8 @@ export const ServiceForm: FC<{
               typeId={sv?.service_type_id}
               desc={sv?.description}
               required
-              onchange={`var o=this.options[this.selectedIndex],f=this.form,d=f.querySelector('[name=description]');if(d)d.value=o&&(o.value||o.hasAttribute('data-keep'))?o.text:'';var l=document.getElementById('labor_share');if(l&&!l.value.trim()&&o&&o.dataset.labor)l.value=o.dataset.labor;${sv ? '' : "if(o&&o.dataset.unit){var u=document.getElementById('unit_code');if(u){u.value=o.dataset.unit;u.dispatchEvent(new Event('change',{bubbles:true}))}}if(o&&o.dataset.cycle){var y=document.getElementById('billing_cycle');if(y){y.value=o.dataset.cycle;y.dispatchEvent(new Event('change',{bubbles:true}))}}"}var n=document.getElementById('note');if(n&&!n.value.trim()&&o&&o.dataset.text)n.value=o.dataset.text;var h=document.getElementById('price-hint');if(h){h.textContent=o&&o.dataset.price?'Bisher bei uns: '+o.dataset.price+' – nur zur Orientierung, nicht vorbelegt.':'';h.hidden=!(o&&o.dataset.price)}`}
+              onchange={`var o=this.options[this.selectedIndex],f=this.form,d=f.querySelector('[name=description]');if(d)d.value=o&&(o.value||o.hasAttribute('data-keep'))?o.text:'';var l=document.getElementById('labor_share');if(l&&!l.value.trim()&&o&&o.dataset.labor)l.value=o.dataset.labor;${sv ? '' : "if(o&&o.dataset.unit){var u=document.getElementById('unit_code');if(u){u.value=o.dataset.unit;u.dispatchEvent(new Event('change',{bubbles:true}))}}if(o&&o.dataset.cycle){var y=document.getElementById('billing_cycle');if(y){y.value=o.dataset.cycle;y.dispatchEvent(new Event('change',{bubbles:true}))}}"}var n=document.getElementById('note');if(n&&!n.value.trim()&&o&&o.dataset.text)n.value=o.dataset.text;`}
             />
-            <div
-              id="price-hint"
-              class="small price-hint"
-              hidden={!types.find((t) => t.id === sv?.service_type_id)?.price_hint}
-            >
-              {(() => {
-                const h = types.find((t) => t.id === sv?.service_type_id)?.price_hint;
-                return h ? `Bisher bei uns: ${h} – nur zur Orientierung, nicht vorbelegt.` : '';
-              })()}
-            </div>
           </div>
           <div style="grid-column:1/-1">
             <label for="note">Beschreibung (Zusatztext auf der Rechnung)</label>

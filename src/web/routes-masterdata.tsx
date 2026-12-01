@@ -46,7 +46,6 @@ import {
   listCustomers,
   getService,
   listServiceTypes,
-  servicePriceHints,
   listServices,
   saveServiceType,
   listSites,
@@ -2538,15 +2537,13 @@ export function registerMasterdataRoutes(ctx: Ctx) {
           copy = true;
         }
       }
-      const [rawTypes, groups, targets, buyer, hints] = await Promise.all([
+      const [types, groups, targets, buyer] = await Promise.all([
         listServiceTypes(sql),
         listInvoiceGroups(sql, s.customer_id),
         sql<{ id: string; site_no: string; name: string }[]>`
           select id, site_no, name from app.sites where customer_id = ${s.customer_id} and active order by site_no`,
         buildBuyerSnapshot(sql, s.customer_id, s.id).catch(() => null),
-        servicePriceHints(sql),
       ]);
-      const types = rawTypes.map((t) => ({ ...t, price_hint: hints.get(t.id) ?? null }));
       return (
         <ServiceForm
           defaultAddress={

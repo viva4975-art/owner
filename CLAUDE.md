@@ -6260,3 +6260,5 @@ Testadresse.
   Leitweg-ID, Versand per Post). Die Bibliothek lehnt das ab (fehlende Empfänger-Adresse BT-49), die Meldung kam roh.
   Jetzt: ohne E-Mail/Leitweg-ID wird nur das PDF neu erzeugt; bei E-Rechnungen nennt die Meldung das fehlende Feld
   (`reviseInvoiceAddress` in `workflow.ts`).
+- 2026-12-01: Hinweis „Bisher bei uns: … je pauschal, Ø … – nur zur Orientierung“ an der Leistung entfernt (Ahmed),
+  ebenso die Abfrage dafür (`servicePriceHints` wird nicht mehr aufgerufen) und `data-price` in den Positionen.

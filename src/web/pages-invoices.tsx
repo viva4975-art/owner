@@ -194,7 +194,6 @@ export const TypeSelect: FC<{
             data-unit={t.unit_code ?? undefined}
             data-cycle={t.default_cycle ?? undefined}
             data-text={t.default_text ?? undefined}
-            data-price={t.price_hint ?? undefined}
           >
             {t.name}
           </option>

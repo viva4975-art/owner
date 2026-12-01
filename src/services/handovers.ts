@@ -178,16 +178,23 @@ export async function holdings(sql: Sql, employeeId: string) {
       from app.keys k join app.sites s on s.id = k.site_id
      where k.holder_employee_id = ${employeeId} order by k.key_no`;
   const clothing = await sql<
-    { article_id: string; name: string; size: string; qty: number; unit_price_cents: bigint }[]
+    {
+      article_id: string;
+      name: string;
+      size: string;
+      qty: number;
+      unit_price_cents: bigint;
+      is_ppe: boolean;
+    }[]
   >`
     select (i ->> 'article_id')::uuid as article_id, a.name, coalesce(i ->> 'size', '') as size,
            sum(case when h.direction = 'ausgabe' then 1 else -1 end * (i ->> 'qty')::int)::int as qty,
-           a.unit_price_cents
+           a.unit_price_cents, a.is_ppe
       from app.handovers h, jsonb_array_elements(h.items) i, app.clothing_articles a
      where h.employee_id = ${employeeId} and h.kind = 'kleidung'
        and h.status in ('unterschrieben', 'ohne_unterschrift')
        and a.id = (i ->> 'article_id')::uuid
-     group by 1, 2, 3, 5 having sum(case when h.direction = 'ausgabe' then 1 else -1 end * (i ->> 'qty')::int) > 0
+     group by 1, 2, 3, 5, 6 having sum(case when h.direction = 'ausgabe' then 1 else -1 end * (i ->> 'qty')::int) > 0
      order by 2, 3`;
   const devices = await sql<{ device_id: string; label: string }[]>`
     select (i ->> 'device_id') as device_id, max(i ->> 'label') as label

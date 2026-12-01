@@ -41,6 +41,7 @@ import {
 import { type FileRow, filePath, listFiles, storeFile } from '../services/uploads.js';
 import { employeeDocCategory } from '../services/employees.js';
 import { requestsForEmployee } from '../services/sign-documents.js';
+import { type EquipmentPart, equipmentPdf } from '../services/equipment-pdf.js';
 import { FileArea } from './files.js';
 import { uuidFrom } from '../services/photo-stamp.js';
 import { createHash } from 'node:crypto';
@@ -1163,6 +1164,33 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
     });
   });
 
+  // Empfangsbestätigung aus dem aktuellen Stand – nur Druck, keine Buchung (Ahmed 01.12.)
+  app.get(`/personal/:id{${UUID}}/uebergaben/bestaetigung/:part{kleidung|schluessel|alles}`, async (c) => {
+    const id = c.req.param('id');
+    const part = c.req.param('part') as EquipmentPart;
+    const ret = `/personal/${id}/uebergaben${part === 'alles' ? '' : `/${part}`}`;
+    if (c.get('sites') !== null) {
+      const [ok] = await sql`
+        select 1 from app.employee_sites where employee_id = ${id} and site_id = any(${c.get('sites') ?? []}::uuid[])
+        union select 1 from app.shift_plans where employee_id = ${id} and site_id = any(${c.get('sites') ?? []}::uuid[])
+        limit 1`;
+      if (!ok) return c.notFound();
+    }
+    try {
+      const { pdf, name } = await equipmentPdf(sql, id, part, c.req.query('datum'));
+      return new Response(pdf, {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `inline; filename="${name}"`,
+          'Cache-Control': 'private, no-cache',
+        },
+      });
+    } catch (e) {
+      if (e instanceof BusinessError) return back(c, ret, { fehler: e.message });
+      throw e;
+    }
+  });
+
   // ------------------------------------------------------------------ Mitarbeiter: Reiter „Übergaben“
   type Emp = { id: string; first_name: string; last_name: string; personnel_no: string };
   /** Unterseiten unter Mitarbeiter → Übergaben (Ahmed 27.10.): Übersicht · Schlüssel · Arbeitskleidung · Unterweisung. */
@@ -1303,6 +1331,13 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
             {held.devices.map((d) => (
               <p style="margin:4px 0">Gerät {d.label}</p>
             ))}
+            {(held.keys.length > 0 || held.clothing.length > 0 || held.devices.length > 0) && (
+              <div class="actions">
+                <a class="btn sec" href={`/personal/${e.id}/uebergaben/bestaetigung/alles`} target="_blank">
+                  Alles als Empfangsbestätigung drucken (PDF)
+                </a>
+              </div>
+            )}
           </div>
           <div class="card">
             <h3 style="margin-top:0">Geräte & Sonstiges</h3>
@@ -1435,6 +1470,15 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
               <p class="mut">Laut Schlüsselbuch keine Schlüssel.</p>
             )}
             <div class="actions">
+              {keysNow.length > 0 && (
+                <a
+                  class="btn sec"
+                  href={`/personal/${e.id}/uebergaben/bestaetigung/schluessel`}
+                  target="_blank"
+                >
+                  Empfangsbestätigung drucken (PDF)
+                </a>
+              )}
               {!keysNow.length && <NeedToggle e={e} doc="Schlüssel" off={off} back={here} />}
             </div>
           </div>
@@ -1717,6 +1761,15 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
               <a class="btn" href={`/uebergaben/${randomUUID()}?art=kleidung&an=ma&mitarbeiter=${e.id}`}>
                 + Arbeitskleidung ausgeben
               </a>
+              {held.clothing.length > 0 && (
+                <a
+                  class="btn sec"
+                  href={`/personal/${e.id}/uebergaben/bestaetigung/kleidung`}
+                  target="_blank"
+                >
+                  Empfangsbestätigung drucken (PDF)
+                </a>
+              )}
               {held.clothing.length > 0 && (
                 <a
                   class="btn sec"

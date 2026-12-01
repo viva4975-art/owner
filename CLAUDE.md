@@ -6291,3 +6291,9 @@ Testadresse.
 - 2026-12-01: **Dateien am Angebot löschen** (Ahmed): je Datei unter Ausschreibungsunterlagen Knopf „Löschen“ (Rückfrage,
   `POST /angebote/:id/dateien/:fid/loeschen`, `unlinkFile`): nur die Verknüpfung zum Angebot entfällt, Stand im Protokoll
   (`file_unlink`); die Datei bleibt write-once gespeichert. Recht wie die Angebotsseite.
+- 2026-12-01: **Empfangsbestätigung Arbeitskleidung/Schlüssel als PDF** (Ahmed: „nur Entwurf und Buchung druckbar, ich will
+  das PDF, das unterschrieben werden kann“): Mitarbeiter → Übergaben → Arbeitskleidung bzw. Schlüssel → „Empfangsbestätigung
+  drucken (PDF)“, in der Übersicht „Alles als Empfangsbestätigung drucken“ (Schlüssel + Kleidung + Geräte;
+  `/personal/:id/uebergaben/bestaetigung/kleidung|schluessel|alles`, `src/services/equipment-pdf.ts`). Inhalt = aktueller
+  Stand laut App (Kleidung mit Größe, Anzahl, Wert, PSA-Kennzeichen; Schlüssel laut Schlüsselbuch), Pflichten,
+  Unterschriften. Es wird nichts gebucht und nichts gespeichert – unterschriebene Fassung als Scan unter Dokumente der Seite.

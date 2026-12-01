@@ -1365,11 +1365,11 @@ export function registerOlAppRoutes({ app, deps, page, back }: Ctx) {
          where sc.id = ${id}`;
       if (info) {
         await sql`
-          insert into app.tasks (id, title, description, due_date, status, created_by)
+          insert into app.tasks (id, title, description, due_date, status, created_by, entity_type, entity_id)
           values (md5(${'nu-anfrage:' + id})::uuid,
                   ${`NU-Auftrag freigeben: ${info.supplier} – ${info.site}`},
-                  ${`Anfrage ${info.number} von ${c.get('actor')}: ${str(b, 'service_kind') ?? ''}. Preis und Nachweise prüfen, dann erteilen. /nachunternehmer/auftraege/${id}`},
-                  ${todayBerlin()}, 'open', ${c.get('actor')})
+                  ${`Anfrage ${info.number} von ${c.get('actor')}: ${str(b, 'service_kind') ?? ''}. Preis und Nachweise prüfen, dann erteilen.`},
+                  ${todayBerlin()}, 'open', ${c.get('actor')}, 'subcontract', ${id})
           on conflict (id) do nothing`;
       }
     }

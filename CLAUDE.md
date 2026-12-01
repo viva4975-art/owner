@@ -6284,3 +6284,7 @@ Testadresse.
   zuklappen“ und **„PDF (Übersicht)“** (`/einsatzplanung/vertretungen.pdf`, A4 quer: je Person Abschnitt mit Zeitraum,
   darunter Tag · Objekt · Zeit · bisher · leere Spalte „Vertretung (eintragen)“; Objektleitung nur ihre Objekte).
   Gruppierung jetzt über Mitarbeiter-ID statt Namen.
+- 2026-12-01: **Aufgabe „NU-Auftrag freigeben“ führt zur Bestellung** (Ahmed): Die Aufgabe aus der Anfrage der Objektleitung
+  ist jetzt mit der Bestellung verknüpft (`entity_type 'subcontract'`, Migrationen `20270218000001/2`, Bestand über die
+  feste Aufgaben-ID nachgetragen). Klick in Eingang/Startseite öffnet direkt die Bestellung (Anfrage, Preis, Bestellschein,
+  Erteilen); in der Aufgabenliste Link „Bestellung BE-… öffnen“.

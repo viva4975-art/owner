@@ -248,6 +248,8 @@ export const TaskBox: FC<{ tasks: Task[]; title?: string; doneLink?: string }> =
                         <a href={`/ausschreibungen/${t.entity_id}`}>{t.entity_label}</a>
                       ) : t.entity_type === 'device' ? (
                         <a href={`/geraete/${t.entity_id}`}>{t.entity_label}</a>
+                      ) : t.entity_type === 'subcontract' ? (
+                        <a href={`/nachunternehmer/auftraege/${t.entity_id}`}>{t.entity_label}</a>
                       ) : t.entity_type === 'photo_group' ? (
                         <>
                           <a href={`/fotos/${t.entity_id}`}>Fotos ansehen</a> ·{' '}
@@ -527,6 +529,7 @@ const TASK_HREF: Record<string, string> = {
   supplier: '/lieferanten/',
   photo_group: '/fotos/',
   device: '/geraete/',
+  subcontract: '/nachunternehmer/auftraege/',
 };
 export const taskHref = (t: Task) =>
   t.entity_type && t.entity_id && TASK_HREF[t.entity_type]

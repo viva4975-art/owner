@@ -868,9 +868,21 @@ export async function reviseInvoiceAddress(
     );
   const current = await loadDocument(sql, id);
   const buyer = applyBillAddress(current.buyer, address);
-  const check = await validateBoth({ ...current, buyer }, deps.env);
-  if (!check.valid)
-    throw new BusinessError('Berichtigte E-Rechnung besteht die KoSIT-Prüfung nicht – nichts geändert');
+  const revised = { ...current, buyer };
+  // Rechnung ohne E-Rechnung (PDF ohne Rechnungs-E-Mail/Leitweg-ID): nur das PDF wird neu erzeugt, nichts zu prüfen
+  if (hasEndpoint(revised)) {
+    let check: PreflightResult;
+    try {
+      check = await validateBoth(revised, deps.env);
+    } catch (err) {
+      if (err instanceof Error && /KoSIT/.test(err.message)) throw new BusinessError(err.message);
+      throw new BusinessError(
+        `Berichtigte E-Rechnung kann nicht erzeugt werden – nichts geändert. ${describeEInvoiceError(err)}`,
+      );
+    }
+    if (!check.valid)
+      throw new BusinessError('Berichtigte E-Rechnung besteht die KoSIT-Prüfung nicht – nichts geändert');
+  }
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtext(${'docs:' + id}))`;
     const [r] = await tx<{ n: number }[]>`

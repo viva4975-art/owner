@@ -6255,3 +6255,8 @@ Testadresse.
   storniert bzw. voll korrigiert ist, als gelb „<Nr.> storniert/korrigiert – neu abrechnen“; sie zählen in
   „Leistungen abrechnen (n)“. Der Knopf gibt sie für Objekt + Monat frei (`releaseVoidedRuns` in `invoices.ts`,
   Protokoll `rebill`) und erzeugt den neuen Entwurf wie gewohnt. Test in `services-billing.db.test.ts`.
+- 2026-12-01: **Fund „validation failed“ bei „Name / Adresse ändern“** (Ahmed): Die berichtigte Fassung wurde immer als
+  E-Rechnung erzeugt und geprüft – auch bei Rechnungen, die nur als PDF ausgestellt wurden (keine Rechnungs-E-Mail/
+  Leitweg-ID, Versand per Post). Die Bibliothek lehnt das ab (fehlende Empfänger-Adresse BT-49), die Meldung kam roh.
+  Jetzt: ohne E-Mail/Leitweg-ID wird nur das PDF neu erzeugt; bei E-Rechnungen nennt die Meldung das fehlende Feld
+  (`reviseInvoiceAddress` in `workflow.ts`).

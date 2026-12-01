@@ -6288,3 +6288,6 @@ Testadresse.
   ist jetzt mit der Bestellung verknüpft (`entity_type 'subcontract'`, Migrationen `20270218000001/2`, Bestand über die
   feste Aufgaben-ID nachgetragen). Klick in Eingang/Startseite öffnet direkt die Bestellung (Anfrage, Preis, Bestellschein,
   Erteilen); in der Aufgabenliste Link „Bestellung BE-… öffnen“.
+- 2026-12-01: **Dateien am Angebot löschen** (Ahmed): je Datei unter Ausschreibungsunterlagen Knopf „Löschen“ (Rückfrage,
+  `POST /angebote/:id/dateien/:fid/loeschen`, `unlinkFile`): nur die Verknüpfung zum Angebot entfällt, Stand im Protokoll
+  (`file_unlink`); die Datei bleibt write-once gespeichert. Recht wie die Angebotsseite.

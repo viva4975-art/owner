@@ -31,7 +31,7 @@ import {
   type LotStatus,
 } from '../services/offers.js';
 import { orderFromOffer } from '../services/orders.js';
-import { listFiles } from '../services/uploads.js';
+import { listFiles, unlinkFile } from '../services/uploads.js';
 import { type Ctx, UUID } from './app.js';
 import { FileArea } from './files.js';
 import { arr, parseLines, str } from './forms.js';
@@ -348,6 +348,13 @@ export function registerOfferRoutes({ app, deps, page, back }: Ctx) {
             category="Ausschreibungsunterlagen"
             title="Ausschreibungsunterlagen hierher ziehen"
             maxBytes={env.UPLOAD_MAX_BYTES}
+            action={(f) => (
+              <form method="post" action={`/angebote/${id}/dateien/${f.id}/loeschen`} style="display:inline">
+                <button class="btn sm danger" data-confirm={`„${f.original_name}“ aus dem Angebot löschen?`}>
+                  Löschen
+                </button>
+              </form>
+            )}
           />
         }
         history={history}
@@ -399,6 +406,13 @@ export function registerOfferRoutes({ app, deps, page, back }: Ctx) {
       zurueckgezogen: 'Angebot zurückgezogen.',
     };
     return back(c, ret, { ok: msg[status] ?? 'Status geändert.' });
+  });
+
+  // Datei am Angebot löschen (Ahmed 01.12.): nur die Verknüpfung entfällt, Stand im Protokoll (file_unlink)
+  app.post(`/angebote/:id{${UUID}}/dateien/:fid{${UUID}}/loeschen`, async (c) => {
+    const id = c.req.param('id');
+    const gone = await unlinkFile(sql, { type: 'offer', id }, c.req.param('fid'), c.get('actor'));
+    return back(c, `/angebote/${id}#dateien`, { ok: gone ? 'Datei gelöscht.' : 'Keine Änderung.' });
   });
 
   app.post(`/angebote/:id{${UUID}}/los`, async (c) => {

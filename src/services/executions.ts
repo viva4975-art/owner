@@ -8,6 +8,7 @@ import {
   nextDueDate,
   serviceDetail,
   serviceLineText,
+  weeksLine,
 } from '../domain/invoice/calc.js';
 import type { Cents, Quantity, VatRate } from '../domain/money/money.js';
 import { BusinessError } from './errors.js';
@@ -303,13 +304,14 @@ export async function draftsFromExecutions(
         order_reference: string | null;
         sv_order_reference: string | null;
         lv_pos: string | null;
+        work_days: number[] | null;
         intro_text: string | null;
         closing_text: string | null;
         reverse_charge: boolean;
       })[]
     >`
       select e.id, e.service_id, e.site_id, e.date_from::text as date_from, e.date_to::text as date_to,
-             e.quantity_milli, e.unit_price_cents, v.description, v.unit_code, v.note, s.site_no,
+             e.quantity_milli, e.unit_price_cents, v.description, v.lv_pos, v.work_days, v.unit_code, v.note, s.site_no,
              s.name as site_name, s.street, s.postal_code, s.city, c.id as customer_id, c.customer_no,
              c.name as customer_name, e.created_by, s.invoice_group_id as site_group, v.invoice_group_id as sv_group,
              v.separate_invoice, v.bill_address, g.active as group_active, g.combine as group_combine, g.name as group_name,
@@ -325,6 +327,7 @@ export async function draftsFromExecutions(
        order by s.site_no, e.date_from, e.created_at, v.sort_order, v.description
          for update of e`;
     type Row = (typeof rows)[number];
+    const closures = await siteClosureMap(tx, [...new Set(rows.map((r) => r.site_id))]);
     const units = new Map<string, Row[]>();
     for (const r of rows) {
       const gid = r.sv_group ?? r.site_group;
@@ -383,6 +386,14 @@ export async function draftsFromExecutions(
               },
               i.date_from,
               i.date_to,
+            ),
+            weeksLine(
+              { unitCode: i.unit_code, workDays: i.work_days, closures: closures.get(i.site_id) ?? null },
+              i.date_from,
+              i.date_to,
+              i.date_from,
+              i.date_to,
+              'touch',
             ),
             !svcRef && i.sv_order_reference ? `Bestellnummer: ${i.sv_order_reference}` : null,
           ]

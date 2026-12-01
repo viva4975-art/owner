@@ -6262,3 +6262,9 @@ Testadresse.
   (`reviseInvoiceAddress` in `workflow.ts`).
 - 2026-12-01: Hinweis „Bisher bei uns: … je pauschal, Ø … – nur zur Orientierung“ an der Leistung entfernt (Ahmed),
   ebenso die Abfrage dafür (`servicePriceHints` wird nicht mehr aufgerufen) und `data-price` in den Positionen.
+- 2026-12-01: **Kalenderwochen auf der Rechnung** (Ahmed): Leistungen mit Einheit Woche und „Menge automatisch“
+  bekommen in der Position eine Zeile „KW 45–48 (4 Wochen)“ (Lücken „KW 45, 47–48“, Jahreswechsel „KW 53/2026–1/2027“;
+  `weeksLine`/`formatWeeks`/`isoWeekOf` in `calc.ts`). Monatslauf: Donnerstags-Regel wie die Menge; „Leistungen
+  verrichten“: jede berührte Woche. Ohne angekreuzte Wochentage (feste Menge) keine KW-Zeile. Fund nebenbei: Rechnungen
+  aus „Leistungen verrichten“ trugen die LV-Position nicht (fehlte in der Abfrage) – behoben. Bestehende Entwürfe
+  unverändert; neu erzeugen bzw. KW im Entwurf von Hand ergänzen.

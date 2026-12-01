@@ -107,7 +107,7 @@ function serviceDay(d: string, set: Set<number>, closures?: readonly { from: str
  * - `touch` (frei gewählter Zeitraum, z. B. „Leistungen verrichten“): jede Woche mit einem Leistungstag im Zeitraum.
  * Gezählt wird nur, wenn in der Woche mindestens ein Leistungstag innerhalb der Gültigkeit liegt.
  */
-export function countServiceWeeks(
+export function serviceWeeks(
   start: string,
   end: string,
   days: readonly number[],
@@ -115,11 +115,11 @@ export function countServiceWeeks(
   validFrom: string = start,
   validTo: string | null = end,
   mode: 'thursday' | 'touch' = 'thursday',
-): number {
+): string[] {
   const set = new Set(days);
   // Montag der Woche von start
   let mon = addDays(start, 1 - isoWeekday(start));
-  let n = 0;
+  const out: string[] = [];
   for (; mon <= end; mon = addDays(mon, 7)) {
     const thu = addDays(mon, 3);
     if (mode === 'thursday' && (thu < start || thu > end)) continue;
@@ -130,9 +130,65 @@ export function countServiceWeeks(
       if (mode === 'touch' && (d < start || d > end)) continue;
       ok = serviceDay(d, set, closures);
     }
-    if (ok) n++;
+    if (ok) out.push(mon);
   }
-  return n;
+  return out;
+}
+
+export function countServiceWeeks(...args: Parameters<typeof serviceWeeks>): number {
+  return serviceWeeks(...args).length;
+}
+
+/** ISO-Kalenderwoche und -Jahr eines Datums (Woche gehört zum Jahr ihres Donnerstags). */
+export function isoWeekOf(d: string): { year: number; week: number } {
+  const thu = addDays(d, 4 - isoWeekday(d));
+  const year = Number(thu.slice(0, 4));
+  const jan4 = `${year}-01-04`;
+  const mon1 = addDays(jan4, 1 - isoWeekday(jan4));
+  const diff = Math.round((Date.parse(`${thu}T00:00:00Z`) - Date.parse(`${mon1}T00:00:00Z`)) / 86400000);
+  return { year, week: Math.floor(diff / 7) + 1 };
+}
+
+/**
+ * Kalenderwochen als Text („KW 45–48“, „KW 45, 47–48“, über den Jahreswechsel „KW 52/2026–1/2027“).
+ * Erwartet die Montage der Wochen (aufsteigend).
+ */
+export function formatWeeks(mondays: readonly string[]): string {
+  if (!mondays.length) return '';
+  const w = mondays.map((m) => ({ ...isoWeekOf(m), mon: m }));
+  const multiYear = new Set(w.map((x) => x.year)).size > 1;
+  const lbl = (x: { year: number; week: number }) => (multiYear ? `${x.week}/${x.year}` : String(x.week));
+  const parts: string[] = [];
+  let a = w[0]!;
+  let b = w[0]!;
+  for (const x of w.slice(1)) {
+    if (x.mon === addDays(b.mon, 7)) b = x;
+    else {
+      parts.push(a === b ? lbl(a) : `${lbl(a)}–${lbl(b)}`);
+      a = b = x;
+    }
+  }
+  parts.push(a === b ? lbl(a) : `${lbl(a)}–${lbl(b)}`);
+  return `KW ${parts.join(', ')}`;
+}
+
+/** Zeile „KW 45–48 (4 Wochen)“ für Leistungen je Woche mit Wochentagen, sonst null. */
+export function weeksLine(
+  s: {
+    unitCode: string;
+    workDays?: readonly number[] | null;
+    closures?: readonly { from: string; to: string }[] | null;
+  },
+  start: string,
+  end: string,
+  validFrom: string = start,
+  validTo: string | null = end,
+  mode: 'thursday' | 'touch' = 'thursday',
+): string | null {
+  if (s.unitCode !== 'WEE' || !s.workDays?.length) return null;
+  const mondays = serviceWeeks(start, end, s.workDays, s.closures, validFrom, validTo, mode);
+  if (!mondays.length) return null;
+  return `${formatWeeks(mondays)} (${mondays.length} ${mondays.length === 1 ? 'Woche' : 'Wochen'})`;
 }
 
 /**
@@ -311,10 +367,11 @@ export function monthlyRunLines(
     if (s.noBillMonths?.includes(Number(month.slice(5, 7)))) return [];
     const quantity = serviceQuantity(s, p.start, p.end);
     if (quantity <= 0n) return [];
+    const kw = weeksLine(s, p.start, p.end, s.validFrom, s.validTo ?? null);
     return [
       {
         description: serviceLineText(s.description, s.lvPos),
-        detail: serviceDetail(s.note, site, p.start, p.end),
+        detail: [serviceDetail(s.note, site, p.start, p.end), kw].filter(Boolean).join('\n'),
         quantity,
         unitCode: s.unitCode,
         unitPrice: s.unitPrice,

@@ -6277,3 +6277,10 @@ Testadresse.
   (`countsInInbox`; Cockpit zeigt „+ n Erinnerungen“). **Fehlende Pflichtunterlagen:** Stundenlisten stehen nicht mehr bei
   den Unterlagen, sondern unten im eigenen Abschnitt „Erinnerung: Stundenlisten unterschreiben“ (`MissingRow.sheets`);
   Zähler auf der Startseite, Filter, CSV und PDF betreffen nur noch Unterlagen.
+- 2026-12-01: **Einsätze für abwesende Mitarbeiter übersichtlicher + PDF** (Ahmed, Screenshot): je abwesender Person ein
+  zugeklappter Block; im Kopf Name, Art, **„abwesend 01.12.–09.12.2026“** (Zeitraum der Abwesenheit laut Eintrag,
+  beantragt/genehmigt, `absenceRanges` in `routes-planning-month.tsx`), Anzahl Einsätze ohne Vertretung, Objekte und
+  „n markiert“. Häkchen am Namen markiert alle Tage, ohne den Block auf-/zuzuklappen. Oben „Alle aufklappen / Alle
+  zuklappen“ und **„PDF (Übersicht)“** (`/einsatzplanung/vertretungen.pdf`, A4 quer: je Person Abschnitt mit Zeitraum,
+  darunter Tag · Objekt · Zeit · bisher · leere Spalte „Vertretung (eintragen)“; Objektleitung nur ihre Objekte).
+  Gruppierung jetzt über Mitarbeiter-ID statt Namen.

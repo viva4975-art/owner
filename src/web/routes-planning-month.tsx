@@ -17,10 +17,53 @@ import type { Context } from 'hono';
 import { type AppEnv, type Ctx, UUID, assertSite } from './app.js';
 import { str } from './forms.js';
 import { PageHead, dateDe } from './layout.js';
+import { renderTablePdf } from '../pdf/table.js';
+import type { PlannedShift } from '../services/time.js';
+
+const groupKey = (s: PlannedShift) => `${s.plan.employee_id}|${s.absence}`;
+const shortDe = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
+/** „01.12.–04.12.2026“ bzw. „01.12.2026“ */
+const span = (a: string, b: string) => (a === b ? dateDe(a) : `${shortDe(a)}–${dateDe(b)}`);
+const dateSpan = (dates: string[]) => {
+  const d = [...dates].sort();
+  return span(d[0]!, d[d.length - 1]!);
+};
 
 /** Planung wie Fortytools: Monatstafel je Mitarbeiter, offene Vertretungen, Umplanen je Tag. */
 export function registerPlanningMonthRoutes({ app, deps, page, back }: Ctx) {
   const { sql } = deps;
+
+  /** Abwesenheitszeiträume (beantragt/genehmigt) der Personen, gleiche Art, die die offenen Einsätze betreffen. */
+  const absenceRanges = async (list: PlannedShift[]) => {
+    const out = new Map<string, string>();
+    const ids = [...new Set(list.map((s) => s.plan.employee_id).filter((x): x is string => !!x))];
+    if (!ids.length) return out;
+    const dates = list.map((s) => s.date).sort();
+    const rows = await sql<{ employee_id: string; kind: string; start_date: string; end_date: string }[]>`
+      select employee_id, kind::text, start_date::text, end_date::text from app.absences
+       where employee_id = any(${ids}::uuid[]) and status in ('genehmigt', 'beantragt')
+         and start_date <= ${dates[dates.length - 1]!} and end_date >= ${dates[0]!}
+       order by start_date`;
+    const by = new Map<string, string[]>();
+    for (const s of list) {
+      const k = groupKey(s);
+      const hit = rows.filter(
+        (a) =>
+          a.employee_id === s.plan.employee_id &&
+          a.kind === s.absence &&
+          a.start_date <= s.date &&
+          a.end_date >= s.date,
+      );
+      for (const a of hit) {
+        const t = span(a.start_date, a.end_date);
+        const arr = by.get(k) ?? [];
+        if (!arr.includes(t)) arr.push(t);
+        by.set(k, arr);
+      }
+    }
+    for (const [k, v] of by) out.set(k, v.join(', '));
+    return out;
+  };
 
   // ------------------------------------------------------------ Monatstafel
   // Monatstafel: jetzt Ansicht „Monat“ der Planungstafel (routes-planning-board.tsx)
@@ -80,9 +123,10 @@ export function registerPlanningMonthRoutes({ app, deps, page, back }: Ctx) {
     );
     const groups = new Map<string, typeof rows>();
     for (const r of rows) {
-      const k = `${r.s.plan.employee_name}|${r.s.absence}`;
+      const k = groupKey(r.s);
       groups.set(k, [...(groups.get(k) ?? []), r]);
     }
+    const ranges = await absenceRanges(list);
     const self = `/einsatzplanung/vertretungen?von=${from}&bis=${to}`;
     return page(
       c,
@@ -98,6 +142,23 @@ export function registerPlanningMonthRoutes({ app, deps, page, back }: Ctx) {
           <input type="date" name="bis" value={to} style="max-width:170px" aria-label="bis" />
           <button class="btn sm sec">Anzeigen</button>
           <span class="small mut">{list.length} offen</span>
+          {list.length > 0 && (
+            <>
+              <button type="button" class="btn sm ghost" data-vt-open="1">
+                Alle aufklappen
+              </button>
+              <button type="button" class="btn sm ghost" data-vt-open="0">
+                Alle zuklappen
+              </button>
+              <a
+                class="btn sm sec"
+                href={`/einsatzplanung/vertretungen.pdf?von=${from}&bis=${to}`}
+                target="_blank"
+              >
+                PDF (Übersicht)
+              </a>
+            </>
+          )}
         </form>
         {list.length === 0 && (
           <div class="empty">Alles geregelt – keine Einsätze ohne Vertretung im Zeitraum.</div>
@@ -106,19 +167,23 @@ export function registerPlanningMonthRoutes({ app, deps, page, back }: Ctx) {
           <form method="post" action="/einsatzplanung/vertretungen/planen" id="vt">
             <input type="hidden" name="back" value={self} />
             {[...groups.entries()].map(([k, g]) => (
-              <section class="card" style="padding:0;margin-bottom:12px">
-                <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)">
-                  <label style="margin:0;display:flex;gap:8px;align-items:center;font-weight:600">
-                    <input
-                      type="checkbox"
-                      data-vt-all={k}
-                      aria-label={`alle Tage von ${g[0]!.s.plan.employee_name}`}
-                    />
-                    {g[0]!.s.plan.employee_name}
-                  </label>
+              <details class="card vt-grp" style="padding:0;margin-bottom:10px">
+                <summary style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;cursor:pointer;list-style:none">
+                  <input
+                    type="checkbox"
+                    data-vt-all={k}
+                    aria-label={`alle Tage von ${g[0]!.s.plan.employee_name}`}
+                  />
+                  <b>{g[0]!.s.plan.employee_name}</b>
                   <span class="badge err">{ABSENCE_LABEL[g[0]!.s.absence as AbsenceKind]}</span>
-                  <span class="small mut">{g.length === 1 ? '1 Einsatz' : `${g.length} Einsätze`}</span>
-                </div>
+                  <span class="small">abwesend {ranges.get(k) ?? dateSpan(g.map((x) => x.s.date))}</span>
+                  <span class="small mut">
+                    {g.length === 1 ? '1 Einsatz' : `${g.length} Einsätze`} ohne Vertretung ·{' '}
+                    {[...new Set(g.map((x) => x.s.plan.site_name))].join(', ')}
+                  </span>
+                  <span class="small mut" style="margin-left:auto" data-vt-cnt={k}></span>
+                </summary>
+                <div style="border-top:1px solid var(--line)"></div>
                 <div class="tbl">
                   <table class="keep" data-nostick>
                     <tbody>
@@ -174,7 +239,7 @@ export function registerPlanningMonthRoutes({ app, deps, page, back }: Ctx) {
                     </tbody>
                   </table>
                 </div>
-              </section>
+              </details>
             ))}
             <div
               class="card"
@@ -216,7 +281,7 @@ export function registerPlanningMonthRoutes({ app, deps, page, back }: Ctx) {
             </div>
             <script
               dangerouslySetInnerHTML={{
-                __html: `(function(){var f=document.getElementById('vt');function n(){f.querySelector('[data-vt-n]').textContent=f.querySelectorAll('input[name=sel]:checked').length}f.addEventListener('change',function(e){var k=e.target.getAttribute('data-vt-all');if(k!==null)f.querySelectorAll('input[name=sel]').forEach(function(b){if(b.getAttribute('data-vt')===k)b.checked=e.target.checked});n()});n()})();`,
+                __html: `(function(){var f=document.getElementById('vt');function n(){f.querySelector('[data-vt-n]').textContent=f.querySelectorAll('input[name=sel]:checked').length}function cnt(){f.querySelectorAll('[data-vt-cnt]').forEach(function(x){var k=x.getAttribute('data-vt-cnt'),m=0;f.querySelectorAll('input[name=sel]').forEach(function(b){if(b.getAttribute('data-vt')===k&&b.checked)m++});x.textContent=m?m+' markiert':''})}f.querySelectorAll('summary input').forEach(function(i){i.addEventListener('click',function(){var d=i.closest('details'),o=d.open;setTimeout(function(){d.open=o},0)})});f.addEventListener('change',function(e){var k=e.target.getAttribute('data-vt-all');if(k!==null)f.querySelectorAll('input[name=sel]').forEach(function(b){if(b.getAttribute('data-vt')===k)b.checked=e.target.checked});n();cnt()});document.querySelectorAll('[data-vt-open]').forEach(function(b){b.addEventListener('click',function(){var o=b.getAttribute('data-vt-open')==='1';f.querySelectorAll('details.vt-grp').forEach(function(d){d.open=o})})});n();cnt()})();`,
               }}
             />
           </form>
@@ -228,6 +293,62 @@ export function registerPlanningMonthRoutes({ app, deps, page, back }: Ctx) {
         </p>
       </>,
     );
+  });
+
+  app.get('/einsatzplanung/vertretungen.pdf', async (c) => {
+    const today = todayBerlin();
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(c.req.query('von') ?? '') ? c.req.query('von')! : today;
+    const to = /^\d{4}-\d{2}-\d{2}$/.test(c.req.query('bis') ?? '')
+      ? c.req.query('bis')!
+      : addDays(today, 27);
+    const list = (await uncoveredShifts(sql, from, to, c.get('sites'))).filter(
+      (x) => !c.get('scope') || c.get('scope')!.sites.has(x.plan.site_id),
+    );
+    const ranges = await absenceRanges(list);
+    const groups = new Map<string, PlannedShift[]>();
+    for (const s of list) groups.set(groupKey(s), [...(groups.get(groupKey(s)) ?? []), s]);
+    const sorted = [...groups.entries()].sort((a, b) =>
+      a[1][0]!.plan.employee_name.localeCompare(b[1][0]!.plan.employee_name, 'de'),
+    );
+    const rows: Parameters<typeof renderTablePdf>[0]['rows'] = [];
+    for (const [k, g] of sorted) {
+      const s0 = g[0]!;
+      rows.push({
+        section: `${s0.plan.employee_name} · ${ABSENCE_LABEL[s0.absence as AbsenceKind] ?? s0.absence} · abwesend ${
+          ranges.get(k) ?? dateSpan(g.map((x) => x.date))
+        } · ${g.length === 1 ? '1 Einsatz' : `${g.length} Einsätze`} ohne Vertretung`,
+      });
+      for (const s of g.sort(
+        (a, b) => a.date.localeCompare(b.date) || a.plan.start_time.localeCompare(b.plan.start_time),
+      ))
+        rows.push([
+          `${WEEKDAYS_SHORT[isoWeekday(s.date)]} ${dateDe(s.date)}`,
+          `${s.plan.site_no ? `${s.plan.site_no} ` : ''}${s.plan.site_name}`,
+          `${s.plan.start_time}–${s.plan.end_time}`,
+          s.exception ? EXCEPTION_LABEL[s.exception.kind] : '',
+          '',
+        ]);
+    }
+    const pdf = await renderTablePdf({
+      title: 'Einsätze für abwesende Mitarbeiter',
+      subtitle: `Zeitraum ${dateDe(from)} – ${dateDe(to)} · ${sorted.length} ${sorted.length === 1 ? 'Person' : 'Personen'} · ${list.length} Einsätze ohne Vertretung · Stand ${dateDe(today)}`,
+      columns: [
+        { label: 'Tag', width: 95 },
+        { label: 'Objekt', width: 300, wrap: true },
+        { label: 'Zeit', width: 90 },
+        { label: 'bisher', width: 90 },
+        { label: 'Vertretung (eintragen)', width: 200 },
+      ],
+      rows,
+      footnote: 'Vertraulich – Abwesenheiten (ohne Diagnose). Nur für die Einsatzplanung.',
+    });
+    return new Response(pdf, {
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `inline; filename="vertretungen-${from}.pdf"`,
+        'Cache-Control': 'private, no-store',
+      },
+    });
   });
 
   // ------------------------------------------------------------ Umplanen je Tag

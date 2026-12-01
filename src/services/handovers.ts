@@ -529,7 +529,11 @@ async function recipientSnapshot(sql: Sql, h: Handover): Promise<BuyerSnapshot> 
   };
 }
 
-export async function renderHandoverPdf(deps: Deps, id: string): Promise<Uint8Array> {
+export async function renderHandoverPdf(
+  deps: Deps,
+  id: string,
+  opts: { forSigning?: boolean } = {},
+): Promise<Uint8Array> {
   const { sql } = deps;
   const h = await getHandover(sql, id);
   if (!h) throw new BusinessError('Übergabe nicht gefunden');
@@ -588,7 +592,7 @@ export async function renderHandoverPdf(deps: Deps, id: string): Promise<Uint8Ar
         : []),
       ...(h.note ? [`Bemerkung: ${h.note}`] : []),
       ...(h.issuer_name ? [`${isReturn ? 'Entgegengenommen' : 'Übergeben'} durch: ${h.issuer_name}`] : []),
-      ...(h.status === 'ohne_unterschrift'
+      ...(h.status === 'ohne_unterschrift' && !opts.forSigning
         ? [`Ohne Unterschrift abgeschlossen: ${h.no_signature_reason}`]
         : []),
     ],
@@ -605,7 +609,7 @@ export async function renderHandoverPdf(deps: Deps, id: string): Promise<Uint8Ar
                 timeStyle: 'short',
               }) + ' Uhr',
           }
-        : h.status === 'entwurf'
+        : h.status === 'entwurf' || opts.forSigning
           ? { label: isReturn ? 'Rückgabe bestätigt:' : 'Erhalten:', png: null, name: 'Name, Datum', at: '' }
           : null,
     ...(h.status === 'entwurf' ? { watermark: 'ENTWURF' } : {}),
@@ -634,6 +638,10 @@ export async function handoverPdf(deps: Deps, id: string): Promise<Uint8Array> {
     { pdf_path: string | null }[]
   >`select pdf_path from app.handovers where id = ${id}`;
   if (!h) throw new BusinessError('Übergabe nicht gefunden');
+  const [s] = await deps.sql<{ status: string }[]>`select status from app.handovers where id = ${id}`;
+  // Ohne Unterschrift abgeschlossen → Fassung mit Unterschriftszeile zum Ausdrucken (Ahmed 01.12.);
+  // das archivierte Protokoll bleibt unverändert.
+  if (s?.status === 'ohne_unterschrift') return renderHandoverPdf(deps, id, { forSigning: true });
   return h.pdf_path ? deps.archive.get(h.pdf_path) : renderHandoverPdf(deps, id);
 }
 

@@ -140,7 +140,7 @@ export const HandoverTable: FC<{ rows: HandoverRow[]; showSite?: boolean }> = ({
                 </>
               ) : (
                 <a class="btn sm sec" href={`/uebergaben/${h.id}/protokoll.pdf`} target="_blank">
-                  Protokoll
+                  {h.status === 'ohne_unterschrift' ? 'Zum Unterschreiben (PDF)' : 'Protokoll'}
                 </a>
               )}
             </td>
@@ -885,8 +885,13 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
           {h.note && <p class="small mut">Bemerkung: {h.note}</p>}
           <div class="actions">
             <a class="btn" href={`/uebergaben/${h.id}/protokoll.pdf`} target="_blank">
-              Protokoll (PDF)
+              {h.status === 'ohne_unterschrift' ? 'Zum Unterschreiben drucken (PDF)' : 'Protokoll (PDF)'}
             </a>
+            {h.status === 'ohne_unterschrift' && h.pdf_path && (
+              <a class="btn sec" href={`/uebergaben/${h.id}/protokoll.pdf?archiv=1`} target="_blank">
+                Archiviertes Protokoll
+              </a>
+            )}
             {canReturn && (
               <a class="btn sec" href={`/uebergaben/${randomUUID()}?zu=${h.id}`}>
                 Rückgabe erfassen
@@ -1154,7 +1159,10 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
     const id = c.req.param('id');
     const h = await load(c, id);
     if (!h) return c.notFound();
-    const pdf = await handoverPdf(deps, id);
+    const pdf =
+      c.req.query('archiv') === '1' && h.pdf_path
+        ? await deps.archive.get(h.pdf_path)
+        : await handoverPdf(deps, id);
     return new Response(pdf, {
       headers: {
         'Content-Type': 'application/pdf',

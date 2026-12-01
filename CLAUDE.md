@@ -6297,3 +6297,8 @@ Testadresse.
   `/personal/:id/uebergaben/bestaetigung/kleidung|schluessel|alles`, `src/services/equipment-pdf.ts`). Inhalt = aktueller
   Stand laut App (Kleidung mit Größe, Anzahl, Wert, PSA-Kennzeichen; Schlüssel laut Schlüsselbuch), Pflichten,
   Unterschriften. Es wird nichts gebucht und nichts gespeichert – unterschriebene Fassung als Scan unter Dokumente der Seite.
+- 2026-12-01: **Übergabe „ohne Unterschrift“ zum Unterschreiben drucken** (Ahmed, Screenshot: „immer noch Protokoll und nichts
+  zum Unterschreiben“): Bei Übergaben mit Status „ohne Unterschrift“ heißt der Knopf „Zum Unterschreiben (PDF)“ und liefert
+  das Übergabeprotokoll frisch erzeugt mit Unterschriftszeile „Erhalten: … Name, Datum“, ohne den Satz „Ohne Unterschrift
+  abgeschlossen …“ (`renderHandoverPdf(..., { forSigning })`, `handoverPdf`). Das archivierte Protokoll bleibt
+  unverändert, an der Übergabe über „Archiviertes Protokoll“ (`?archiv=1`). Unterschriebenen Zettel unten als Scan ablegen.

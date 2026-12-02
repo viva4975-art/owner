@@ -383,4 +383,27 @@ html body.nui main form[method="post" i] .grid>.chk:not([hidden]){min-height:36p
 html body.nui main form h2.form-section,html body.nui main form[method="post" i]>h3{font-size:15px;margin:18px 0 8px}
 @media (max-width:760px){html:not(.in-dlg) body.nui main form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=range]),html:not(.in-dlg) body.nui main form select,html:not(.in-dlg) body.nui main form textarea{font-size:16px;min-height:40px}}
 body.nui .ngrp.nflat>summary{cursor:default;pointer-events:none}
+/* Alles etwas kleiner (Ahmed 02.12., Vorbild Screenshots): Schrift, Überschriften, Tabellen, Knöpfe, Felder, Menü – nur PC */
+@media (min-width:761px){
+html.glas{--fs-h1:22px;--fs-h2:16px;--fs-h3:14.5px;--fs-kpi:20px;--fs-label:12px}
+html body.nui{font-size:14px}
+html body.nui main{font-size:14px}
+html body.nui .pagehead h1,html body.nui main h1{font-size:22px!important}
+html body.nui main h2{font-size:16px!important}
+html body.nui main h3{font-size:14.5px!important}
+html body.nui main table td,html body.nui main table th{font-size:13px!important;padding-top:7px!important;padding-bottom:7px!important}
+html body.nui main .btn{min-height:32px!important;padding:5px 12px!important;font-size:13.5px!important;border-radius:7px!important}
+html body.nui main .btn.sm{min-height:28px!important;padding:3px 10px!important;font-size:12.5px!important}
+html body.nui main .tabs a{font-size:13.5px!important}
+html body.nui .nmenu a{font-size:13.5px;padding:6px 10px}
+html body.nui main form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=range]),html body.nui main form select,html body.nui main form textarea,html body.nui main form .cbx-btn{min-height:32px!important;font-size:13.5px!important;padding:5px 9px!important;border-radius:6px!important;background-color:#fff!important;border:1px solid #d9d9de!important}
+html body.nui main form input[type=date],html body.nui main form input[type=time],html body.nui main form input[type=month],html body.nui main form input[type=datetime-local]{height:32px!important}
+html body.nui main form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=range]),html body.nui main form select{height:32px!important}
+html body.nui main form textarea{min-height:64px!important;height:auto!important}
+html body.nui main form[method="post" i] label{font-size:12.5px!important;font-weight:500!important;color:#3a3a3f!important}
+html body.nui main form[method="post" i] .grid:not([hidden]):not([style*="none"]){gap:12px 14px!important}
+html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([style*="none"]){gap:5px!important}
+html body.nui main form[method="post" i] .grid>.chk:not([hidden]){min-height:32px!important}
+html body.nui main form h2.form-section,html body.nui main form[method="post" i]>h3{font-size:14px!important;margin:14px 0 6px!important}
+}
 `;

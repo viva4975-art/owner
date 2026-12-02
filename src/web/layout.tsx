@@ -2153,7 +2153,8 @@ html.dlg-narrow body main form .grid>*{grid-column:1/-1!important}
 html.dlg-narrow main{padding:16px 52px 16px 20px!important}
 html.in-dlg body main form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=range]),html.in-dlg body main form select,html.in-dlg body main form textarea,html.in-dlg body main form .cbx-btn{min-height:32px!important;height:auto;font-size:13.5px!important;padding:5px 9px!important;border-radius:6px!important;background-color:#fff!important;border:1px solid #d9d9de!important}
 html.in-dlg body main form input[type=date],html.in-dlg body main form input[type=time],html.in-dlg body main form input[type=month],html.in-dlg body main form input[type=datetime-local]{height:32px!important}
-html.in-dlg body main form textarea{min-height:64px!important}
+html.in-dlg body main form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=range]),html.in-dlg body main form select{height:32px!important}
+html.in-dlg body main form textarea{min-height:64px!important;height:auto!important}
 html.in-dlg body main form label{font-size:12.5px!important;font-weight:500!important;color:#3a3a3f!important}
 html.in-dlg body main form[method="post" i] .grid:not([hidden]):not([style*="none"]){gap:12px 14px!important}
 html.in-dlg body main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([style*="none"]){gap:5px!important}

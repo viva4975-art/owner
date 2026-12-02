@@ -6354,3 +6354,7 @@ Testadresse.
   Fenster nicht (`html:not(.in-dlg)`).
   Nachtrag (Ahmed: „Felder kleiner wie im Screenshot“): im Fenster Felder 32 px, weiß mit feiner grauer Linie, Schrift
   13,5 px, Beschriftung 12,5 px, kleinere Abstände und Knöpfe (nur im Fenster, `html.in-dlg`).
+- 2026-12-02: **Alles etwas kleiner** (Ahmed, Vorbild Screenshots): neue Oberfläche am PC (ab 761 px, Block am Ende von
+  `nui-css.ts`): Grundschrift 14 px, Seitentitel 22 px, Abschnitte 16/14,5 px, Tabellen 13 px mit engeren Zeilen, Knöpfe
+  32 px (klein 28 px), Reiter/Menü 13,5 px, Kennzahlen 20 px; Eingabefelder überall wie im Fenster (32 px, weiß, feine
+  Linie). Globale Regel `input{height:38px}` wird dafür überschrieben. Handy unverändert.

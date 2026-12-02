@@ -6308,3 +6308,10 @@ Testadresse.
   36 Monate; Migration `20270219000001`). **Steuerlich:** Die Bescheinigung gilt höchstens 3 Jahre; unsere eigene
   legen wir unseren Nachunternehmern vor (wir schulden die USt für ihre Reinigungsleistungen), die des Nachunternehmers
   zählt, wenn wir an ihn leisten – dann Rechnung ohne USt mit § 13b-Hinweis.
+- 2026-12-02: **Offene Posten: markierte als bezahlt** (Ahmed: „markieren und unten bezahlt erfassen ohne Beträge“): In der
+  Leiste unten unter „Markierte“ Knopf **„Markierte als bezahlt“** (Rückfrage mit Anzahl): bucht jede markierte Rechnung
+  (eigene und von vor der Umstellung) mit ihrem vollen offenen Betrag, Zahlungsdatum aus dem Feld „Datum“ der Leiste
+  (Standard heute, nicht in der Zukunft), Verwendungszweck optional (`POST /offene-posten/markierte-bezahlt`, offener
+  Betrag wird auf dem Server ermittelt, feste ID je Formular → doppelt absenden bucht nichts doppelt; Fehler je Rechnung
+  halten die anderen nicht auf). „Eingetragene Zahlungen buchen“ (Teilbeträge) bleibt als Nebenknopf.
+  **Hinweis:** Normalfall bleibt die Zuordnung der Kontoumsätze – sonst doppelte Zahlung.

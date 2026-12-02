@@ -1217,6 +1217,56 @@ export function registerModuleRoutes(ctx: Ctx) {
     return back(c, '/offene-posten', { ok: `${euro(r.paid)} als bezahlt gebucht.` });
   });
 
+  // Markierte Rechnungen mit vollem offenen Betrag als bezahlt buchen (Ahmed 02.12.: „ohne Beträge eingeben“).
+  // Offener Betrag wird hier auf dem Server ermittelt, nicht aus dem Formular übernommen.
+  app.post('/offene-posten/markierte-bezahlt', async (c) => {
+    const b = await c.req.parseBody({ all: true });
+    const batch = typeof b.batch === 'string' && /^[0-9a-f-]{36}$/.test(b.batch) ? b.batch : randomUUID();
+    const date = String(b.datum ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BusinessError('Zahlungsdatum fehlt');
+    if (date > todayBerlin()) throw new BusinessError('Zahlungsdatum liegt in der Zukunft');
+    const ids = new Set<string>();
+    for (const [k, v] of Object.entries(b)) {
+      if (!k.startsWith('inv_')) continue;
+      for (const x of Array.isArray(v) ? v : [v])
+        if (typeof x === 'string' && /^[0-9a-f-]{36}$/.test(x)) ids.add(x);
+    }
+    if (!ids.size) throw new BusinessError('Bitte mindestens eine Rechnung markieren');
+    const ledger = await openItemLedger(sql, { custIds: c.get('scope')?.cust ?? null });
+    const items = new Map(ledger.flatMap((g) => g.items).map((i) => [i.invoice_id, i]));
+    const reference =
+      typeof b.referenz === 'string' && b.referenz.trim() ? b.referenz.trim() : 'als bezahlt markiert';
+    let n = 0;
+    let paid = 0n;
+    const errors: string[] = [];
+    for (const id of ids) {
+      const it = items.get(id);
+      if (!it || it.open_cents <= 0n) {
+        errors.push('Eine markierte Rechnung ist nicht (mehr) offen');
+        continue;
+      }
+      try {
+        const r = await settleOpenItem(sql, {
+          batchId: batch,
+          invoiceId: id,
+          legacy: !!it.legacy,
+          amount: it.open_cents,
+          date,
+          rest: 'offen',
+          reference,
+          actor: c.get('actor'),
+        });
+        n++;
+        paid += r.paid;
+      } catch (e) {
+        if (!(e instanceof BusinessError)) throw e;
+        errors.push(`${it.number}: ${e.message}`);
+      }
+    }
+    const msg = `${anz(n, 'Rechnung', 'Rechnungen')} als bezahlt gebucht: ${euro(paid)} (Zahlungsdatum ${dateDe(date)})`;
+    return back(c, '/offene-posten', errors.length ? { fehler: [msg, ...errors].join('\n') } : { ok: msg });
+  });
+
   // Kürzungsbelege (interne Buchungsbelege, Ahmed 15.10.): Liste für den Steuerberater, CSV
   app.get('/rechnungen/kuerzungen', async (c) => {
     const year = /^\d{4}$/.test(c.req.query('jahr') ?? '') ? c.req.query('jahr')! : todayBerlin().slice(0, 4);
@@ -1588,10 +1638,17 @@ export function registerModuleRoutes(ctx: Ctx) {
                 </label>
                 <input id="op-date" type="date" name="datum" value={todayBerlin()} style="max-width:160px" />
                 <input name="referenz" placeholder="Verwendungszweck (optional)" style="max-width:200px" />
-                <button class="btn">Eingetragene Zahlungen buchen</button>
+                <button class="btn sec">Eingetragene Zahlungen buchen</button>
               </div>
               <div class="part">
                 <b>Markierte</b>
+                <button
+                  class="btn"
+                  formaction="/offene-posten/markierte-bezahlt"
+                  onclick="var n=this.form.querySelectorAll('input[name^=inv_]:checked').length;if(!n){alert('Bitte zuerst Rechnungen markieren.');return false}return confirm(n+' markierte Rechnung(en) mit dem vollen offenen Betrag als bezahlt buchen (Datum links)?')"
+                >
+                  Markierte als bezahlt
+                </button>
                 <button class="btn sec" formaction="/mahnungen/stapel/vorschau" formtarget="_blank">
                   Mahnung als Vorschau (PDF)
                 </button>

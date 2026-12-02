@@ -332,8 +332,11 @@ export const ServicesPanel: FC<{
   return (
     <>
       <div class="actions" style="margin-top:0">
-        <a class="btn sm" href={`/objekte/${siteId}/leistungen/${newServiceId}`}>
-          + Leistung anlegen
+        <a class="btn sm" href={`/objekte/${siteId}/leistungen/mehrere`}>
+          + Leistungen hinzufügen
+        </a>
+        <a class="btn sm sec" href={`/objekte/${siteId}/leistungen/${newServiceId}`}>
+          Einzeln mit allen Angaben
         </a>
         {siteGroup && <span class="small mut">Rechnungsgruppe des Objekts: {siteGroup}</span>}
         {monthly > 0n && (
@@ -856,3 +859,169 @@ var cy=document.getElementById('billing_cycle'),bm=document.getElementById('bill
     </>
   );
 };
+
+const REC_CYCLES: [BillingCycle, string][] = [
+  ['monatlich', 'monatlich'],
+  ['zweimonatlich', 'alle 2 Monate'],
+  ['quartalsweise', 'quartalsweise'],
+  ['halbjaehrlich', 'halbjährlich'],
+  ['jaehrlich', 'jährlich'],
+];
+const ONCE_CYCLES: [BillingCycle, string][] = [
+  ['einmalig', 'einmalig'],
+  ['je_ausfuehrung', 'je Ausführung (Regie, Sonderreinigung …)'],
+];
+
+/**
+ * Mehrere Leistungen in einem Schritt (Ahmed 02.12.): je Zeile Leistungsart, zum Anklicken „Wiederkehrend“ oder
+ * „Einmalig / nach Aufwand“ und darunter die Feinwahl, dann Einheit, Menge, Preis, Lohnanteil.
+ */
+export const ServiceMultiForm: FC<{
+  siteId: string;
+  formId: string;
+  types: (ServiceType & { price_hint?: string | null })[];
+  today: string;
+}> = ({ siteId, formId, types, today }) => (
+  <form method="post" action={`/objekte/${siteId}/leistungen/mehrere`} class="ms-form" data-noautosave>
+    <input type="hidden" name="form_id" value={formId} />
+    <div class="ms-top">
+      <div>
+        <label for="ms-from">Beginn *</label>
+        <input id="ms-from" type="date" name="valid_from" value={today} required />
+      </div>
+      <div>
+        <label for="ms-to">Ende (optional)</label>
+        <input id="ms-to" type="date" name="valid_to" />
+      </div>
+      <p class="small mut" style="margin:0;align-self:end">
+        Gilt für alle Leistungen unten. Kostenstelle = Objektnummer, Rechnungsgruppe wie Objekt – Weiteres
+        später je Leistung unter „Weitere Angaben“.
+      </p>
+    </div>
+    <div id="ms-rows" data-lines>
+      <div class="ms-row">
+        <div class="ms-head">
+          <span class="ms-no">1</span>
+          <div class="ms-type">
+            <TypeSelect types={types} name="r_type" descName="r_desc" />
+          </div>
+          <button type="button" class="ms-del" title="Zeile entfernen" aria-label="Zeile entfernen">
+            ×
+          </button>
+        </div>
+        <input type="hidden" name="r_cycle" value="monatlich" />
+        <div class="ms-art" role="group" aria-label="Art der Leistung">
+          <button type="button" data-art="rec" class="on">
+            <b>↻ Wiederkehrend</b>
+            <small>regelmäßig, z. B. Unterhaltsreinigung</small>
+          </button>
+          <button type="button" data-art="once">
+            <b>① Einmalig / nach Aufwand</b>
+            <small>Abrechnung, wenn ausgeführt</small>
+          </button>
+        </div>
+        <div class="ms-sub" data-sub="rec">
+          {REC_CYCLES.map(([k, l], i) => (
+            <button type="button" data-cycle={k} class={i === 0 ? 'on' : ''}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <div class="ms-sub" data-sub="once" hidden>
+          {ONCE_CYCLES.map(([k, l]) => (
+            <button type="button" data-cycle={k}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <p class="small mut ms-hint" data-hint="rec2">
+          Alle 2 Monate … jährlich: Abrechnung, wenn ausgeführt („Leistungen verrichten“); der Rhythmus zeigt,
+          wann sie wieder fällig ist.
+        </p>
+        <div class="ms-fields">
+          <label>
+            <span>Einheit</span>
+            <select name="r_unit" data-nosearch>
+              {Object.entries(UNIT_LABELS).map(([k, v]) => (
+                <option value={k} selected={k === 'LS'}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Menge</span>
+            <input name="r_qty" value="1" inputmode="decimal" />
+          </label>
+          <label>
+            <span>Preis netto € *</span>
+            <input name="r_price" inputmode="decimal" placeholder="0,00" />
+          </label>
+          <label>
+            <span>Lohnanteil % *</span>
+            <input name="r_labor" inputmode="decimal" placeholder="z. B. 80" />
+          </label>
+          <label class="ms-sum">
+            <span>Betrag</span>
+            <b data-sum>–</b>
+          </label>
+        </div>
+        <textarea name="r_note" rows={1} placeholder="Beschreibung auf der Rechnung (optional)" />
+      </div>
+    </div>
+    <button type="button" class="btn sec" id="ms-add" style="margin:4px 0 12px">
+      + weitere Leistung
+    </button>
+    <div class="formfoot">
+      <button class="btn" id="ms-save">
+        Leistungen anlegen
+      </button>
+      <span class="small mut" id="ms-total"></span>
+      <a class="btn sec" href={`/objekte/${siteId}/leistungen`} style="margin-left:auto">
+        Abbrechen
+      </a>
+    </div>
+    <script dangerouslySetInnerHTML={{ __html: MS_JS }} />
+  </form>
+);
+
+const MS_JS = `(function(){
+var box=document.getElementById('ms-rows');if(!box)return;var tpl=box.firstElementChild.cloneNode(true);
+function num(v){v=String(v||'').trim().replace(/\\s|€/g,'');if(!v)return NaN;if(v.indexOf(',')>=0)v=v.replace(/\\./g,'').replace(',','.');return parseFloat(v);}
+function fmt(c){return (c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';}
+var PER={monatlich:'/ Monat',zweimonatlich:'alle 2 Monate',quartalsweise:'/ Quartal',halbjaehrlich:'/ Halbjahr',jaehrlich:'/ Jahr',einmalig:'einmalig',je_ausfuehrung:'je Ausführung'};
+function setCycle(row,c){row.querySelector('[name=r_cycle]').value=c;var once=c==='einmalig'||c==='je_ausfuehrung';
+row.querySelectorAll('[data-art]').forEach(function(b){b.classList.toggle('on',b.dataset.art===(once?'once':'rec'));});
+row.querySelectorAll('[data-sub]').forEach(function(s){s.hidden=s.dataset.sub!==(once?'once':'rec');});
+row.querySelectorAll('[data-cycle]').forEach(function(b){b.classList.toggle('on',b.dataset.cycle===c);});
+var h=row.querySelector('[data-hint=rec2]');if(h)h.hidden=once||c==='monatlich';calc();}
+function calc(){var tot=0;Array.prototype.forEach.call(box.children,function(row,i){row.querySelector('.ms-no').textContent=i+1;
+var q=num(row.querySelector('[name=r_qty]').value),p=num(row.querySelector('[name=r_price]').value),c=row.querySelector('[name=r_cycle]').value,s=row.querySelector('[data-sum]');
+if(isFinite(q)&&isFinite(p)){var v=Math.round(q*p*100);s.textContent=fmt(v)+' '+(PER[c]||'');if(c==='monatlich')tot+=v;}else s.textContent='–';});
+var n=box.children.length;document.getElementById('ms-save').textContent=n===1?'Leistung anlegen':n+' Leistungen anlegen';
+document.getElementById('ms-total').textContent=tot?'zusammen monatlich '+fmt(tot)+' netto':'';
+box.querySelectorAll('.ms-del').forEach(function(b){b.style.visibility=n>1?'':'hidden';});}
+box.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var row=b.closest('.ms-row');
+if(b.dataset.art){setCycle(row,b.dataset.art==='once'?'einmalig':'monatlich');}
+else if(b.dataset.cycle){setCycle(row,b.dataset.cycle);}
+else if(b.classList.contains('ms-del')&&box.children.length>1){row.remove();calc();}});
+box.addEventListener('change',function(e){var t=e.target;if(t.name!=='r_type')return;var row=t.closest('.ms-row'),o=t.selectedOptions[0];if(!o||!o.value)return;
+var d=row.querySelector('[name=r_desc]');if(d)d.value=o.text;
+if(o.dataset.unit){var u=row.querySelector('[name=r_unit]');u.value=o.dataset.unit;if(u._cbLabel)u._cbLabel();}
+if(o.dataset.cycle)setCycle(row,o.dataset.cycle);
+var l=row.querySelector('[name=r_labor]');if(o.dataset.labor&&!l.value.trim())l.value=o.dataset.labor;
+var n=row.querySelector('[name=r_note]');if(o.dataset.text&&!n.value.trim())n.value=o.dataset.text;});
+box.addEventListener('input',calc);
+document.getElementById('ms-add').addEventListener('click',function(){var r=tpl.cloneNode(true);box.appendChild(r);setCycle(r,'monatlich');var s=r.querySelector('select[name=r_type]');if(s)s.focus();});
+setCycle(box.firstElementChild,'monatlich');
+// Fehler vom Server: Zeilen wiederherstellen (eigene Sicherung, die allgemeine kennt geklonte Zeilen nicht)
+var KEY='vd-ms:'+location.pathname,ss=null;try{ss=window.sessionStorage}catch(e){}
+var saved=null;try{saved=ss&&JSON.parse(ss.getItem(KEY)||'null')}catch(e){}
+if(saved&&document.querySelector('.flash.err')){saved.forEach(function(d,i){var r=i?box.appendChild(tpl.cloneNode(true)):box.firstElementChild;
+['r_type','r_unit','r_qty','r_price','r_labor','r_note','r_desc'].forEach(function(n){var el=r.querySelector('[name='+n+']');if(el&&d[n]!=null)el.value=d[n];});setCycle(r,d.r_cycle||'monatlich');});}
+else if(ss)ss.removeItem(KEY);
+document.querySelector('form.ms-form').addEventListener('submit',function(e){var bad=null;Array.prototype.forEach.call(box.children,function(row){if(bad)return;var t=row.querySelector('[name=r_type]'),p=row.querySelector('[name=r_price]'),l=row.querySelector('[name=r_labor]');
+if(!t.value)bad=t;else if(!isFinite(num(p.value)))bad=p;else if(!l.value.trim()&&!(t.selectedOptions[0]||{dataset:{}}).dataset.labor)bad=l;});
+if(bad){e.preventDefault();bad.focus();bad.classList.add('bad');alert('Bitte in jeder Zeile Leistungsart, Preis und Lohnanteil angeben.');return;}
+if(ss)try{ss.setItem(KEY,JSON.stringify(Array.prototype.map.call(box.children,function(r){var d={};r.querySelectorAll('[name]').forEach(function(el){d[el.name]=el.value});return d;})))}catch(x){}});
+})();`;

@@ -6425,3 +6425,13 @@ Testadresse.
     zusammengefasst im zugeklappten Kasten „Alle Stammdaten“; Kopf mit Kennzahlen bleibt, „Information“ als eigene Karte.
   - Browser-Test `e2e:leistungen` angepasst (Weitere Angaben, Leistung öffnet am PC im Fenster). `e2e:einkauf` scheitert
     auch am alten Stand (Material-Bestellposition `desc`) – noch offen.
+- 2026-12-02: **Mehrere Leistungen in einem Schritt** (Ahmed: „mehrere Leistungen hinzufügen, Leistung auswählen, wiederkehrend
+  und einmalig zum Klicken und weiter unterteilen“): Objekt → Leistungen & Preise → **„+ Leistungen hinzufügen“**
+  (`/objekte/:id/leistungen/mehrere`, im breiten Eingabefenster; `ServiceMultiForm` in `pages-services.tsx`). Oben Beginn/
+  Ende für alle, je Zeile: Leistungsart (füllt Einheit, Rhythmus, Lohnanteil, Standardtext), zwei Kacheln
+  **Wiederkehrend** / **Einmalig / nach Aufwand**, darunter Pillen monatlich · alle 2 Monate · quartalsweise · halbjährlich ·
+  jährlich bzw. einmalig · je Ausführung, dann Einheit, Menge, Preis, Lohnanteil, Betrag live („900,00 € / Quartal“),
+  Beschreibung optional; „+ weitere Leistung“, ×, unten „n Leistungen anlegen“ + Summe monatlich. Server prüft erst alle
+  Zeilen (Fehler „Zeile n: …“), speichert dann mit fester ID je Formular + Zeile (doppelt absenden legt nichts doppelt an);
+  bei Fehler bleiben die Zeilen erhalten. Kostenstelle/Rechnungsgruppe wie Objekt, Weiteres später je Leistung.
+  „Einzeln mit allen Angaben“ bleibt als zweiter Knopf.

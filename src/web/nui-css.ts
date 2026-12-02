@@ -470,4 +470,28 @@ details.emp-all[open]>summary::before{transform:rotate(90deg)}
 .emp-main>details.emp-periods{margin:0 0 12px}
 /* volle Breite trotz grid-column:auto der Feldregel (gleiche Spezifität + später) */
 html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([style*="none"]):is(.full,:has(table),:has(textarea),[style*="grid-column:1/-1"],[style*="grid-column: 1/-1"]){grid-column:1/-1!important}
+/* Mehrere Leistungen hinzufügen (Ahmed 02.12.) */
+.ms-top{display:grid;grid-template-columns:170px 170px minmax(0,1fr);gap:12px;margin-bottom:14px}
+.ms-top label{display:block;font-size:12.5px;font-weight:500;margin-bottom:4px}
+.ms-row{border:1px solid var(--line,#e5e5ea);border-radius:12px;padding:12px 14px;margin:0 0 10px;background:#fff;display:flex;flex-direction:column;gap:10px}
+.ms-head{display:flex;align-items:center;gap:10px}.ms-type{flex:1;min-width:0}.ms-type select{width:100%}
+.ms-no{width:26px;height:26px;border-radius:50%;background:var(--tint-2,#f8eff2);color:var(--bordeaux,#811d40);font-weight:600;font-size:13px;display:grid;place-items:center;flex:none}
+.ms-del{border:0;background:none;font-size:22px;line-height:1;color:var(--mut,#6e6e73);cursor:pointer;padding:0 4px}.ms-del:hover{color:#b42318}
+.ms-art{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ms-art button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1.5px solid var(--line,#e5e5ea);border-radius:10px;background:#fafafb;padding:9px 12px;cursor:pointer;font:inherit;color:inherit}
+.ms-art button small{color:var(--mut,#6e6e73);font-size:12px}
+.ms-art button.on{border-color:var(--bordeaux,#811d40);background:var(--tint-2,#f8eff2)}
+.ms-art button.on b{color:var(--bordeaux,#811d40)}
+.ms-sub{display:flex;flex-wrap:wrap;gap:6px}.ms-sub[hidden]{display:none!important}
+.ms-sub button{border:1px solid var(--line,#e5e5ea);border-radius:999px;background:#fff;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;color:inherit}
+.ms-sub button.on{background:var(--bordeaux,#811d40);border-color:var(--bordeaux,#811d40);color:#fff}
+.ms-hint{margin:-4px 0 0}
+.ms-fields{display:grid;grid-template-columns:150px 90px 130px 110px minmax(0,1fr);gap:10px;align-items:end}
+.ms-fields label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:500;margin:0}
+.ms-fields input,.ms-fields select{width:100%}
+.ms-sum b{font-weight:600;font-size:14px;padding:7px 0;font-variant-numeric:tabular-nums}
+.ms-row textarea{min-height:34px;resize:vertical}
+.ms-row .bad{border-color:#b42318!important}
+.ms-form .formfoot{display:flex;align-items:center;gap:12px}
+@media (max-width:700px){.ms-top{grid-template-columns:1fr 1fr}.ms-top p{grid-column:1/-1}.ms-art{grid-template-columns:1fr}.ms-fields{grid-template-columns:1fr 1fr}.ms-sum{grid-column:1/-1}.ms-form .formfoot{flex-wrap:wrap;max-width:100%;box-sizing:border-box}#ms-total{order:3;width:100%}}
 `;

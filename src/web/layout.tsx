@@ -2100,8 +2100,8 @@ const NuiSide: FC<{
  */
 const DLG_JS = `(function(){if(window.frameElement||!document.body.classList.contains('shell'))return;
 var UU='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-var RE=new RegExp('(/(neu|bearbeiten)(/|\\\\?|$)|[?&](bearbeiten|kopie)=|^/(arbeitsscheine|einsatzplanung)/'+UU+'/?(\\\\?|#|$)|^/zeiterfassung/'+UU+'\\\\?|/(notizen|leistungen|raumbuch)/'+UU+'/?(\\\\?|#|$)|[?&]neu=1)');
-var BIG=/^\\/(einsatzplanung|rechnungen|angebote|auftraege|arbeitsscheine|bestellungen|subunternehmer|nachunternehmer|formulare)\\//;
+var RE=new RegExp('(/(neu|bearbeiten)(/|\\\\?|$)|[?&](bearbeiten|kopie)=|^/(arbeitsscheine|einsatzplanung)/'+UU+'/?(\\\\?|#|$)|^/zeiterfassung/'+UU+'\\\\?|/(notizen|leistungen|raumbuch)/'+UU+'/?(\\\\?|#|$)|/leistungen/mehrere$|[?&]neu=1)');
+var BIG=/^\\/(einsatzplanung|objekte\\/[^/]+\\/leistungen|rechnungen|angebote|auftraege|arbeitsscheine|bestellungen|subunternehmer|nachunternehmer|formulare)\\//;
 function want(u){return RE.test(u.pathname+u.search)&&!/^\\/(qm|m|app)(\\/|$)/.test(u.pathname)&&!/\\.(pdf|csv|xlsx|zip|docx)$/i.test(u.pathname)}
 var ov=null,fr=null,loads=0,start='';
 function close(go){if(!ov)return;var cw=null;try{cw=fr.contentWindow}catch(e){}

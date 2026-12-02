@@ -122,7 +122,8 @@ import {
 import { saveRiskCheckForCustomer } from '../services/site-folder.js';
 import { Icon } from './icons.js';
 import { OpenItemsTable } from './pages-hr-finance.js';
-import { ServiceForm, ServicesPanel, type SvcStep } from './pages-services.js';
+import { ServiceForm, ServiceMultiForm, ServicesPanel, type SvcStep } from './pages-services.js';
+import { uuidFrom } from '../services/photo-stamp.js';
 import { ExecutePanel } from './pages-drafts.js';
 import {
   deleteExecution,
@@ -2554,6 +2555,88 @@ export function registerMasterdataRoutes(ctx: Ctx) {
   });
 
   // Leistung kopieren (Ahmed 09.10.): neue ID, Formular mit den Werten der Vorlage, auch in ein anderes Objekt des Kunden
+  // Mehrere Leistungen in einem Schritt (Ahmed 02.12.)
+  app.get(`/objekte/:id{${UUID}}/leistungen/mehrere`, (c) =>
+    sitePage(c, 'leistungen', async (s) => (
+      <>
+        <h3 style="margin-top:0">Leistungen hinzufügen</h3>
+        <ServiceMultiForm
+          siteId={s.id}
+          formId={randomUUID()}
+          types={await listServiceTypes(sql)}
+          today={todayBerlin()}
+        />
+      </>
+    )),
+  );
+
+  app.post(`/objekte/:id{${UUID}}/leistungen/mehrere`, async (c) => {
+    const id = c.req.param('id');
+    assertSite(c, id);
+    const all = await c.req.parseBody({ all: true });
+    const arr = (k: string) => {
+      const v = all[k];
+      return (Array.isArray(v) ? v : v == null ? [] : [v]).map((x) => (typeof x === 'string' ? x : ''));
+    };
+    const one = (k: string) => arr(k).at(-1) ?? '';
+    const formId = one('form_id');
+    if (!/^[0-9a-f-]{36}$/.test(formId)) throw new BusinessError('Formular ungültig – bitte neu öffnen');
+    const types = arr('r_type');
+    const descs = arr('r_desc');
+    const cycles = arr('r_cycle');
+    const units = arr('r_unit');
+    const qtys = arr('r_qty');
+    const prices = arr('r_price');
+    const labors = arr('r_labor');
+    const notes = arr('r_note');
+    const typeLabor = new Map(
+      (await listServiceTypes(sql)).map((t) => [
+        t.id,
+        (t as { labor_share_bp?: number | null }).labor_share_bp,
+      ]),
+    );
+    const rows: { n: number; data: NonNullable<ReturnType<typeof serviceInput.safeParse>['data']> }[] = [];
+    const errs: string[] = [];
+    types.forEach((t, i) => {
+      if (!t && !(prices[i] ?? '').trim()) return; // leere Zeile
+      const parsed = serviceInput.safeParse({
+        description: descs[i] ?? '',
+        service_type_id: t,
+        billing_cycle: cycles[i] || 'monatlich',
+        unit_code: units[i] || 'LS',
+        quantity: (qtys[i] ?? '').trim() || '1',
+        unit_price: prices[i] ?? '',
+        labor_share: labors[i] ?? '',
+        note: notes[i] ?? '',
+        valid_from: one('valid_from'),
+        valid_to: one('valid_to'),
+        always_unfinished: '',
+        version: '',
+      });
+      if (!parsed.success) {
+        errs.push(`Zeile ${i + 1}: ${parsed.error.issues.map((x) => x.message).join(', ')}`);
+        return;
+      }
+      if (parsed.data.labor_share == null) {
+        const d = parsed.data.service_type_id ? typeLabor.get(parsed.data.service_type_id) : null;
+        if (d == null) {
+          errs.push(`Zeile ${i + 1}: Lohnkostenanteil fehlt – bitte in % eintragen (z. B. 80)`);
+          return;
+        }
+        parsed.data.labor_share = d;
+      }
+      rows.push({ n: i, data: parsed.data });
+    });
+    if (errs.length) throw new BusinessError(errs.join('\n'));
+    if (!rows.length) throw new BusinessError('Keine Leistung eingetragen');
+    // erst alle prüfen, dann speichern; feste ID je Formular + Zeile → doppelt absenden legt nichts doppelt an
+    for (const r of rows)
+      await saveService(sql, uuidFrom(`leistungen-mehrere:${formId}:${r.n}`), id, r.data, c.get('actor'));
+    return back(c, `/objekte/${id}/leistungen`, {
+      ok: rows.length === 1 ? 'Leistung angelegt.' : `${rows.length} Leistungen angelegt.`,
+    });
+  });
+
   app.get(`/objekte/:id{${UUID}}/leistungen/kopieren`, async (c) => {
     const von = c.req.query('von') ?? '';
     const ziel = c.req.query('ziel') ?? c.req.param('id');

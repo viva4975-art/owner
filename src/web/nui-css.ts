@@ -532,6 +532,7 @@ html body.nui main .tot>b{background:none!important;padding:0!important;color:va
 html body.nui main .page-head p.small,html body.nui main .page-head>p.mut{max-width:760px;color:#8a8a90}
 /* PDF-Verweis neben einer Nummer: eigener kleiner Knopf, nicht angeklebt */
 a.pdf{display:inline-block;margin-left:8px;padding:0 6px;border:1px solid #d9d9de;border-radius:5px;font-size:11px;font-weight:600;line-height:18px;color:#55555b;text-decoration:none;vertical-align:1px}
+td:has(>a.pdf){white-space:nowrap}
 a.pdf:hover{border-color:var(--bordeaux,#811d40);color:var(--bordeaux,#811d40)}
 /* Seitenkopf: höchstens Hauptaktion + eine weitere sichtbar, Rest unter „⋯“ */
 html body.nui .pagehead details.kb.ph-more{display:inline-block}

@@ -6349,3 +6349,6 @@ Testadresse.
   Liste/Detail), schließt es und die Seite dahinter geht dorthin bzw. lädt neu; × / Esc / Klick daneben / „Abbrechen“
   schließt (Rückfrage bei ungespeicherten Eingaben, `window.vdDirty`). Strg/Cmd-Klick öffnet weiter als Seite; einzelne
   Links mit `data-nodlg` ausnehmen. Nur PC-Oberfläche, nicht in den Apps. SCROLL_JS läuft im iframe nicht.
+  Nachtrag (Ahmed, Bilder Objekt hinzufügen): normale Eingaben als schmales Fenster (560 px) mit **einer Spalte** und fast
+  voller Höhe (Klasse `dlg-narrow` im iframe); große Editoren bleiben breit und zweispaltig. Handy-Feldgrößen gelten im
+  Fenster nicht (`html:not(.in-dlg)`).

@@ -2110,7 +2110,7 @@ if(typeof go==='string'&&go!=='force'){var u=new URL(go,location.href);if(u.path
 else if(sub)location.reload()}
 window.vdDlgClose=close;
 function open(href){if(ov)return;loads=0;start=new URL(href,location.href).pathname;
-ov=document.createElement('div');ov.className='vdlg-ov';ov.innerHTML='<div class="vdlg'+(BIG.test(start)?' big':'')+'" role="dialog" aria-modal="true"><button type="button" class="vdlg-x" aria-label="Schließen">×</button><iframe data-vd-dlg title="Eingabe"></iframe></div>';
+ov=document.createElement('div');ov.className='vdlg-ov';var big=BIG.test(start);ov.innerHTML='<div class="vdlg'+(big?' big':'')+'" role="dialog" aria-modal="true"><button type="button" class="vdlg-x" aria-label="Schließen">×</button><iframe data-vd-dlg="'+(big?'breit':'schmal')+'" title="Eingabe"></iframe></div>';
 fr=ov.querySelector('iframe');ov.querySelector('.vdlg-x').onclick=function(){close()};
 ov.addEventListener('mousedown',function(e){if(e.target===ov)close()});
 fr.addEventListener('load',function(){loads++;var w,u;try{w=fr.contentWindow;u=new URL(w.location.href)}catch(e){return}
@@ -2119,7 +2119,7 @@ try{var d=w.document;var h=d.querySelector('.pagehead h1,h1');if(h)ov.querySelec
 d.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
 d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a');if(!a)return;
 if(a.matches('.crumb-back,[data-dlg-close]')||/^\\s*(Abbrechen|Zurück)\\s*$/.test(a.textContent||'')){e.preventDefault();close()}},true);
-var fit=function(){if(!fr)return;var hh=d.documentElement.scrollHeight;fr.style.height=Math.min(hh+4,window.innerHeight*0.9)+'px'};fit();
+var fit=function(){if(!fr)return;var hh=d.documentElement.scrollHeight;fr.style.height=Math.min(hh+4,window.innerHeight-24)+'px'};fit();
 if(w.ResizeObserver)new w.ResizeObserver(fit).observe(d.body)}catch(e){}});
 fr.src=href;document.body.appendChild(ov);document.documentElement.classList.add('dlg-open')}
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ov)close()});
@@ -2129,8 +2129,8 @@ var u=new URL(a.href);if(!want(u))return;e.preventDefault();open(a.href)});})();
 
 /** Eingabe-Fenster (DLG_JS): Hülle auf der Seite und schlanke Seite im iframe. */
 const DLG_CSS = `
-.vdlg-ov{position:fixed;inset:0;z-index:1000;background:rgba(20,16,20,.42);display:flex;align-items:flex-start;justify-content:center;padding:5vh 16px;overflow:auto;animation:vdlgIn .14s ease-out}
-.vdlg{position:relative;width:min(820px,100%);background:#fff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.25);overflow:hidden}
+.vdlg-ov{position:fixed;inset:0;z-index:1000;background:rgba(20,16,20,.42);display:flex;align-items:flex-start;justify-content:center;padding:12px 16px;overflow:auto;animation:vdlgIn .14s ease-out}
+.vdlg{position:relative;width:min(560px,100%);background:#fff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.25);overflow:hidden}
 .vdlg.big{width:min(1180px,100%)}
 .vdlg iframe{display:block;width:100%;height:60vh;border:0;background:#fff}
 .vdlg-x{position:absolute;top:10px;right:12px;z-index:2;width:34px;height:34px;border-radius:50%;border:0;background:#f2f2f5;color:#333;font-size:22px;line-height:1;cursor:pointer}
@@ -2148,10 +2148,13 @@ html.in-dlg main{padding:18px 56px 18px 22px!important;max-width:none!important;
 html.in-dlg .pagehead{margin-top:0!important}
 html.in-dlg .pagehead h1{font-size:20px!important}
 html.in-dlg .formfoot{bottom:0!important}
+html.dlg-narrow body main form[method="post" i] .grid:not([hidden]):not([style*="none"]){grid-template-columns:minmax(0,1fr)!important;max-width:none!important}
+html.dlg-narrow body main form .grid>*{grid-column:1/-1!important}
+html.dlg-narrow main{padding:16px 52px 16px 20px!important}
 `;
 
 /** Menü links: gespeicherte Breite / ausgeblendet sofort beim Laden setzen (kein Springen). */
-const NSIDE_HEAD_JS = `(function(){try{if(window.frameElement&&window.frameElement.hasAttribute('data-vd-dlg'))document.documentElement.classList.add('in-dlg');}catch(e){}try{var w=+localStorage.getItem('vd_nw');if(w>=200&&w<=420)document.documentElement.style.setProperty('--nw',w+'px');if(localStorage.getItem('vd_nhide')==='1')document.documentElement.classList.add('nside-off');}catch(e){}})();`;
+const NSIDE_HEAD_JS = `(function(){try{if(window.frameElement&&window.frameElement.hasAttribute('data-vd-dlg'))document.documentElement.classList.add('in-dlg');if(window.frameElement.getAttribute('data-vd-dlg')==='schmal')document.documentElement.classList.add('dlg-narrow');}catch(e){}try{var w=+localStorage.getItem('vd_nw');if(w>=200&&w<=420)document.documentElement.style.setProperty('--nw',w+'px');if(localStorage.getItem('vd_nhide')==='1')document.documentElement.classList.add('nside-off');}catch(e){}})();`;
 
 /** Menü links: ausblenden/einblenden, Breite ziehen, Scrollstelle merken und aktiven Punkt sichtbar halten. */
 const NSIDE_JS = `(function(){var d=document.documentElement,side=document.querySelector('.nside'),m=side&&side.querySelector('.nmenu');if(!side)return;

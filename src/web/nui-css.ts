@@ -307,7 +307,7 @@ html body.nui main form input[type=date],html body.nui main form input[type=date
 html body.nui main form input::-webkit-date-and-time-value{text-align:left;margin:0}
 html body.nui main form input::-webkit-datetime-edit{padding:0}
 html body.nui main form .grid>div{min-width:0}
-@media (max-width:760px){html body.nui main form input:not([type=checkbox]):not([type=radio]),html body.nui main form select,html body.nui main form textarea{font-size:16px}}
+@media (max-width:760px){html:not(.in-dlg) body.nui main form input:not([type=checkbox]):not([type=radio]),html:not(.in-dlg) body.nui main form select,html:not(.in-dlg) body.nui main form textarea{font-size:16px}}
 
 /* Menü links in Bordeaux wie die Anmeldung (Ahmed 15.11.), ausblendbar, Breite ziehbar */
 html{--nw:248px}
@@ -381,6 +381,6 @@ html body.nui main form input[type=date],html body.nui main form input[type=date
 html body.nui main form textarea{min-height:76px}
 html body.nui main form[method="post" i] .grid>.chk:not([hidden]){min-height:36px}
 html body.nui main form h2.form-section,html body.nui main form[method="post" i]>h3{font-size:15px;margin:18px 0 8px}
-@media (max-width:760px){html body.nui main form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=range]),html body.nui main form select,html body.nui main form textarea{font-size:16px;min-height:40px}}
+@media (max-width:760px){html:not(.in-dlg) body.nui main form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=range]),html:not(.in-dlg) body.nui main form select,html:not(.in-dlg) body.nui main form textarea{font-size:16px;min-height:40px}}
 body.nui .ngrp.nflat>summary{cursor:default;pointer-events:none}
 `;

@@ -452,4 +452,22 @@ html body.nui .info-col>section.sc>.sc-foot{margin:14px -18px -16px!important;pa
 html body.nui main form .cbx-btn,html body.nui main form select{padding-right:30px!important}
 /* Datumsfelder außerhalb von Formular-Rastern nicht über die ganze Breite */
 html body.nui main form input:is([type=date],[type=month],[type=time]):not(.grid *):not(table *):not(.tp *){max-width:220px!important}
+
+/* Weitere Angaben (eingeklappte Formularteile, Ahmed 02.12.) */
+details.more-fields{margin:14px 0 4px;border:1px solid var(--line,#e5e5ea);border-radius:10px;padding:10px 14px;background:#fafafb}
+details.more-fields>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+details.more-fields>summary::-webkit-details-marker{display:none}
+details.more-fields>summary::before{content:'▸';color:var(--mut,#6e6e73);transition:transform .15s}
+details.more-fields[open]>summary::before{transform:rotate(90deg)}
+details.more-fields[open]{background:#fff}
+section.next-steps{border-top:2px solid var(--bordeaux,#811d40)}
+details.emp-all>summary{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;cursor:pointer;list-style:none}
+details.emp-all>summary::-webkit-details-marker{display:none}
+details.emp-all>summary::before{content:'▸';color:var(--mut,#6e6e73);transition:transform .15s}
+details.emp-all[open]>summary::before{transform:rotate(90deg)}
+.emp-all-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 24px;margin-top:12px}
+.emp-all-grid h4{margin:6px 0 6px;font-size:13px;color:var(--mut,#6e6e73);text-transform:uppercase;letter-spacing:.04em}
+.emp-main>details.emp-periods{margin:0 0 12px}
+/* volle Breite trotz grid-column:auto der Feldregel (gleiche Spezifität + später) */
+html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([style*="none"]):is(.full,:has(table),:has(textarea),[style*="grid-column:1/-1"],[style*="grid-column: 1/-1"]){grid-column:1/-1!important}
 `;

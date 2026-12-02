@@ -397,8 +397,28 @@ export function registerMasterdataRoutes(ctx: Ctx) {
           listOffers(sql, { customerId: cust.id, status: ['entwurf', 'versendet'] }),
           customerRevenue(sql, cust.id, mode, fromYear),
         ]);
+        const fresh = c.req.query('angelegt') === '1';
         return (
           <div class="main-col">
+            {fresh && (
+              <section class="card next-steps">
+                <h3 style="margin-top:0">Wie geht es weiter?</h3>
+                <p class="small mut" style="margin:0 0 10px">
+                  Freiwillig – der Kunde ist gespeichert. Sie können das auch später über die Reiter machen.
+                </p>
+                <div class="actions" style="margin:0">
+                  <a class="btn" href={`/objekte/neu?kunde=${cust.id}`}>
+                    + Objekt anlegen (Adresse wie Kunde)
+                  </a>
+                  <a class="btn sec" href={`/kunden/${cust.id}/kontakte#kontakt-neu`}>
+                    + Ansprechpartner hinzufügen
+                  </a>
+                  <a class="btn ghost" href={`/kunden/${cust.id}`}>
+                    Fertig – so lassen
+                  </a>
+                </div>
+              </section>
+            )}
             <TaskBox tasks={tasks} doneLink={`/kunden/${cust.id}/aufgaben?status=done`} />
             <CustomerLedger customerId={cust.id} items={ledger[0]?.items ?? []} today={todayBerlin()} />
             <OpenOffers customerId={cust.id} offers={offers} />
@@ -535,7 +555,10 @@ export function registerMasterdataRoutes(ctx: Ctx) {
         throw new BusinessError('Kundennummer ist bereits vergeben');
       throw err;
     }
-    return back(c, `/kunden/${id}`, { ok: 'Kunde gespeichert.' });
+    // Neuer Kunde: Übersicht mit „Wie geht es weiter?“ (Objekt/Ansprechpartner – freiwillig, Ahmed 02.12.)
+    return back(c, wasNew ? `/kunden/${id}?angelegt=1` : `/kunden/${id}`, {
+      ok: wasNew ? 'Kunde angelegt.' : 'Kunde gespeichert.',
+    });
   });
 
   app.get(`/kunden/:id{${UUID}}/kontakte`, (c) =>
@@ -2246,6 +2269,19 @@ export function registerMasterdataRoutes(ctx: Ctx) {
     return back(c, `/objekte/${id}/rechnungsangaben`, { ok: 'Rechnungsgruppe gespeichert.' });
   });
 
+  /** Neues Objekt beim Kunden: Nummer vorschlagen, Adresse vom Kunden vorbelegen (änderbar). */
+  const newSiteDefaults = async (kunde: string): Promise<Partial<Site>> => {
+    if (!kunde) return { customer_id: '', site_no: '' };
+    const cust = await getCustomer(sql, kunde).catch(() => null);
+    return {
+      customer_id: kunde,
+      site_no: (await suggestSiteNo(sql, kunde)) || '',
+      street: cust?.street ?? null,
+      postal_code: cust?.postal_code ?? null,
+      city: cust?.city ?? null,
+    };
+  };
+
   app.get(`/objekte/:id{${UUID}}/bearbeiten`, async (c) => {
     const id = c.req.param('id');
     const s = await getSite(sql, id);
@@ -2255,7 +2291,7 @@ export function registerMasterdataRoutes(ctx: Ctx) {
     const form = (
       <SiteForm
         id={id}
-        s={s ?? { customer_id: kunde, site_no: (kunde && (await suggestSiteNo(sql, kunde))) || '' }}
+        s={s ?? (await newSiteDefaults(kunde))}
         customers={customers}
         isNew={!s}
         managers={await managers(sql)}
@@ -2277,6 +2313,11 @@ export function registerMasterdataRoutes(ctx: Ctx) {
         'kunden',
         <>
           <PageHead title="Neues Objekt" />
+          {kunde && (
+            <p class="small mut" style="margin:0 0 8px">
+              Adresse ist vom Kunden übernommen – ändern, wenn das Objekt woanders liegt.
+            </p>
+          )}
           <div class="card">{form}</div>
         </>,
       );

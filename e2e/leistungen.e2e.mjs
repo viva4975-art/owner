@@ -58,6 +58,7 @@ check(
 );
 await p.locator('input[name=description]').evaluate((e, v) => (e.value = v), `Glasreinigung E2E ${tag}`);
 await p.fill('#note', 'innen und außen');
+await p.locator('details.more-fields').evaluate((d) => (d.open = true)); // „Weitere Angaben“ aufklappen
 await p.selectOption('#invoice_target', 'separat');
 await p.selectOption('#billing_cycle', 'quartalsweise');
 await p.selectOption('#bill_mode', 'automatisch'); // Test des automatischen Monatslaufs
@@ -116,7 +117,8 @@ check(
 );
 
 console.log('4. Bearbeiten');
-await p.click(`a:has-text("Glasreinigung E2E ${tag}")`);
+// Link öffnet am PC das Eingabefenster – im Test direkt aufrufen
+await p.goto(B + (await p.locator(`a:has-text("Glasreinigung E2E ${tag}")`).first().getAttribute('href')));
 await p.fill('#unit_price', '1.250,00');
 check('kein Feld Grund der Änderung', (await p.$('#change_reason')) === null);
 await p.click('button:has-text("Leistung aktualisieren")');

@@ -725,124 +725,204 @@ export const EmployeeOverview: FC<{
         </div>
       </section>
       {afterHead}
+      {/* Ahmed 02.12.: Anschrift, Geburtsdatum, Stunden usw. standen bis zu dreimal da – Kopf zeigt das Wichtigste,
+          alles Weitere in einem zugeklappten Kasten „Alle Stammdaten“ */}
       <div class="emp-grid">
         <div class="emp-main">
-          <section class="card">
-            <h3>Beschäftigung</h3>
-            <dl class="kv">
-              <dt>Art</dt>
-              <dd>{EMPLOYMENT_TYPES[e.employment_type]}</dd>
-              <dt>Eintritt</dt>
-              <dd>{dateDe(e.entry_date)}</dd>
-              {e.exit_date && (
-                <>
-                  <dt>Austritt</dt>
-                  <dd>{dateDe(e.exit_date)}</dd>
-                </>
-              )}
-              <dt>Std./Woche</dt>
-              <dd>
-                {e.weekly_hours ? num(e.weekly_hours) : '–'}
-                {hours.length > 1 && (
-                  <details class="hours-hist">
-                    <summary class="small">Verlauf ({hours.length})</summary>
-                    <div class="small" style="margin-top:4px">
-                      {hours.map((h) => (
-                        <div style="padding:2px 0" class={h.valid_from > today ? 'mut' : ''}>
-                          ab {dateDe(h.valid_from)}: <b>{num(h.weekly_hours)} Std.</b>
-                          {h.days_per_week != null && <b> · {num(h.days_per_week)} Tage/Woche</b>}
-                          <span class="mut">
-                            {' '}
-                            · {h.valid_from > today ? 'geplant · ' : ''}
-                            {h.recorded_by}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </details>
-                )}
-              </dd>
-              <dt>Arbeitstage/Woche</dt>
-              <dd>
-                {e.days_auto === false ? (
-                  <>{num(e.days_per_week ?? '5')} (fest eingetragen)</>
-                ) : e.employment_type === 'vollzeit' ? (
-                  <>
-                    5 <span class="small mut">(Vollzeit)</span>
-                  </>
-                ) : (
-                  <>
-                    {plannedDays != null ? num(plannedDays) : '–'}{' '}
-                    <span class="small mut">(automatisch aus der Einsatzplanung)</span>
-                  </>
-                )}
-              </dd>
-              <dt>Urlaubsanspruch</dt>
-              <dd>
-                {leave ? <b>{num(leave.yearEntitlement ?? leave.entitlement)} Tage</b> : '–'}
-                {leave && ` ${leave.year}`}
-                <span class="small mut">
-                  {' '}
-                  (30 Tage bei 5-Tage-Woche laut Rahmentarifvertrag
-                  {e.entry_date?.slice(0, 4) === String(leave?.year) && !e.entry_date.endsWith('-01-01')
-                    ? `, anteilig ab Eintritt ${e.entry_date.split('-').reverse().join('.')}`
-                    : e.exit_date?.slice(0, 4) === String(leave?.year)
-                      ? `, anteilig bis Austritt ${e.exit_date.split('-').reverse().join('.')}`
-                      : ''}
-                  )
-                </span>
-              </dd>
-              {wage && (
-                <>
-                  <dt>Vergütung</dt>
-                  <dd>
-                    {pay ?? '–'}
-                    <span class="small mut">
-                      {' '}
-                      (
-                      {e.pay_model === 'festgehalt'
-                        ? 'Festgehalt'
-                        : e.pay_model === 'individuell'
-                          ? 'individuell'
-                          : (wage.level ?? 'Tarif')}
-                      )
-                    </span>
-                    {!e.pay_model && <span class="badge warn">bitte festlegen</span>}
-                  </dd>
-                </>
-              )}
-            </dl>
-            {employment && (
-              <details id="beschaeftigung" class="emp-periods">
-                <summary class="btn sm sec">Beschäftigungszeiten / Austritt</summary>
-                <div style="margin-top:10px">{employment}</div>
-              </details>
-            )}
-          </section>
-          <section class="card">
-            <h3>Kontakt</h3>
-            <dl class="kv">
-              {showPrivate && priv && (
-                <>
-                  <dt>Anschrift</dt>
-                  <dd>{addr || '–'}</dd>
-                </>
-              )}
-              <dt>Telefon</dt>
-              <dd>{e.phone ? <a href={tel(e.phone)}>{e.phone}</a> : '–'}</dd>
-              <dt>Mobil</dt>
-              <dd>{e.mobile ? <a href={tel(e.mobile)}>{e.mobile}</a> : '–'}</dd>
-              <dt>E-Mail</dt>
-              <dd>{e.email ? <a href={`mailto:${e.email}`}>{e.email}</a> : '–'}</dd>
-              <dt>Sprachen</dt>
-              <dd>{e.languages.length ? e.languages.join(', ') : '–'}</dd>
-            </dl>
-            {e.info && (
-              <p class="small eh-info" style="white-space:pre-line">
+          {e.info && (
+            <section class="card">
+              <h3>Information</h3>
+              <p class="small eh-info" style="white-space:pre-line;margin:0">
                 {e.info}
               </p>
-            )}
-          </section>
+            </section>
+          )}
+          <details class="card emp-all">
+            <summary>
+              <h3 style="margin:0">Alle Stammdaten</h3>
+              <span class="small mut">
+                Beschäftigung, Kontakt{showPrivate && priv ? ', Vertrauliches' : ''}
+              </span>
+            </summary>
+            <div class="emp-all-grid">
+              <div>
+                <h4>Beschäftigung</h4>
+                <dl class="kv">
+                  <dt>Art</dt>
+                  <dd>{EMPLOYMENT_TYPES[e.employment_type]}</dd>
+                  <dt>Eintritt</dt>
+                  <dd>{dateDe(e.entry_date)}</dd>
+                  {e.exit_date && (
+                    <>
+                      <dt>Austritt</dt>
+                      <dd>{dateDe(e.exit_date)}</dd>
+                    </>
+                  )}
+                  <dt>Std./Woche</dt>
+                  <dd>
+                    {e.weekly_hours ? num(e.weekly_hours) : '–'}
+                    {hours.length > 1 && (
+                      <details class="hours-hist">
+                        <summary class="small">Verlauf ({hours.length})</summary>
+                        <div class="small" style="margin-top:4px">
+                          {hours.map((h) => (
+                            <div style="padding:2px 0" class={h.valid_from > today ? 'mut' : ''}>
+                              ab {dateDe(h.valid_from)}: <b>{num(h.weekly_hours)} Std.</b>
+                              {h.days_per_week != null && <b> · {num(h.days_per_week)} Tage/Woche</b>}
+                              <span class="mut">
+                                {' '}
+                                · {h.valid_from > today ? 'geplant · ' : ''}
+                                {h.recorded_by}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+                  </dd>
+                  <dt>Arbeitstage/Woche</dt>
+                  <dd>
+                    {e.days_auto === false ? (
+                      <>{num(e.days_per_week ?? '5')} (fest eingetragen)</>
+                    ) : e.employment_type === 'vollzeit' ? (
+                      <>
+                        5 <span class="small mut">(Vollzeit)</span>
+                      </>
+                    ) : (
+                      <>
+                        {plannedDays != null ? num(plannedDays) : '–'}{' '}
+                        <span class="small mut">(automatisch aus der Einsatzplanung)</span>
+                      </>
+                    )}
+                  </dd>
+                  <dt>Urlaubsanspruch</dt>
+                  <dd>
+                    {leave ? <b>{num(leave.yearEntitlement ?? leave.entitlement)} Tage</b> : '–'}
+                    {leave && ` ${leave.year}`}
+                    <span class="small mut">
+                      {' '}
+                      (30 Tage bei 5-Tage-Woche laut Rahmentarifvertrag
+                      {e.entry_date?.slice(0, 4) === String(leave?.year) && !e.entry_date.endsWith('-01-01')
+                        ? `, anteilig ab Eintritt ${e.entry_date.split('-').reverse().join('.')}`
+                        : e.exit_date?.slice(0, 4) === String(leave?.year)
+                          ? `, anteilig bis Austritt ${e.exit_date.split('-').reverse().join('.')}`
+                          : ''}
+                      )
+                    </span>
+                  </dd>
+                  {wage && (
+                    <>
+                      <dt>Vergütung</dt>
+                      <dd>
+                        {pay ?? '–'}
+                        <span class="small mut">
+                          {' '}
+                          (
+                          {e.pay_model === 'festgehalt'
+                            ? 'Festgehalt'
+                            : e.pay_model === 'individuell'
+                              ? 'individuell'
+                              : (wage.level ?? 'Tarif')}
+                          )
+                        </span>
+                        {!e.pay_model && <span class="badge warn">bitte festlegen</span>}
+                      </dd>
+                    </>
+                  )}
+                </dl>
+              </div>
+              <div>
+                <h4>Kontakt</h4>
+                <dl class="kv">
+                  {showPrivate && priv && (
+                    <>
+                      <dt>Anschrift</dt>
+                      <dd>{addr || '–'}</dd>
+                    </>
+                  )}
+                  <dt>Telefon</dt>
+                  <dd>{e.phone ? <a href={tel(e.phone)}>{e.phone}</a> : '–'}</dd>
+                  <dt>Mobil</dt>
+                  <dd>{e.mobile ? <a href={tel(e.mobile)}>{e.mobile}</a> : '–'}</dd>
+                  <dt>E-Mail</dt>
+                  <dd>{e.email ? <a href={`mailto:${e.email}`}>{e.email}</a> : '–'}</dd>
+                  <dt>Sprachen</dt>
+                  <dd>{e.languages.length ? e.languages.join(', ') : '–'}</dd>
+                </dl>
+              </div>
+              {showPrivate && priv && (
+                <div>
+                  <h4>
+                    Vertraulich <span class="mut small">nur Geschäftsführung/Personal</span>
+                  </h4>
+                  <dl class="kv">
+                    <dt>Geburtsdatum</dt>
+                    <dd>{priv.birth_date ? dateDe(priv.birth_date) : '–'}</dd>
+                    <dt>Anschrift</dt>
+                    <dd>
+                      {[priv.street, [priv.postal_code, priv.city].filter(Boolean).join(' ')]
+                        .filter(Boolean)
+                        .join(', ') || '–'}
+                    </dd>
+                    <dt>Steuer-ID</dt>
+                    <dd>
+                      {priv.tax_id ?? '–'}
+                      {priv.tax_id && !validTaxId(priv.tax_id) && <span class="badge err"> ungültig</span>}
+                    </dd>
+                    <dt>SV-Nummer</dt>
+                    <dd>
+                      {priv.social_security_no ?? '–'}
+                      {priv.social_security_no && !validSvNumber(priv.social_security_no) && (
+                        <span class="badge err"> ungültig</span>
+                      )}
+                    </dd>
+                    <dt>Krankenkasse</dt>
+                    <dd>{priv.health_insurance ?? '–'}</dd>
+                    <dt>IBAN</dt>
+                    <dd>
+                      {priv.iban
+                        ? priv.iban
+                            .replace(/\s+/g, '')
+                            .replace(/(.{4})/g, '$1 ')
+                            .trim()
+                        : '–'}
+                      {priv.iban && !validIban(priv.iban) && <span class="badge err"> ungültig</span>}
+                    </dd>
+                    <dt>Geburtsort</dt>
+                    <dd>{[priv.birth_place, priv.birth_country].filter(Boolean).join(', ') || '–'}</dd>
+                    <dt>Familienstand</dt>
+                    <dd>{priv.marital_status ?? '–'}</dd>
+                    <dt>Staatsangehörigkeit</dt>
+                    <dd>{priv.nationality ?? '–'}</dd>
+                    {permitNeeded(priv.nationality) && (
+                      <>
+                        <dt>Aufenthaltstitel</dt>
+                        <dd>
+                          {priv.residence_permit_until ? `bis ${dateDe(priv.residence_permit_until)} ` : '–'}
+                          {expiry(priv.residence_permit_until)}
+                          {priv.residence_permit_info && (
+                            <div class="small mut">{priv.residence_permit_info}</div>
+                          )}
+                        </dd>
+                        <dt>Arbeitserlaubnis</dt>
+                        <dd>
+                          {priv.work_permit_until ? `bis ${dateDe(priv.work_permit_until)} ` : '–'}
+                          {expiry(priv.work_permit_until)}
+                          {priv.work_permit_info && <div class="small mut">{priv.work_permit_info}</div>}
+                        </dd>
+                      </>
+                    )}
+                  </dl>
+                </div>
+              )}
+            </div>
+          </details>
+          {employment && (
+            <details id="beschaeftigung" class="emp-periods">
+              <summary class="btn sm sec">Beschäftigungszeiten / Austritt</summary>
+              <div style="margin-top:10px">{employment}</div>
+            </details>
+          )}
         </div>
         <div class="emp-side">
           <section class="card">
@@ -861,71 +941,6 @@ export const EmployeeOverview: FC<{
               <div class="empty">Derzeit an keinem Objekt eingeplant.</div>
             )}
           </section>
-          {showPrivate && priv && (
-            <section class="card">
-              <h3>
-                Vertraulich <span class="mut small">nur Geschäftsführung/Personal</span>
-              </h3>
-              <dl class="kv">
-                <dt>Geburtsdatum</dt>
-                <dd>{priv.birth_date ? dateDe(priv.birth_date) : '–'}</dd>
-                <dt>Anschrift</dt>
-                <dd>
-                  {[priv.street, [priv.postal_code, priv.city].filter(Boolean).join(' ')]
-                    .filter(Boolean)
-                    .join(', ') || '–'}
-                </dd>
-                <dt>Steuer-ID</dt>
-                <dd>
-                  {priv.tax_id ?? '–'}
-                  {priv.tax_id && !validTaxId(priv.tax_id) && <span class="badge err"> ungültig</span>}
-                </dd>
-                <dt>SV-Nummer</dt>
-                <dd>
-                  {priv.social_security_no ?? '–'}
-                  {priv.social_security_no && !validSvNumber(priv.social_security_no) && (
-                    <span class="badge err"> ungültig</span>
-                  )}
-                </dd>
-                <dt>Krankenkasse</dt>
-                <dd>{priv.health_insurance ?? '–'}</dd>
-                <dt>IBAN</dt>
-                <dd>
-                  {priv.iban
-                    ? priv.iban
-                        .replace(/\s+/g, '')
-                        .replace(/(.{4})/g, '$1 ')
-                        .trim()
-                    : '–'}
-                  {priv.iban && !validIban(priv.iban) && <span class="badge err"> ungültig</span>}
-                </dd>
-                <dt>Geburtsort</dt>
-                <dd>{[priv.birth_place, priv.birth_country].filter(Boolean).join(', ') || '–'}</dd>
-                <dt>Familienstand</dt>
-                <dd>{priv.marital_status ?? '–'}</dd>
-                <dt>Staatsangehörigkeit</dt>
-                <dd>{priv.nationality ?? '–'}</dd>
-                {permitNeeded(priv.nationality) && (
-                  <>
-                    <dt>Aufenthaltstitel</dt>
-                    <dd>
-                      {priv.residence_permit_until ? `bis ${dateDe(priv.residence_permit_until)} ` : '–'}
-                      {expiry(priv.residence_permit_until)}
-                      {priv.residence_permit_info && (
-                        <div class="small mut">{priv.residence_permit_info}</div>
-                      )}
-                    </dd>
-                    <dt>Arbeitserlaubnis</dt>
-                    <dd>
-                      {priv.work_permit_until ? `bis ${dateDe(priv.work_permit_until)} ` : '–'}
-                      {expiry(priv.work_permit_until)}
-                      {priv.work_permit_info && <div class="small mut">{priv.work_permit_info}</div>}
-                    </dd>
-                  </>
-                )}
-              </dl>
-            </section>
-          )}
           {month}
         </div>
       </div>

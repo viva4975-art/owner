@@ -6402,4 +6402,26 @@ Testadresse.
   - **Vorschläge an Ahmed (nicht umgesetzt):** siehe Antwort (Kunde → direkt Objekt/Ansprechpartner, Mitarbeiter
     „Nächste Schritte“, Eingangsrechnung als Übersicht nach Freigabe, Felder je Lieferantenart, ein Zahlungsweg in den
     Offenen Posten, Leistung mit „Weitere Angaben“ eingeklappt).
-
+- 2026-12-02: **Vereinfachungen aus dem Prüfdurchgang** (Ahmed: 1, 3, 4, 5, 6 ja; 2 „Nächste Schritte“ beim Mitarbeiter nein):
+  - **Neuer Kunde → „Wie geht es weiter?“** (Kunde → Übersicht nach dem Anlegen, `?angelegt=1`): „+ Objekt anlegen
+    (Adresse wie Kunde)“, „+ Ansprechpartner hinzufügen“, „Fertig – so lassen“ – freiwillig. Neues Objekt beim Kunden
+    (`/objekte/neu?kunde=`) hat Straße/PLZ/Ort vom Kunden vorbelegt (`newSiteDefaults`), Hinweis zum Ändern.
+  - **Eingangsrechnung:** Felder je Lieferantenart (`data-for` + Skript, inline `display:none!important`, weil die
+    Feldregel der neuen Oberfläche sonst gewinnt): Nachunternehmer → Bestellungen, keine Material-Bestellung;
+    Lieferant → Material-Bestellung, keine NU-Bestellungen; Kostenart Umsatz-/Körperschaftsteuer (Finanzamt wählt sie
+    beim Auswählen vor) → nur Betrag, ohne USt/§ 13b/Objekt/Monat/Skonto. Lieferantenwahl setzt die Kostenart
+    (Nachunternehmer/Material). **Nach der Freigabe** (und bei bezahlt/abgelehnt) kurze Übersicht (Lieferant,
+    Nr./Datum, fällig + Skonto, Netto/USt/Brutto, zu zahlen nach Abzug/Vorschuss, Kostenart, Bestellungen bzw. Objekt +
+    Monat, Material-Bestellung, Notiz) statt des gesperrten Formulars; das Formular steht eingeklappt darunter.
+    **Fund:** Die Feldregel `grid-column:auto!important` (nui-css) überstimmte jede volle Zeilenbreite (`.full`,
+    `grid-column:1/-1`, Tabellen) – Bestellzeilen standen in einer halben Spalte. Behoben (gilt für alle Formulare).
+  - **Offene Posten:** Knopf „Heute bezahlt“ je Zeile entfernt – ein Weg: ankreuzen → „Markierte als bezahlt“;
+    Teilbetrag/Skonto/Kürzung weiter je Zeile („Teilbetrag / Skonto …“).
+  - **Leistung:** Kostenstelle, Rechnungsgruppe, andere Rechnungsanschrift, LV-Position, Bestellnummer, immer unfertig,
+    Stundennachweis, Monate ohne Rechnung, Rechnung nach Unterschrift, Ausführungshinweise unter „Weitere Angaben“
+    (eingeklappt, offen sobald etwas davon gesetzt ist); „Abrechnung bei 2-monatlich … jährlich“ nur bei diesen Zyklen.
+    Allgemein: ungültiges Feld in einem eingeklappten Bereich klappt ihn beim Speichern auf (`client.ts`).
+  - **Mitarbeiter-Übersicht:** Karten Beschäftigung, Kontakt, Vertraulich (Anschrift/Geburtsdatum/Stunden bis zu dreimal)
+    zusammengefasst im zugeklappten Kasten „Alle Stammdaten“; Kopf mit Kennzahlen bleibt, „Information“ als eigene Karte.
+  - Browser-Test `e2e:leistungen` angepasst (Weitere Angaben, Leistung öffnet am PC im Fenster). `e2e:einkauf` scheitert
+    auch am alten Stand (Material-Bestellposition `desc`) – noch offen.

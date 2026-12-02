@@ -1588,22 +1588,12 @@ export function registerModuleRoutes(ctx: Ctx) {
                                 <b>{euro(i.open_cents)}</b>
                               </td>
                               <td data-l="Zahlung">
-                                <button
-                                  class="btn sm sec op2-ok"
-                                  formaction="/offene-posten/bezahlt"
-                                  name="voll"
-                                  value={`${i.invoice_id}|${i.open_cents}|${i.legacy ? 1 : 0}`}
-                                  title="Offenen Betrag mit heutigem Datum als bezahlt buchen"
-                                  onclick={`return confirm('${i.number}: ${euro(i.open_cents)} mit heutigem Datum als bezahlt buchen?')`}
-                                >
-                                  Heute bezahlt
-                                </button>{' '}
                                 <details class="op2-p">
                                   <summary
                                     class="small"
                                     style="cursor:pointer;color:var(--n-t2,#6e6e73);list-style:none;margin-top:4px"
                                   >
-                                    anderer Betrag …
+                                    Teilbetrag / Skonto …
                                   </summary>
                                   <div class="op2-pf">
                                     <input

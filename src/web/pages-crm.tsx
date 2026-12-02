@@ -133,6 +133,7 @@ export const ContactsPanel: FC<{
         method="post"
         action={`/kunden/${customerId}/kontakte/${id}`}
         class="card"
+        id="kontakt-neu"
         style="margin-top:14px"
         data-autosave={`/kunden/${customerId}/kontakte/${edit ? id : 'neu'}`}
         data-version={String(c.version ?? '')}

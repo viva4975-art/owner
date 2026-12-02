@@ -1685,6 +1685,111 @@ export function registerPurchasingRoutes(ctx: Ctx) {
       vat: i ? centsToInput(i.vat_cents) : '',
     };
     const dis = !editable;
+    // Nach der Freigabe: kurze Übersicht statt des gesperrten Formulars (Ahmed 02.12.)
+    const linkedOrders =
+      dis && linkRows.length
+        ? await sql<{ id: string; number: string; site: string | null; m: string; net: string }[]>`
+            select x.id, x.number, st.name as site, l.m, l.net from unnest(
+              ${linkRows.map((r) => r.sc)}::uuid[], ${linkRows.map((r) => r.m)}::text[],
+              ${linkRows.map((r) => r.net)}::text[]) as l(sc, m, net)
+              join app.subcontracts x on x.id = l.sc left join app.sites st on st.id = x.site_id`
+        : [];
+    const monthDe = (m: string | null | undefined) => (m ? `${m.slice(5, 7)}/${m.slice(0, 4)}` : '');
+    const summary = i && dis && (
+      <section class="card inc-sum">
+        <h2 style="margin-top:0">Rechnung</h2>
+        <dl class="kv">
+          <dt>Lieferant</dt>
+          <dd>
+            <a href={`/lieferanten/${i.supplier_id}`}>{i.supplier_name}</a>{' '}
+            <span class="small mut">{i.supplier_no}</span>
+          </dd>
+          <dt>Rechnungsnr.</dt>
+          <dd>
+            <b>{i.invoice_no}</b> vom {dateDe(i.invoice_date)}
+          </dd>
+          <dt>Fällig</dt>
+          <dd>
+            {dateDe(i.due_date)}
+            {i.skonto_percent_bp && i.skonto_until
+              ? ` · ${String(i.skonto_percent_bp / 100).replace('.', ',')} % Skonto bis ${dateDe(i.skonto_until)}`
+              : ''}
+          </dd>
+          <dt>Netto / USt / Brutto</dt>
+          <dd>
+            {euro(i.net_cents)} / {euro(i.vat_cents)} / <b>{euro(i.gross_cents)}</b>
+            {i.reverse_charge && <span class="badge">§ 13b</span>}
+          </dd>
+          {(i.deduction_cents > 0n || i.advance_offset_cents > 0n) && (
+            <>
+              <dt>Zu zahlen</dt>
+              <dd>
+                <b>{euro(i.gross_cents - i.deduction_cents - i.advance_offset_cents)}</b>
+                <span class="small mut">
+                  {i.deduction_cents > 0n ? ` · Abzug ${euro(i.deduction_cents)}` : ''}
+                  {i.advance_offset_cents > 0n ? ` · Vorschuss ${euro(i.advance_offset_cents)}` : ''}
+                </span>
+              </dd>
+            </>
+          )}
+          <dt>Kostenart</dt>
+          <dd>{COST_CATEGORY[i.category]}</dd>
+          {linkedOrders.length > 0 ? (
+            <>
+              <dt>Bestellungen</dt>
+              <dd>
+                {linkedOrders.map((o) => (
+                  <div>
+                    <a href={`/nachunternehmer/auftraege/${o.id}`}>{o.number}</a>
+                    {o.site ? ` · ${o.site}` : ''} · {monthDe(o.m)}
+                    {o.net ? ` · ${o.net} €` : ''}
+                  </div>
+                ))}
+              </dd>
+            </>
+          ) : (
+            <>
+              <dt>Objekt</dt>
+              <dd>
+                {i.site_id ? <a href={`/objekte/${i.site_id}`}>{i.site_name}</a> : '– (Gemeinkosten)'}
+                {i.service_month ? ` · ${monthDe(i.service_month)}` : ''}
+              </dd>
+            </>
+          )}
+          {i.purchase_order_id && (
+            <>
+              <dt>Material-Bestellung</dt>
+              <dd>
+                <a href={`/bestellungen/${i.purchase_order_id}`}>{i.po_number}</a>
+              </dd>
+            </>
+          )}
+          {i.note && (
+            <>
+              <dt>Notiz</dt>
+              <dd style="white-space:pre-line">{i.note}</dd>
+            </>
+          )}
+        </dl>
+        {i.status === 'freigegeben' && (
+          <p class="small mut" style="margin:8px 0 0">
+            Ändern: oben „Zurück auf „zu prüfen““, dann ist das Formular wieder offen.
+          </p>
+        )}
+      </section>
+    );
+    const FormWrap = ({ children }: { children?: Child }) =>
+      dis ? (
+        <div>
+          {summary}
+          <details class="card">
+            <summary>Alle Angaben ansehen (gesperrt)</summary>
+            {children}
+          </details>
+        </div>
+      ) : (
+        <>{children}</>
+      );
     return page(
       c,
       i ? `Eingangsrechnung ${i.invoice_no}` : 'Rechnung erfassen',
@@ -1962,229 +2067,239 @@ export function registerPurchasingRoutes(ctx: Ctx) {
           </details>
         )}
         <div class="cols">
-          <form
-            method="post"
-            action={`/rechnungseingang/${id}`}
-            class="card"
-            data-autosave={`/rechnungseingang/${id}`}
-            data-version={String(i?.version ?? '')}
-          >
-            <input type="hidden" name="version" value={String(i?.version ?? '')} />
-            <fieldset disabled={dis} style="border:0;padding:0;margin:0">
-              <h2 style="margin-top:0">Rechnung</h2>
-              <div class="grid">
-                <div>
-                  <label for="supplier_id">Lieferant / Nachunternehmer</label>
-                  <select
-                    id="supplier_id"
-                    name="supplier_id"
-                    required
-                    data-reveal="#new-supplier"
-                    data-reveal-value="__neu"
-                  >
-                    <option value="">– bitte wählen –</option>
-                    <option value="__neu">+ Neuer Lieferant (nur Name) …</option>
-                    {suppliers.map((s) => (
-                      <option value={s.id} selected={s.id === v.supplier}>
-                        {s.supplier_no} · {s.name}
+          <FormWrap>
+            <form
+              method="post"
+              action={`/rechnungseingang/${id}`}
+              class={dis ? 'inc-form' : 'card inc-form'}
+              data-autosave={`/rechnungseingang/${id}`}
+              data-version={String(i?.version ?? '')}
+            >
+              <input type="hidden" name="version" value={String(i?.version ?? '')} />
+              <fieldset disabled={dis} style="border:0;padding:0;margin:0">
+                <h2 style="margin-top:0">Rechnung</h2>
+                <div class="grid">
+                  <div>
+                    <label for="supplier_id">Lieferant / Nachunternehmer</label>
+                    <select
+                      id="supplier_id"
+                      name="supplier_id"
+                      required
+                      data-reveal="#new-supplier"
+                      data-reveal-value="__neu"
+                    >
+                      <option value="">– bitte wählen –</option>
+                      <option value="__neu" data-kind="lieferant">
+                        + Neuer Lieferant (nur Name) …
                       </option>
-                    ))}
-                  </select>
-                  <div id="new-supplier" hidden style="margin-top:6px">
+                      {suppliers.map((s) => (
+                        <option
+                          value={s.id}
+                          selected={s.id === v.supplier}
+                          data-kind={s.kind}
+                          data-fa={/finanzamt/i.test(s.name) ? '1' : undefined}
+                        >
+                          {s.supplier_no} · {s.name}
+                        </option>
+                      ))}
+                    </select>
+                    <div id="new-supplier" hidden style="margin-top:6px">
+                      <input
+                        name="new_supplier"
+                        aria-label="Name des neuen Lieferanten"
+                        placeholder="Name des Lieferanten, z. B. Baumarkt XY"
+                        maxlength={200}
+                        required
+                      />
+                      <input
+                        name="new_supplier_iban"
+                        aria-label="IBAN des neuen Lieferanten"
+                        placeholder="IBAN (optional), z. B. DE02 1203 0000 0000 2020 51"
+                        maxlength={42}
+                        autocomplete="off"
+                        style="margin-top:6px"
+                      />
+                      <span class="small mut">
+                        Wird beim Speichern als Lieferant angelegt (nächste Nummer). IBAN optional – nötig für
+                        Zahlungsliste/SEPA; Anschrift später beim Lieferanten ergänzbar.
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="invoice_no">Rechnungsnummer (vom Beleg)</label>
+                    <input id="invoice_no" name="invoice_no" value={i?.invoice_no ?? ''} required />
+                  </div>
+                  <div>
+                    <label for="invoice_date">Rechnungsdatum</label>
                     <input
-                      name="new_supplier"
-                      aria-label="Name des neuen Lieferanten"
-                      placeholder="Name des Lieferanten, z. B. Baumarkt XY"
-                      maxlength={200}
+                      id="invoice_date"
+                      type="date"
+                      name="invoice_date"
+                      value={i?.invoice_date ?? todayBerlin()}
                       required
                     />
+                  </div>
+                  <div class="chk">
+                    <input type="checkbox" id="own-due" data-reveal="#due-box" checked={!!i?.due_date} />
+                    <label for="own-due">Abweichendes Fälligkeitsdatum (sonst laut Zahlungsziel)</label>
+                  </div>
+                  <div id="due-box" hidden={!i?.due_date}>
+                    <label for="due_date">fällig am</label>
+                    <input id="due_date" type="date" name="due_date" value={i?.due_date ?? ''} />
+                  </div>
+                </div>
+                <h2>Beträge</h2>
+                <div class="grid">
+                  <div>
+                    <label for="net">Netto €</label>
+                    <input id="net" name="net" value={v.net} required class="right" />
+                    <small class="mut" id="net-suggest"></small>
+                    <style>
+                      {'input.ro-sum{background:#f3f1f2!important;font-weight:600;cursor:not-allowed}' +
+                        '.nu-links tbody tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 150px!important}' +
+                        '.inc-sum dl.kv{margin:0}'}
+                    </style>
+                  </div>
+                  <div data-for="notax">
+                    <label for="vat">USt €</label>
+                    <input id="vat" name="vat" value={v.vat} class="right" placeholder="0,00" />
+                    <small class="mut" id="vat-hint">
+                      wird mit 19 % vom Netto vorbelegt · <span id="gross-out"></span>
+                    </small>
+                  </div>
+                  <div class="chk" style="align-self:end;height:38px" data-for="notax">
                     <input
-                      name="new_supplier_iban"
-                      aria-label="IBAN des neuen Lieferanten"
-                      placeholder="IBAN (optional), z. B. DE02 1203 0000 0000 2020 51"
-                      maxlength={42}
-                      autocomplete="off"
-                      style="margin-top:6px"
+                      type="checkbox"
+                      id="reverse_charge"
+                      name="reverse_charge"
+                      checked={!!i?.reverse_charge}
                     />
-                    <span class="small mut">
-                      Wird beim Speichern als Lieferant angelegt (nächste Nummer). IBAN optional – nötig für
-                      Zahlungsliste/SEPA; Anschrift später beim Lieferanten ergänzbar.
-                    </span>
+                    <label for="reverse_charge">§ 13b – Steuerschuld liegt bei uns</label>
                   </div>
                 </div>
-                <div>
-                  <label for="invoice_no">Rechnungsnummer (vom Beleg)</label>
-                  <input id="invoice_no" name="invoice_no" value={i?.invoice_no ?? ''} required />
-                </div>
-                <div>
-                  <label for="invoice_date">Rechnungsdatum</label>
-                  <input
-                    id="invoice_date"
-                    type="date"
-                    name="invoice_date"
-                    value={i?.invoice_date ?? todayBerlin()}
-                    required
-                  />
-                </div>
-                <div class="chk">
-                  <input type="checkbox" id="own-due" data-reveal="#due-box" checked={!!i?.due_date} />
-                  <label for="own-due">Abweichendes Fälligkeitsdatum (sonst laut Zahlungsziel)</label>
-                </div>
-                <div id="due-box" hidden={!i?.due_date}>
-                  <label for="due_date">fällig am</label>
-                  <input id="due_date" type="date" name="due_date" value={i?.due_date ?? ''} />
-                </div>
-              </div>
-              <h2>Beträge</h2>
-              <div class="grid">
-                <div>
-                  <label for="net">Netto €</label>
-                  <input id="net" name="net" value={v.net} required class="right" />
-                  <small class="mut" id="net-suggest"></small>
-                  <style>
-                    {'input.ro-sum{background:#f3f1f2!important;font-weight:600;cursor:not-allowed}'}
-                  </style>
-                </div>
-                <div>
-                  <label for="vat">USt €</label>
-                  <input id="vat" name="vat" value={v.vat} class="right" placeholder="0,00" />
-                  <small class="mut" id="vat-hint">
-                    wird mit 19 % vom Netto vorbelegt · <span id="gross-out"></span>
-                  </small>
-                </div>
-                <div class="chk" style="align-self:end;height:38px">
-                  <input
-                    type="checkbox"
-                    id="reverse_charge"
-                    name="reverse_charge"
-                    checked={!!i?.reverse_charge}
-                  />
-                  <label for="reverse_charge">§ 13b – Steuerschuld liegt bei uns</label>
-                </div>
-              </div>
-              <h2>Zuordnung</h2>
-              <div class="grid">
-                <div class="full nu-links" style="grid-column:1/-1">
-                  <label>Bestellung beim Nachunternehmer – zuerst wählen</label>
-                  <p class="small mut" style="margin:0 0 6px">
-                    Nur offene Bestellungen des gewählten Nachunternehmers (laufend oder noch nicht ganz
-                    abgerechnet). Objekt, Monat und Betrag werden übernommen – eine Zeile je Bestellung und
-                    Monat.
-                  </p>
-                  <div style="overflow-x:auto">
-                    <table class="tbl-in" style="width:100%">
-                      <thead>
-                        <tr>
-                          <th style="text-align:left">Bestellung</th>
-                          <th style="text-align:left;width:170px">Leistungsmonat</th>
-                          <th style="text-align:left;width:220px">Objekt</th>
-                          <th style="text-align:right;width:130px">netto (optional)</th>
-                        </tr>
-                      </thead>
-                      <tbody data-nu-rows>
-                        {[...linkRows, { sc: '', m: '', net: '', site: '' }].map((r) => (
+                <h2>Zuordnung</h2>
+                <div class="grid">
+                  <div class="full nu-links" style="grid-column:1/-1" data-for="nu">
+                    <label>Bestellung beim Nachunternehmer – zuerst wählen</label>
+                    <p class="small mut" style="margin:0 0 6px">
+                      Nur offene Bestellungen des gewählten Nachunternehmers (laufend oder noch nicht ganz
+                      abgerechnet). Objekt, Monat und Betrag werden übernommen – eine Zeile je Bestellung und
+                      Monat.
+                    </p>
+                    <div style="overflow-x:auto">
+                      <table class="tbl-in" style="width:100%">
+                        <thead>
                           <tr>
-                            <td>
-                              <select
-                                name="link_sc"
-                                disabled={dis}
-                                aria-label="Nachunternehmer-Auftrag"
-                                data-nosearch
-                              >
-                                <option value="">– Bestellung wählen –</option>
-                                {subcontracts.map((x) => {
-                                  const st = siteById.get(x.site_id);
-                                  const addr = st
-                                    ? [st.street, [st.postal_code, st.city].filter(Boolean).join(' ')]
-                                        .filter(Boolean)
-                                        .join(', ')
-                                    : '';
-                                  return (
-                                    <option
-                                      value={x.id}
-                                      selected={x.id === r.sc}
-                                      data-sup={x.supplier_id}
-                                      data-site={x.site_id}
-                                      data-multi={String(sammelCount.get(x.id) ?? 0)}
-                                      data-base={String(scBase(x) ?? '')}
-                                      data-hrs={JSON.stringify(scHours.get(x.id) ?? {})}
-                                      data-rec={isRecurringOrder(x.frequency) ? '1' : '0'}
-                                      data-days={
-                                        x.billing === 'tag'
-                                          ? JSON.stringify(scDays.get(x.id) ?? {})
-                                          : undefined
-                                      }
-                                      hidden={!!v.supplier && x.supplier_id !== v.supplier && x.id !== r.sc}
-                                    >
-                                      {x.number} · {x.site_name ?? 'ohne Objekt'}
-                                      {x.site_no ? ` (${x.site_no})` : ''}
-                                      {addr ? ` · ${addr}` : ''} · {x.service_kind} ·{' '}
-                                      {euro(x.current_price_cents)} {BILLING_DE[x.billing] ?? x.billing}
-                                      {x.status === 'beendet' ? ' · beendet' : ''}
-                                    </option>
-                                  );
-                                })}
-                              </select>
-                            </td>
-                            <td>
-                              <MonthSelect
-                                name="link_month"
-                                value={r.m}
-                                disabled={dis}
-                                label="Leistungsmonat"
-                              />
-                            </td>
-                            <td>
-                              <select
-                                name="link_site"
-                                disabled={dis}
-                                aria-label="Objekt der Zeile"
-                                data-nosearch
-                                data-link-site
-                              >
-                                <option value="">alle Objekte (wie Bestellung)</option>
-                                {sammelSites.map((x) => (
-                                  <option
-                                    value={x.site_id}
-                                    data-sc={x.sc}
-                                    selected={x.sc === r.sc && x.site_id === r.site}
-                                  >
-                                    nur {x.site_no ? `${x.site_no} · ` : ''}
-                                    {x.name}
-                                  </option>
-                                ))}
-                              </select>
-                            </td>
-                            <td>
-                              <input
-                                name="link_net"
-                                value={r.net}
-                                disabled={dis}
-                                inputmode="decimal"
-                                placeholder="0,00"
-                                style="text-align:right"
-                                aria-label="Anteil netto"
-                              />
-                            </td>
+                            <th style="text-align:left">Bestellung</th>
+                            <th style="text-align:left;width:170px">Leistungsmonat</th>
+                            <th style="text-align:left;width:220px">Objekt</th>
+                            <th style="text-align:right;width:130px">netto (optional)</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  {!dis && (
-                    <button type="button" class="btn sm sec" data-nu-add style="margin-top:6px">
-                      + weitere Zeile
-                    </button>
-                  )}
-                  <p class="small mut" style="margin:4px 0 0">
-                    Objekt und Leistungsmonat kommen aus den Zeilen. Beträge je Zeile sind freiwillig – ohne
-                    Betrag verteilt die App das Netto nach dem Preis der Bestellungen. Bei einer
-                    Sammelbestellung kann eine Zeile nur einem Objekt gelten (z. B. Regie/Zusatzarbeiten):
-                    zweite Zeile mit derselben Bestellung, „nur …“ wählen und den Betrag eintragen.
-                  </p>
-                  <script
-                    dangerouslySetInnerHTML={{
-                      __html: `(function(){
+                        </thead>
+                        <tbody data-nu-rows>
+                          {[...linkRows, { sc: '', m: '', net: '', site: '' }].map((r) => (
+                            <tr>
+                              <td>
+                                <select
+                                  name="link_sc"
+                                  disabled={dis}
+                                  aria-label="Nachunternehmer-Auftrag"
+                                  data-nosearch
+                                >
+                                  <option value="">– Bestellung wählen –</option>
+                                  {subcontracts.map((x) => {
+                                    const st = siteById.get(x.site_id);
+                                    const addr = st
+                                      ? [st.street, [st.postal_code, st.city].filter(Boolean).join(' ')]
+                                          .filter(Boolean)
+                                          .join(', ')
+                                      : '';
+                                    return (
+                                      <option
+                                        value={x.id}
+                                        selected={x.id === r.sc}
+                                        data-sup={x.supplier_id}
+                                        data-site={x.site_id}
+                                        data-multi={String(sammelCount.get(x.id) ?? 0)}
+                                        data-base={String(scBase(x) ?? '')}
+                                        data-hrs={JSON.stringify(scHours.get(x.id) ?? {})}
+                                        data-rec={isRecurringOrder(x.frequency) ? '1' : '0'}
+                                        data-days={
+                                          x.billing === 'tag'
+                                            ? JSON.stringify(scDays.get(x.id) ?? {})
+                                            : undefined
+                                        }
+                                        hidden={!!v.supplier && x.supplier_id !== v.supplier && x.id !== r.sc}
+                                      >
+                                        {x.number} · {x.site_name ?? 'ohne Objekt'}
+                                        {x.site_no ? ` (${x.site_no})` : ''}
+                                        {addr ? ` · ${addr}` : ''} · {x.service_kind} ·{' '}
+                                        {euro(x.current_price_cents)} {BILLING_DE[x.billing] ?? x.billing}
+                                        {x.status === 'beendet' ? ' · beendet' : ''}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                              </td>
+                              <td>
+                                <MonthSelect
+                                  name="link_month"
+                                  value={r.m}
+                                  disabled={dis}
+                                  label="Leistungsmonat"
+                                />
+                              </td>
+                              <td>
+                                <select
+                                  name="link_site"
+                                  disabled={dis}
+                                  aria-label="Objekt der Zeile"
+                                  data-nosearch
+                                  data-link-site
+                                >
+                                  <option value="">alle Objekte (wie Bestellung)</option>
+                                  {sammelSites.map((x) => (
+                                    <option
+                                      value={x.site_id}
+                                      data-sc={x.sc}
+                                      selected={x.sc === r.sc && x.site_id === r.site}
+                                    >
+                                      nur {x.site_no ? `${x.site_no} · ` : ''}
+                                      {x.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              </td>
+                              <td>
+                                <input
+                                  name="link_net"
+                                  value={r.net}
+                                  disabled={dis}
+                                  inputmode="decimal"
+                                  placeholder="0,00"
+                                  style="text-align:right"
+                                  aria-label="Anteil netto"
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {!dis && (
+                      <button type="button" class="btn sm sec" data-nu-add style="margin-top:6px">
+                        + weitere Zeile
+                      </button>
+                    )}
+                    <p class="small mut" style="margin:4px 0 0">
+                      Objekt und Leistungsmonat kommen aus den Zeilen. Beträge je Zeile sind freiwillig – ohne
+                      Betrag verteilt die App das Netto nach dem Preis der Bestellungen. Bei einer
+                      Sammelbestellung kann eine Zeile nur einem Objekt gelten (z. B. Regie/Zusatzarbeiten):
+                      zweite Zeile mit derselben Bestellung, „nur …“ wählen und den Betrag eintragen.
+                    </p>
+                    <script
+                      dangerouslySetInnerHTML={{
+                        __html: `(function(){
 var sup=document.getElementById('supplier_id'),rows=document.querySelector('[data-nu-rows]');if(!rows)return;
 function setSel(el,v){if(!el||!v)return;el.value=v;if(el._cbLabel)el._cbLabel();el.dispatchEvent(new Event('change',{bubbles:true}));}
 function filter(){var s=sup&&sup.value;document.querySelectorAll('select[name=link_sc],#purchase_order_id').forEach(function(sel){if(!sel._all)sel._all=Array.prototype.slice.call(sel.options);var cur=sel.value;sel._all.forEach(function(o){var ok=!o.dataset.sup||!s||o.dataset.sup===s||o.value===cur;o.hidden=false;if(ok){if(o.parentNode!==sel)sel.appendChild(o);}else if(o.parentNode===sel)sel.removeChild(o);});sel.value=cur;});}
@@ -2227,147 +2342,160 @@ function siteSel(){rows.querySelectorAll('tr').forEach(function(tr){var sc=tr.qu
 rows.addEventListener('change',function(e){if(e.target.matches&&e.target.matches('select[name=link_sc]'))siteSel();});siteSel();
 var b=document.querySelector('[data-nu-add]');if(b)b.addEventListener('click',function(){var r=rows.lastElementChild.cloneNode(true);r.querySelectorAll('input').forEach(function(i){i.value=''});r.querySelectorAll('select').forEach(function(x){x.value=''});rows.appendChild(r);filter();siteSel();});
 })();`,
-                    }}
-                  />
-                </div>
-                <div>
-                  <label for="category">Kostenart</label>
-                  <select id="category" name="category">
-                    {(Object.keys(COST_CATEGORY) as CostCategory[]).map((k) => (
-                      <option
-                        value={k}
-                        selected={
-                          k ===
-                          (i?.category ??
-                            (suppliers.find((s) => s.id === v.supplier)?.kind === 'nachunternehmer'
-                              ? 'nachunternehmer'
-                              : 'material'))
-                        }
-                      >
-                        {COST_CATEGORY[k]}
-                      </option>
-                    ))}
-                  </select>
-                  <small class="mut">
-                    Umsatz-/Körperschaftsteuer: Lieferant „Finanzamt“, Betrag als Netto, USt 0 – erscheint in
-                    der Zahlungsliste, zählt nicht als Kosten.
-                  </small>
-                </div>
-                <div id="site-box" hidden={linkRows.length > 0}>
-                  <label for="site_id">Objekt (für Nachkalkulation)</label>
-                  <select id="site_id" name="site_id">
-                    <option value="">– kein Objekt (Gemeinkosten) –</option>
-                    <SiteOptions sites={sites} selected={v.site} />
-                  </select>
-                </div>
-                <div id="site-auto" hidden={linkRows.length === 0}>
-                  <label>Objekt (für Nachkalkulation)</label>
-                  <div class="small" style="padding-top:8px" id="site-auto-text">
-                    automatisch aus den Bestellungen
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label for="category">Kostenart</label>
+                    <select id="category" name="category">
+                      {(Object.keys(COST_CATEGORY) as CostCategory[]).map((k) => (
+                        <option
+                          value={k}
+                          selected={
+                            k ===
+                            (i?.category ??
+                              (suppliers.find((s) => s.id === v.supplier)?.kind === 'nachunternehmer'
+                                ? 'nachunternehmer'
+                                : 'material'))
+                          }
+                        >
+                          {COST_CATEGORY[k]}
+                        </option>
+                      ))}
+                    </select>
+                    <small class="mut">
+                      Umsatz-/Körperschaftsteuer: Lieferant „Finanzamt“, Betrag als Netto, USt 0 – erscheint
+                      in der Zahlungsliste, zählt nicht als Kosten.
+                    </small>
+                  </div>
+                  <div id="site-box" hidden={linkRows.length > 0} data-for="notax">
+                    <label for="site_id">Objekt (für Nachkalkulation)</label>
+                    <select id="site_id" name="site_id">
+                      <option value="">– kein Objekt (Gemeinkosten) –</option>
+                      <SiteOptions sites={sites} selected={v.site} />
+                    </select>
+                  </div>
+                  <div id="site-auto" hidden={linkRows.length === 0}>
+                    <label>Objekt (für Nachkalkulation)</label>
+                    <div class="small" style="padding-top:8px" id="site-auto-text">
+                      automatisch aus den Bestellungen
+                    </div>
+                  </div>
+                  <div id="month-box" hidden={linkRows.length > 0} data-for="notax">
+                    <label for="service_month">Leistungsmonat</label>
+                    <MonthSelect
+                      id="service_month"
+                      name="service_month"
+                      value={i?.service_month?.slice(0, 7) ?? ''}
+                      label="Leistungsmonat"
+                    />
+                  </div>
+                  <div data-for="lief">
+                    <label for="purchase_order_id">Material-Bestellung</label>
+                    <select id="purchase_order_id" name="purchase_order_id">
+                      <option value="">–</option>
+                      {orders.map((o) => (
+                        <option
+                          value={o.id}
+                          selected={o.id === v.po}
+                          data-sup={o.supplier_id}
+                          hidden={!!v.supplier && o.supplier_id !== v.supplier && o.id !== v.po}
+                        >
+                          {o.number} · {o.supplier_name} · {euro(o.net_cents)}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
-                <div id="month-box" hidden={linkRows.length > 0}>
-                  <label for="service_month">Leistungsmonat</label>
-                  <MonthSelect
-                    id="service_month"
-                    name="service_month"
-                    value={i?.service_month?.slice(0, 7) ?? ''}
-                    label="Leistungsmonat"
-                  />
+                <h2 data-for="notax">Skonto</h2>
+                <div class="grid" data-for="notax">
+                  <div>
+                    <label for="skonto_percent">Skonto %</label>
+                    <input
+                      id="skonto_percent"
+                      name="skonto_percent"
+                      value={i?.skonto_percent_bp ? String(i.skonto_percent_bp / 100).replace('.', ',') : ''}
+                      placeholder="z. B. 2"
+                    />
+                  </div>
+                  <div>
+                    <label for="skonto_until">bei Zahlung bis</label>
+                    <input id="skonto_until" type="date" name="skonto_until" value={i?.skonto_until ?? ''} />
+                  </div>
                 </div>
-                <div>
-                  <label for="purchase_order_id">Material-Bestellung</label>
-                  <select id="purchase_order_id" name="purchase_order_id">
-                    <option value="">–</option>
-                    {orders.map((o) => (
-                      <option
-                        value={o.id}
-                        selected={o.id === v.po}
-                        data-sup={o.supplier_id}
-                        hidden={!!v.supplier && o.supplier_id !== v.supplier && o.id !== v.po}
-                      >
-                        {o.number} · {o.supplier_name} · {euro(o.net_cents)}
-                      </option>
-                    ))}
-                  </select>
+                <div style="margin-top:12px">
+                  <label for="note">Notiz</label>
+                  <textarea id="note" name="note">
+                    {i?.note ?? ''}
+                  </textarea>
                 </div>
-              </div>
-              <h2>Skonto</h2>
-              <div class="grid">
-                <div>
-                  <label for="skonto_percent">Skonto %</label>
-                  <input
-                    id="skonto_percent"
-                    name="skonto_percent"
-                    value={i?.skonto_percent_bp ? String(i.skonto_percent_bp / 100).replace('.', ',') : ''}
-                    placeholder="z. B. 2"
-                  />
-                </div>
-                <div>
-                  <label for="skonto_until">bei Zahlung bis</label>
-                  <input id="skonto_until" type="date" name="skonto_until" value={i?.skonto_until ?? ''} />
-                </div>
-              </div>
-              <div style="margin-top:12px">
-                <label for="note">Notiz</label>
-                <textarea id="note" name="note">
-                  {i?.note ?? ''}
-                </textarea>
-              </div>
+                {editable && (
+                  <>
+                    <h2>Zahlung</h2>
+                    <label class="chk" style="display:flex;gap:8px;align-items:center">
+                      <input
+                        type="checkbox"
+                        id="paid_now"
+                        name="paid_now"
+                        value="1"
+                        data-reveal="#paid-box"
+                      />
+                      Schon bezahlt (Lastschrift, PayPal, Karte, bar …) – direkt als bezahlt markieren
+                    </label>
+                    <div id="paid-box" class="grid" hidden>
+                      <div>
+                        <label for="paid_method">Zahlart</label>
+                        <select id="paid_method" name="paid_method">
+                          {DIRECT_PAID_METHODS.map((m) => (
+                            <option value={m}>{PAID_METHOD[m]}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label for="paid_date">bezahlt am</label>
+                        <input
+                          id="paid_date"
+                          type="date"
+                          name="paid_date"
+                          value={todayBerlin()}
+                          max={todayBerlin()}
+                        />
+                      </div>
+                      <div>
+                        <label for="paid_note">Bemerkung (optional)</label>
+                        <input
+                          id="paid_note"
+                          name="paid_note"
+                          placeholder="z. B. PayPal-Transaktion, Kartenende"
+                        />
+                      </div>
+                      <p class="small mut" style="grid-column:1/-1;margin:0">
+                        Die Rechnung gilt damit als geprüft und freigegeben und erscheint nicht in der
+                        Zahlungsliste. Beleg trotzdem hochladen.
+                      </p>
+                    </div>
+                  </>
+                )}
+              </fieldset>
               {editable && (
-                <>
-                  <h2>Zahlung</h2>
-                  <label class="chk" style="display:flex;gap:8px;align-items:center">
-                    <input type="checkbox" id="paid_now" name="paid_now" value="1" data-reveal="#paid-box" />
-                    Schon bezahlt (Lastschrift, PayPal, Karte, bar …) – direkt als bezahlt markieren
-                  </label>
-                  <div id="paid-box" class="grid" hidden>
-                    <div>
-                      <label for="paid_method">Zahlart</label>
-                      <select id="paid_method" name="paid_method">
-                        {DIRECT_PAID_METHODS.map((m) => (
-                          <option value={m}>{PAID_METHOD[m]}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label for="paid_date">bezahlt am</label>
-                      <input
-                        id="paid_date"
-                        type="date"
-                        name="paid_date"
-                        value={todayBerlin()}
-                        max={todayBerlin()}
-                      />
-                    </div>
-                    <div>
-                      <label for="paid_note">Bemerkung (optional)</label>
-                      <input
-                        id="paid_note"
-                        name="paid_note"
-                        placeholder="z. B. PayPal-Transaktion, Kartenende"
-                      />
-                    </div>
-                    <p class="small mut" style="grid-column:1/-1;margin:0">
-                      Die Rechnung gilt damit als geprüft und freigegeben und erscheint nicht in der
-                      Zahlungsliste. Beleg trotzdem hochladen.
-                    </p>
-                  </div>
-                </>
+                <div class="formfoot">
+                  <a class="btn sec" href="/rechnungseingang">
+                    Abbrechen
+                  </a>
+                  <button class="btn">Speichern</button>
+                </div>
               )}
-            </fieldset>
-            {editable && (
-              <div class="formfoot">
-                <a class="btn sec" href="/rechnungseingang">
-                  Abbrechen
-                </a>
-                <button class="btn">Speichern</button>
-              </div>
-            )}
-          </form>
+            </form>
+          </FormWrap>
           <script
             dangerouslySetInnerHTML={{
-              __html: `(function(){var n=document.getElementById('net'),v=document.getElementById('vat'),r=document.getElementById('reverse_charge'),o=document.getElementById('gross-out');if(!n||!v)return;function p(x){x=(x||'').trim().replace(/\\./g,'').replace(',','.');var f=Number(x);return x===''||isNaN(f)?null:Math.round(f*100);}function fm(c){return (c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});}function upd(){var a=p(n.value),b=p(v.value);o.textContent=a==null?'':'Brutto '+fm(a+(b||0))+' €';}n.addEventListener('change',function(){var a=p(n.value);var cg=document.getElementById('category');var tx=cg&&/^(umsatzsteuer|koerperschaftsteuer)$/.test(cg.value);if(a!=null&&v.value.trim()===''&&!(r&&r.checked)&&!tx){v.value=fm(Math.round(a*19/100));}upd();});v.addEventListener('input',upd);n.addEventListener('input',upd);if(r)r.addEventListener('change',function(){if(r.checked)v.value='0,00';upd();});var cg2=document.getElementById('category');if(cg2)cg2.addEventListener('change',function(){if(/^(umsatzsteuer|koerperschaftsteuer)$/.test(cg2.value)){v.value='0,00';if(r)r.checked=false;}upd();});upd();})();`,
+              __html: `(function(){var n=document.getElementById('net'),v=document.getElementById('vat'),r=document.getElementById('reverse_charge'),o=document.getElementById('gross-out');if(!n||!v)return;function p(x){x=(x||'').trim().replace(/\\./g,'').replace(',','.');var f=Number(x);return x===''||isNaN(f)?null:Math.round(f*100);}function fm(c){return (c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});}function upd(){var a=p(n.value),b=p(v.value);o.textContent=a==null?'':'Brutto '+fm(a+(b||0))+' €';}n.addEventListener('change',function(){var a=p(n.value);var cg=document.getElementById('category');var tx=cg&&/^(umsatzsteuer|koerperschaftsteuer)$/.test(cg.value);if(a!=null&&v.value.trim()===''&&!(r&&r.checked)&&!tx){v.value=fm(Math.round(a*19/100));}upd();});v.addEventListener('input',upd);n.addEventListener('input',upd);if(r)r.addEventListener('change',function(){if(r.checked)v.value='0,00';upd();});var cg2=document.getElementById('category');if(cg2)cg2.addEventListener('change',function(){if(/^(umsatzsteuer|koerperschaftsteuer)$/.test(cg2.value)){v.value='0,00';if(r)r.checked=false;}upd();});upd();})();
+// Felder je Lieferantenart (Ahmed 02.12.): Nachunternehmer → Bestellungen, Lieferant → Material, Finanzamt/Steuer → nur Betrag
+(function(){var f=document.querySelector('form.inc-form'),sup=document.getElementById('supplier_id'),cat=document.getElementById('category');if(!f||!sup||!cat||sup.disabled)return;
+function mode(){var o=sup.selectedOptions[0],k=o&&o.value?o.dataset.kind:'';var tax=/^(umsatzsteuer|koerperschaftsteuer)$/.test(cat.value);f.classList.toggle('m-tax',tax);f.classList.toggle('m-nu',!tax&&k==='nachunternehmer');f.classList.toggle('m-lief',!tax&&k==='lieferant');
+var m=tax?'tax':k==='nachunternehmer'?'nu':k==='lieferant'?'lief':'';f.querySelectorAll('[data-for]').forEach(function(el){var w=el.getAttribute('data-for'),off=(w==='nu'&&(m==='tax'||m==='lief'))||(w==='lief'&&(m==='tax'||m==='nu'))||(w==='notax'&&m==='tax');if(off)el.style.setProperty('display','none','important');else el.style.removeProperty('display');});}
+sup.addEventListener('change',function(){var o=sup.selectedOptions[0];if(o&&o.value){if(o.dataset.fa)cat.value='umsatzsteuer';else if(o.dataset.kind==='nachunternehmer')cat.value='nachunternehmer';else if(cat.value==='nachunternehmer'||/^(umsatzsteuer|koerperschaftsteuer)$/.test(cat.value))cat.value='material';if(cat._cbLabel)cat._cbLabel();cat.dispatchEvent(new Event('change',{bubbles:true}));}mode();});
+cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',function(){setTimeout(mode,60)});})();`,
             }}
           />
           <div class="card">

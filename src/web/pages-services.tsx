@@ -457,6 +457,18 @@ export const ServiceForm: FC<{
   const sv = src && copy ? { ...src, version: null, cost_center: siteNo ?? src.cost_center } : src;
   const existing = !!src && !copy;
   const tgt = sv?.separate_invoice ? 'separat' : (sv?.invoice_group_id ?? 'objekt');
+  const moreOpen =
+    !!sv &&
+    (tgt !== 'objekt' ||
+      !!sv.bill_address ||
+      !!sv.lv_pos ||
+      !!sv.order_reference ||
+      sv.always_unfinished ||
+      !!sv.attach_timesheet ||
+      !!sv.no_bill_months?.length ||
+      !!sv.auto_invoice ||
+      !!sv.execution_notes ||
+      (!!sv.cost_center && sv.cost_center !== siteNo));
   return (
     <>
       {copy && src && (copyTargets ?? []).length > 1 && (
@@ -546,91 +558,10 @@ export const ServiceForm: FC<{
               {sv?.note ?? ''}
             </textarea>
           </div>
-          <div>
-            <label for="cost_center">Kostenstelle</label>
-            <input
-              id="cost_center"
-              name="cost_center"
-              value={sv?.cost_center ?? siteNo ?? ''}
-              placeholder={siteNo ?? ''}
-            />
-          </div>
         </div>
 
         <h3>Abrechnung</h3>
         <div class="grid">
-          <div>
-            <label for="invoice_target">Rechnungsgruppe</label>
-            <select id="invoice_target" name="invoice_target">
-              <option value="objekt" selected={tgt === 'objekt'}>
-                wie Objekt
-              </option>
-              <option value="separat" selected={tgt === 'separat'}>
-                eigene Rechnung für diese Leistung
-              </option>
-              {groups
-                .filter((g) => g.active || g.id === sv?.invoice_group_id)
-                .map((g) => (
-                  <option value={g.id} selected={tgt === g.id}>
-                    Gruppe: {g.name}
-                  </option>
-                ))}
-            </select>
-          </div>
-          <div style="grid-column:1/-1">
-            <div class="chk">
-              <input
-                type="checkbox"
-                id="bill_custom"
-                name="bill_custom"
-                data-reveal="#bill-fields"
-                checked={!!sv?.bill_address}
-              />
-              <label for="bill_custom">
-                Andere Rechnungsanschrift für diese Leistung (z. B. andere Gesellschaft oder Hausverwaltung)
-              </label>
-            </div>
-            <div id="bill-fields" hidden={!sv?.bill_address} style="margin-top:6px">
-              <AddressBlock
-                id="bill_block"
-                value={sv?.bill_address ?? defaultAddress}
-                label="Rechnungsanschrift *"
-              />
-              <p class="small mut" style="margin:6px 0 0">
-                Die Leistung kommt dann auf eine eigene Rechnung an diese Anschrift (Leistungen mit gleicher
-                Anschrift am selben Objekt zusammen). Format, E-Mail, Zahlungsziel und Leitweg-ID bleiben wie
-                in der Rechnungsgruppe – für einen anderen Empfänger mit eigenen Angaben besser eine eigene
-                Rechnungsgruppe anlegen.
-              </p>
-            </div>
-          </div>
-          <div>
-            <label for="lv_pos">LV-Position (optional)</label>
-            <input
-              id="lv_pos"
-              name="lv_pos"
-              value={sv?.lv_pos ?? ''}
-              maxlength={30}
-              placeholder="z. B. 1.1.1"
-            />
-            <div class="small mut">
-              Positionsnummer aus dem Leistungsverzeichnis des Kunden – steht auf der Rechnung vor dem Text.
-            </div>
-          </div>
-          <div>
-            <label for="order_reference">Bestellnummer des Kunden</label>
-            <input
-              id="order_reference"
-              name="order_reference"
-              value={sv?.order_reference ?? ''}
-              maxlength={100}
-              placeholder="z. B. 4500123456"
-            />
-            <div class="small mut">
-              Erscheint auf der Rechnung (E-Rechnung BT-13). Mehrere Leistungen mit verschiedenen Nummern auf
-              einer Rechnung: je Position im Text.
-            </div>
-          </div>
           <div>
             <label for="billing_cycle">Abrechnungszyklus (Einheit Stunde = je Ausführung)</label>
             <select id="billing_cycle" name="billing_cycle">
@@ -641,7 +572,7 @@ export const ServiceForm: FC<{
               ))}
             </select>
           </div>
-          <div>
+          <div id="bill-mode-box">
             <label for="bill_mode">Abrechnung bei 2-monatlich … jährlich</label>
             <select id="bill_mode" name="bill_mode">
               <option value="ausfuehrung" selected={!sv || sv.kind !== 'monthly_flat'}>
@@ -719,7 +650,8 @@ export const ServiceForm: FC<{
             dangerouslySetInnerHTML={{
               __html: `(function(){var u=document.getElementById('unit_code'),box=document.getElementById('svc-days'),a=document.getElementById('days_auto'),f=document.getElementById('svc-days-f'),q=document.getElementById('qty-fixed'),h=document.getElementById('svc-hpd');if(!u||!box)return;
 function sync(){var on=u.value==='DAY'||u.value==='HUR'||u.value==='WEE';box.hidden=!on;h.hidden=u.value!=='HUR';var auto=on&&a.checked;f.hidden=!auto;q.hidden=auto;f.querySelectorAll('input').forEach(function(i){i.disabled=!auto;});}
-u.addEventListener('change',sync);a.addEventListener('change',sync);sync();})();`,
+u.addEventListener('change',sync);a.addEventListener('change',sync);sync();
+var cy=document.getElementById('billing_cycle'),bm=document.getElementById('bill-mode-box');if(cy&&bm){var bs=function(){bm.hidden=['monatlich','einmalig','je_ausfuehrung'].indexOf(cy.value)>=0;};cy.addEventListener('change',bs);bs();}})();`,
             }}
           />
           <div>
@@ -747,74 +679,172 @@ u.addEventListener('change',sync);a.addEventListener('change',sync);sync();})();
             </div>
           </div>
         </div>
-        <div class="chk" style="margin-top:10px">
-          <input
-            type="checkbox"
-            id="always_unfinished"
-            name="always_unfinished"
-            checked={sv?.always_unfinished ?? false}
-          />
-          <label for="always_unfinished">
-            Immer unfertig – Rechnungen mit dieser Leistung müssen vor dem Ausstellen geprüft werden (z. B.
-            Mengen nach Aufmaß)
-          </label>
-        </div>
-        <div class="chk" style="margin-top:6px">
-          <input type="hidden" name="attach_timesheet_field" value="1" />
-          <input
-            type="checkbox"
-            id="attach_timesheet"
-            name="attach_timesheet"
-            checked={sv?.attach_timesheet ?? false}
-          />
-          <label for="attach_timesheet">
-            Stundennachweis an die Rechnung anhängen (Stunden je Tag, Namen geschwärzt – z. B. für die
-            Unterhaltsreinigung). Die Stunden kommen aus der Einsatzplanung; Nachunternehmer unter Objekt →
-            Erfasste Zeiten → „Stundennachweis für Kunden“ ergänzen.
-          </label>
-        </div>
 
-        <div style="margin-top:10px">
-          <input type="hidden" name="no_bill_months_field" value="1" />
-          <div class="small" style="margin-bottom:4px">
-            <b>Monate ohne Rechnung</b> (z. B. Schule im August) – in diesen Monaten erstellt der Monatslauf
-            keine Rechnung, das Budget rechnet ohne Umsatz
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:4px 12px">
-            {['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'].map(
-              (m, i) => (
-                <label class="chk" style="margin:0">
-                  <input
-                    type="checkbox"
-                    name="no_bill_months"
-                    value={String(i + 1)}
-                    checked={sv?.no_bill_months?.includes(i + 1) ?? false}
-                  />{' '}
-                  {m}
+        {/* Ahmed 02.12.: selten Gebrauchtes eingeklappt – offen, sobald etwas davon eingetragen ist */}
+        <details class="more-fields" open={moreOpen}>
+          <summary>
+            <b>Weitere Angaben</b>{' '}
+            <span class="small mut">
+              Kostenstelle, Rechnungsgruppe, andere Rechnungsanschrift, LV-Position, Bestellnummer, Monate
+              ohne Rechnung, Stundennachweis, Ausführungshinweise
+            </span>
+          </summary>
+          <div class="grid" style="margin-top:8px">
+            <div>
+              <label for="cost_center">Kostenstelle</label>
+              <input
+                id="cost_center"
+                name="cost_center"
+                value={sv?.cost_center ?? siteNo ?? ''}
+                placeholder={siteNo ?? ''}
+              />
+            </div>
+            <div>
+              <label for="invoice_target">Rechnungsgruppe</label>
+              <select id="invoice_target" name="invoice_target">
+                <option value="objekt" selected={tgt === 'objekt'}>
+                  wie Objekt
+                </option>
+                <option value="separat" selected={tgt === 'separat'}>
+                  eigene Rechnung für diese Leistung
+                </option>
+                {groups
+                  .filter((g) => g.active || g.id === sv?.invoice_group_id)
+                  .map((g) => (
+                    <option value={g.id} selected={tgt === g.id}>
+                      Gruppe: {g.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div style="grid-column:1/-1">
+              <div class="chk">
+                <input
+                  type="checkbox"
+                  id="bill_custom"
+                  name="bill_custom"
+                  data-reveal="#bill-fields"
+                  checked={!!sv?.bill_address}
+                />
+                <label for="bill_custom">
+                  Andere Rechnungsanschrift für diese Leistung (z. B. andere Gesellschaft oder Hausverwaltung)
                 </label>
-              ),
-            )}
+              </div>
+              <div id="bill-fields" hidden={!sv?.bill_address} style="margin-top:6px">
+                <AddressBlock
+                  id="bill_block"
+                  value={sv?.bill_address ?? defaultAddress}
+                  label="Rechnungsanschrift *"
+                />
+                <p class="small mut" style="margin:6px 0 0">
+                  Die Leistung kommt dann auf eine eigene Rechnung an diese Anschrift (Leistungen mit gleicher
+                  Anschrift am selben Objekt zusammen). Format, E-Mail, Zahlungsziel und Leitweg-ID bleiben
+                  wie in der Rechnungsgruppe – für einen anderen Empfänger mit eigenen Angaben besser eine
+                  eigene Rechnungsgruppe anlegen.
+                </p>
+              </div>
+            </div>
+            <div>
+              <label for="lv_pos">LV-Position (optional)</label>
+              <input
+                id="lv_pos"
+                name="lv_pos"
+                value={sv?.lv_pos ?? ''}
+                maxlength={30}
+                placeholder="z. B. 1.1.1"
+              />
+              <div class="small mut">
+                Positionsnummer aus dem Leistungsverzeichnis des Kunden – steht auf der Rechnung vor dem Text.
+              </div>
+            </div>
+            <div>
+              <label for="order_reference">Bestellnummer des Kunden</label>
+              <input
+                id="order_reference"
+                name="order_reference"
+                value={sv?.order_reference ?? ''}
+                maxlength={100}
+                placeholder="z. B. 4500123456"
+              />
+              <div class="small mut">
+                Erscheint auf der Rechnung (E-Rechnung BT-13). Mehrere Leistungen mit verschiedenen Nummern
+                auf einer Rechnung: je Position im Text.
+              </div>
+            </div>
           </div>
-        </div>
-
-        <div class="chk" style="margin-top:6px">
-          <input type="hidden" name="auto_invoice_field" value="1" />
-          <input type="checkbox" id="auto_invoice" name="auto_invoice" checked={sv?.auto_invoice ?? false} />
-          <label for="auto_invoice">
-            Rechnung automatisch vorbereiten: Sobald ein Arbeitsschein mit dieser Leistung unterschrieben ist,
-            entsteht der Rechnungsentwurf von selbst (Schein hängt an). Ausgestellt wird weiter von Hand.
-          </label>
-        </div>
-
-        <h3>Ausführung</h3>
-        <div class="grid">
-          <div style="grid-column:span 2">
-            <label for="execution_notes">Ausführungshinweise (erscheinen auf dem Arbeitsschein)</label>
-            <textarea id="execution_notes" name="execution_notes" rows={3}>
-              {sv?.execution_notes ?? ''}
-            </textarea>
+          <div class="chk" style="margin-top:6px">
+            <input
+              type="checkbox"
+              id="always_unfinished"
+              name="always_unfinished"
+              checked={sv?.always_unfinished ?? false}
+            />
+            <label for="always_unfinished">
+              Immer unfertig – Rechnungen mit dieser Leistung müssen vor dem Ausstellen geprüft werden (z. B.
+              Mengen nach Aufmaß)
+            </label>
           </div>
-        </div>
+          <div class="chk" style="margin-top:6px">
+            <input type="hidden" name="attach_timesheet_field" value="1" />
+            <input
+              type="checkbox"
+              id="attach_timesheet"
+              name="attach_timesheet"
+              checked={sv?.attach_timesheet ?? false}
+            />
+            <label for="attach_timesheet">
+              Stundennachweis an die Rechnung anhängen (Stunden je Tag, Namen geschwärzt – z. B. für die
+              Unterhaltsreinigung). Die Stunden kommen aus der Einsatzplanung; Nachunternehmer unter Objekt →
+              Erfasste Zeiten → „Stundennachweis für Kunden“ ergänzen.
+            </label>
+          </div>
+
+          <div style="margin-top:10px">
+            <input type="hidden" name="no_bill_months_field" value="1" />
+            <div class="small" style="margin-bottom:4px">
+              <b>Monate ohne Rechnung</b> (z. B. Schule im August) – in diesen Monaten erstellt der Monatslauf
+              keine Rechnung, das Budget rechnet ohne Umsatz
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:4px 12px">
+              {['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'].map(
+                (m, i) => (
+                  <label class="chk" style="margin:0">
+                    <input
+                      type="checkbox"
+                      name="no_bill_months"
+                      value={String(i + 1)}
+                      checked={sv?.no_bill_months?.includes(i + 1) ?? false}
+                    />{' '}
+                    {m}
+                  </label>
+                ),
+              )}
+            </div>
+          </div>
+
+          <div class="chk" style="margin-top:6px">
+            <input type="hidden" name="auto_invoice_field" value="1" />
+            <input
+              type="checkbox"
+              id="auto_invoice"
+              name="auto_invoice"
+              checked={sv?.auto_invoice ?? false}
+            />
+            <label for="auto_invoice">
+              Rechnung automatisch vorbereiten: Sobald ein Arbeitsschein mit dieser Leistung unterschrieben
+              ist, entsteht der Rechnungsentwurf von selbst (Schein hängt an). Ausgestellt wird weiter von
+              Hand.
+            </label>
+          </div>
+          <div class="grid" style="margin-top:10px">
+            <div style="grid-column:1/-1">
+              <label for="execution_notes">Ausführungshinweise (erscheinen auf dem Arbeitsschein)</label>
+              <textarea id="execution_notes" name="execution_notes" rows={3}>
+                {sv?.execution_notes ?? ''}
+              </textarea>
+            </div>
+          </div>
+        </details>
 
         <div class="formfoot">
           <a class="btn sec" href={`/objekte/${siteId}/leistungen`}>

@@ -23,6 +23,12 @@ export const CLIENT_JS = String.raw`
   var ss = store();
   var url = new URL(location.href);
 
+  // ---- Ungültiges Feld in einem eingeklappten Bereich (details) → aufklappen, damit es sichtbar ist ----
+  document.addEventListener('invalid', function (e) {
+    var d = e.target && e.target.closest ? e.target.closest('details:not([open])') : null;
+    while (d) { d.open = true; d = d.parentElement ? d.parentElement.closest('details:not([open])') : null; }
+  }, true);
+
   // ---- Meldungen aus der URL entfernen (Zurück zeigt sie nicht erneut) ----
   var hadOk = url.searchParams.has('ok');
   var hadErr = url.searchParams.has('fehler');

@@ -2130,7 +2130,7 @@ var u=new URL(a.href);if(!want(u))return;e.preventDefault();open(a.href)});})();
 /** Eingabe-Fenster (DLG_JS): Hülle auf der Seite und schlanke Seite im iframe. */
 const DLG_CSS = `
 .vdlg-ov{position:fixed;inset:0;z-index:1000;background:rgba(20,16,20,.42);display:flex;align-items:flex-start;justify-content:center;padding:12px 16px;overflow:auto;animation:vdlgIn .14s ease-out}
-.vdlg{position:relative;width:min(560px,100%);background:#fff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.25);overflow:hidden}
+.vdlg{position:relative;width:min(680px,100%);background:#fff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.25);overflow:hidden}
 .vdlg.big{width:min(1180px,100%)}
 .vdlg iframe{display:block;width:100%;height:60vh;border:0;background:#fff}
 .vdlg-x{position:absolute;top:10px;right:12px;z-index:2;width:34px;height:34px;border-radius:50%;border:0;background:#f2f2f5;color:#333;font-size:22px;line-height:1;cursor:pointer}
@@ -2150,11 +2150,6 @@ html.in-dlg .pagehead h1{font-size:20px!important}
 html.in-dlg .formfoot{bottom:0!important}
 html.in-dlg .entity-layout>.info-col,html.in-dlg .entity-layout .tabs,html.in-dlg .pagehead .newmenu,html.in-dlg .side-col{display:none!important}
 html.in-dlg .entity-layout{display:block!important}
-@media (min-width:1001px){.entity-layout.top{display:block}
-.entity-layout.top>.info-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:stretch;margin-bottom:18px}
-.entity-layout.top>.info-col h3,.entity-layout.top>.info-col .addr b{overflow-wrap:normal;word-break:normal;hyphens:auto}
-.entity-layout.top>.info-col>*{margin:0!important;min-width:0}
-.entity-layout.top>.content-col{min-width:0}}
 html.dlg-narrow body main form[method="post" i] .grid:not([hidden]):not([style*="none"]){grid-template-columns:minmax(0,1fr)!important;max-width:none!important}
 html.dlg-narrow body main form .grid>*{grid-column:1/-1!important}
 html.dlg-narrow main{padding:16px 52px 16px 20px!important}

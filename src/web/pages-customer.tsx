@@ -1,7 +1,6 @@
 import type { FC } from 'hono/jsx';
 import type { CustomerBankAccount, EntityInvoiceRow, RevenueMode } from '../services/customer-overview.js';
 import type { InvoiceGroupRow } from '../services/invoice-groups.js';
-import type { Contact, Note } from '../services/crm.js';
 import { type Customer, customerStatusOf } from '../services/masterdata.js';
 import type { LedgerEntry, OpenItem } from '../services/payments.js';
 import { CUSTOMER_STATUS } from '../services/customer-list.js';
@@ -555,61 +554,3 @@ export const EntityInvoices: FC<{
     </>
   );
 };
-
-/** Kasten „Ansprechpartner“ oben auf der Kundenseite (Ahmed 02.12., Vorbild Screenshot). */
-export const ContactsCard: FC<{ customerId: string; contacts: Contact[] }> = ({ customerId, contacts }) => (
-  <section class="panel">
-    <h3 class="panel-head">Ansprechpartner</h3>
-    {contacts.slice(0, 4).map((k) => (
-      <div class="tcard-row">
-        <a href={`/kunden/${customerId}/kontakte?bearbeiten=${k.id}`}>
-          <b>{[k.salutation, k.first_name, k.last_name].filter(Boolean).join(' ')}</b>
-        </a>
-        {k.position && <div class="small mut">{k.position}</div>}
-        {(k.phone || k.mobile) && <div class="small">{k.phone ?? k.mobile}</div>}
-        {k.email && (
-          <div class="small">
-            <a href={`mailto:${k.email}`}>{k.email}</a>
-          </div>
-        )}
-      </div>
-    ))}
-    {contacts.length > 4 && (
-      <div class="small">
-        <a href={`/kunden/${customerId}/kontakte`}>+ {contacts.length - 4} weitere</a>
-      </div>
-    )}
-    {!contacts.length && <div class="small mut">Noch kein Ansprechpartner.</div>}
-    <div class="tcard-foot">
-      <a class="btn sec sm" href={`/kunden/${customerId}/kontakte?bearbeiten=neu`}>
-        Hinzufügen
-      </a>
-    </div>
-  </section>
-);
-
-/** Kasten „Notiz“ oben auf der Kundenseite: die neuesten Notizen. */
-export const NotesCard: FC<{ base: string; notes: Note[] }> = ({ base, notes }) => (
-  <section class="panel">
-    <h3 class="panel-head">Notiz</h3>
-    {notes.slice(0, 2).map((n) => (
-      <div class="tcard-row">
-        <a href={`${base}/notizen/${n.id}`}>
-          <b>{n.title || dateDe(n.note_date)}</b>
-        </a>
-        {n.body && <div class="small tcard-clip">{n.body}</div>}
-      </div>
-    ))}
-    {notes.length > 2 && (
-      <div class="small">
-        <a href={`${base}/notizen`}>alle {notes.length} Notizen</a>
-      </div>
-    )}
-    {!notes.length && <div class="small mut">Noch keine Notiz.</div>}
-    <div class="tcard-foot">
-      <a class="btn sec sm" href={`${base}/notizen/neu`}>
-        Hinzufügen
-      </a>
-    </div>
-  </section>
-);

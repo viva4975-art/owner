@@ -6366,3 +6366,8 @@ Testadresse.
   Kontakte, Notizen, Aufgaben, Rechnungsgruppen, Mahnungen. Objekt: Objekt- und Kundenkarte nebeneinander oben.
   Im Eingabefenster werden Kästen, Reiter und „+ Neu“ ausgeblendet. Fenster schließt nach dem Speichern und lädt die
   Seite neu, wenn das Ergebnis zur selben Kunden-/Objektseite gehört (z. B. Kontakt angelegt), sonst geht es dorthin.
+- 2026-12-02: **Kunden-/Objektseite wieder wie vorher** (Ahmed: „vorher war es besser“): Kästen oben (Ansprechpartner,
+  Notiz) und die neue Reiter-Reihenfolge zurückgenommen – Infokarten wieder links, Reiter wie vor dem 02.12. Behalten:
+  Eingabefenster blendet Kästen/Reiter aus und lädt nach dem Speichern die Seite dahinter neu. **Eingabefelder breiter:**
+  schmales Eingabefenster 680 statt 560 px, Formulare auf normalen Seiten bis 1100 px breit (vorher 860–940).
+

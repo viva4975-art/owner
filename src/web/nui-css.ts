@@ -216,7 +216,7 @@ html body.nui .site-ov .calm-cols{grid-template-columns:1fr 1fr}
 @media (max-width:900px){html body.nui .site-ov{grid-template-columns:minmax(0,1fr)}}
 
 /* Eingabefelder im neuen Design (Ahmed 13.11.): Beschriftung über dem Feld, zwei Spalten, ruhige graue Felder */
-html body.nui main form[method="post" i] .grid:not([hidden]):not([style*="none"]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px 18px!important;max-width:940px}
+html body.nui main form[method="post" i] .grid:not([hidden]):not([style*="none"]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px 18px!important;max-width:1100px}
 html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([style*="none"]){display:flex!important;flex-direction:column;gap:6px;align-items:stretch;grid-column:auto!important}
 html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([style*="none"])>:not(label){grid-column:auto}
 html body.nui main form[method="post" i] .grid>div:has(textarea),html body.nui main form[method="post" i] .grid>div:has(fieldset),html body.nui main form[method="post" i] .grid>div:has(.chips),html body.nui main form[method="post" i] .grid>div:has(table),html body.nui main form[method="post" i] .grid>.full,html body.nui main form[method="post" i] .grid>.formfoot{grid-column:1/-1!important}
@@ -275,7 +275,7 @@ html body.nui .ent-head .tabs>a::after{display:none!important}
 
 html body.nui main form[method]>.wz-hh,html body.nui main form[method] h2.wz-hh{display:none!important}
 html body.nui main form[method="post" i]>label:not([hidden]){display:block;margin:16px 0 6px}
-html body.nui main form[method="post" i]>input:not([type=hidden]),html body.nui main form[method="post" i]>textarea,html body.nui main form[method="post" i]>select{max-width:940px}
+html body.nui main form[method="post" i]>input:not([type=hidden]),html body.nui main form[method="post" i]>textarea,html body.nui main form[method="post" i]>select{max-width:1100px}
 
 /* Objektkopf: Kunde als eigene kleine Karte statt Textzeile (Ahmed 13.11.) */
 body.nui .ent-sub .ic{width:14px;height:14px;vertical-align:-2px;color:var(--n-t2);margin-right:2px}
@@ -373,7 +373,7 @@ html body.nui .hx-row>:first-child{min-width:0}
 html body.nui .hx-spark{flex:0 1 96px!important;min-width:40px;max-width:40%;height:auto}
 
 /* Formulare kompakter (Ahmed 02.12.: „übersichtlicher, bisschen kleiner“) – überschreibt die Werte oben */
-html body.nui main form[method="post" i] .grid:not([hidden]):not([style*="none"]){gap:10px 16px!important;max-width:860px}
+html body.nui main form[method="post" i] .grid:not([hidden]):not([style*="none"]){gap:10px 16px!important;max-width:1100px}
 html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([style*="none"]){gap:4px}
 html body.nui main form[method="post" i] label{font-size:12.5px}
 html body.nui main form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=range]),html body.nui main form select,html body.nui main form textarea,html body.nui main form .cbx-btn{min-height:36px;font-size:14px;padding:6px 10px;border-radius:8px!important}
@@ -406,10 +406,4 @@ html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([
 html body.nui main form[method="post" i] .grid>.chk:not([hidden]){min-height:32px!important}
 html body.nui main form h2.form-section,html body.nui main form[method="post" i]>h3{font-size:14px!important;margin:14px 0 6px!important}
 }
-/* Kästen oben auf Kunde/Objekt (Ahmed 02.12.) */
-.tcard-row{padding:7px 0;border-bottom:1px solid var(--line,#e5e5ea);line-height:1.35}
-.tcard-row:last-of-type{border-bottom:0}
-.tcard-clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;color:var(--n-t2,#6e6e73)}
-.tcard-foot{padding:8px 0 12px}
-.entity-layout.top>.info-col .panel{padding-bottom:4px}
 `;

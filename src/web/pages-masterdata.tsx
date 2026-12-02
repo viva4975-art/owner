@@ -310,19 +310,19 @@ export const CustomerShell: FC<{
   const base = `/kunden/${c.id}`;
   const tabs: Tab[] = [
     { key: 'uebersicht', label: 'Übersicht', href: base },
-    { key: 'objekte', label: 'Objekte', href: `${base}/objekte`, count: counts.sites },
-    { key: 'rechnungen', label: 'Rechnungen', href: `${base}/rechnungen`, count: counts.invoices },
-    { key: 'op', label: 'Offene Posten', href: `${base}/offene-posten`, count: counts.openItems },
-    { key: 'angebote', label: 'Angebote', href: `${base}/angebote`, count: counts.offers },
-    { key: 'auftraege', label: 'Einzelaufträge', href: `${base}/auftraege`, count: counts.orders },
-    { key: 'dokumente', label: 'Dokumente', href: `${base}/dokumente`, count: counts.files },
-  ];
-  const more: Tab[] = [
     { key: 'kontakte', label: 'Kontakte', href: `${base}/kontakte`, count: counts.contacts },
     { key: 'notizen', label: 'Notizen', href: `${base}/notizen`, count: counts.notes },
+    { key: 'rechnungen', label: 'Rechnungen', href: `${base}/rechnungen`, count: counts.invoices },
+    { key: 'objekte', label: 'Objekte', href: `${base}/objekte`, count: counts.sites },
+    { key: 'auftraege', label: 'Einzelaufträge', href: `${base}/auftraege`, count: counts.orders },
+  ];
+  const more: Tab[] = [
     { key: 'aufgaben', label: 'Aufgaben', href: `${base}/aufgaben`, count: counts.tasks },
+    { key: 'op', label: 'Offene Posten', href: `${base}/offene-posten`, count: counts.openItems },
     { key: 'rechnungsgruppen', label: 'Rechnungsgruppen', href: `${base}/rechnungsgruppen` },
+    { key: 'angebote', label: 'Angebote', href: `${base}/angebote`, count: counts.offers },
     { key: 'mahnungen', label: 'Mahnungen', href: `${base}/mahnungen`, count: counts.dunnings },
+    { key: 'dokumente', label: 'Dokumente', href: `${base}/dokumente`, count: counts.files },
   ];
   return (
     <>
@@ -349,7 +349,7 @@ export const CustomerShell: FC<{
           <b>Warnhinweis:</b> {c.warning}
         </div>
       )}
-      <div class="entity-layout top">
+      <div class="entity-layout">
         <aside class="info-col">
           {side}
           {aside}
@@ -1086,7 +1086,7 @@ export const SiteShell: FC<{
           context: { objekt: s.id, kunde: s.customer_id },
         }}
       />
-      <div class="entity-layout top">
+      <div class="entity-layout">
         <aside class="info-col">
           <section class="panel side-card sc">
             <div class="sc-head">

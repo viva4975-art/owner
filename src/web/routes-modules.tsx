@@ -1415,6 +1415,11 @@ export function registerModuleRoutes(ctx: Ctx) {
       'rechnungen',
       <>
         <PageHead title="Offene Posten">
+          {canAccess(c.get('user').role, '/transfer/kontoumsaetze') && (
+            <a class="btn sm" href="/transfer/kontoumsaetze">
+              Kontoumsätze zuordnen
+            </a>
+          )}
           <a class="btn sm sec" href="/rechnungen/kuerzungen">
             Kürzungsbelege
           </a>

@@ -6323,3 +6323,10 @@ Testadresse.
   Formular erscheint nur nach Klick auf „Importieren“ (mit Abbrechen). Menüpunkt „Aufgaben“ entfernt – neue Aufgabe über
   Eingang → „+ Aufgabe anlegen“ (Seite /aufgaben bleibt erreichbar). Reiterleiste Mitarbeiter/Fehlende Unterlagen/
   Verbandbuch/Unterweisungen über der Mitarbeiterliste entfernt (je Mitarbeiter vorhanden; Seiten bleiben erreichbar).
+- 2026-12-02: **Menü weiter zusammengelegt** (Ahmed): Menüpunkt „Bank“ entfernt – Kontoumsätze nur über die Zuordnung
+  (Startseite „Kontostand“, Bankkonten-Karte, neu Knopf „Kontoumsätze zuordnen“ auf Offene Posten); Seiten unverändert.
+  **Abrechnung** mit 3 statt 5 Reitern: NU-Abrechnung (darunter Monatsabrechnung | Vorschüsse), Eingangsrechnungen,
+  Zahlungsliste (darunter Zahlungsliste | Wiederkehrende Zahlungen) – `incomingTabs`, `nuPills`, `payPills`.
+  **Artikel & Materialausgabe** ein Menüpunkt mit Reitern. **Verwaltung** nur noch Kassenbuch, Lohn & DATEV,
+  Dokumente & Briefe (Reiter Dokumenteneingang, Dokumentenversand, Briefe), Firma & Compliance (Reiter Eigen-Compliance,
+  Niederlassungen, App installieren, Import Fortytools, Import alte App). Menüpunkt „Einstellungen“ entfernt (Zahnrad oben).

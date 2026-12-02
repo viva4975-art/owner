@@ -23,7 +23,7 @@ import {
 import { type Ctx, UUID } from './app.js';
 import { centsToInput, str } from './forms.js';
 import { PageHead, Tabs, anz, euro } from './layout.js';
-import { MonthSelect, incomingTabs } from './routes-purchasing.js';
+import { MonthSelect, incomingTabs, nuPills } from './routes-purchasing.js';
 
 /*
  * NU-Abrechnung je Monat (Ahmed 15.11.): Übersicht aller Nachunternehmer eines Monats und je Nachunternehmer ein Blatt
@@ -84,11 +84,16 @@ export function registerNuBillingRoutes({ app, deps, page, back }: Ctx) {
   // ------------------------------------------------------------------ Übersicht
   app.get('/nachunternehmer/abrechnung', async (c) => {
     const month = monthOf(c.req.query('monat'));
-    const [list, notes, inc] = await Promise.all([
+    const [list, notes, inc, adv] = await Promise.all([
       nuStatements(sql, month),
       listCreditNotes(sql, { month }),
       listIncoming(sql),
+      sql<{ n: number }[]>`
+        select count(*)::int as n from app.subcontractor_advances a
+         where a.amount_cents > coalesce((select sum(o.amount_cents) from app.subcontractor_advance_offsets o
+                                           where o.advance_id = a.id), 0)`,
     ]);
+    const advN = adv[0]?.n ?? 0;
     const open = list.filter((s) => s.lines.some((l) => l.state === 'offen'));
     const done = list.filter((s) => !s.lines.some((l) => l.state === 'offen'));
     const total = open.reduce((a, s) => a + s.openTotal, 0n);
@@ -135,6 +140,7 @@ export function registerNuBillingRoutes({ app, deps, page, back }: Ctx) {
       <>
         <PageHead title={`Abrechnung ${monthName(month)}`} />
         <Tabs tabs={incomingTabs(inc)} active="nu" />
+        {nuPills('/nachunternehmer/abrechnung', advN)}
         <MonthNav month={month} base="/nachunternehmer/abrechnung" />
         <p class="small mut" style="max-width:860px;margin-top:-4px">
           Je Nachunternehmer alles, was laut erteilten Bestellungen in diesem Monat anfällt (Pauschalen, je

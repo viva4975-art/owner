@@ -1665,8 +1665,7 @@ export const MENU: { key: string; label: string; href?: string; items?: MenuEntr
       { label: 'Grundreinigung', href: '/grundreinigung' },
       // Objektleitung: Termine ohne Preise (Büro sieht die volle Planung oben)
       { label: 'Grundreinigung', href: '/grundreinigung/objektleitung', olOnly: true },
-      { label: 'Artikel', href: '/artikel', sep: true },
-      { label: 'Materialausgabe', href: '/materialausgabe' },
+      { label: 'Artikel & Materialausgabe', href: '/artikel', sep: true },
       { label: 'Geräte', href: '/geraete' },
       { label: 'Schlüsselbuch', href: '/schluessel' },
       { label: 'Fahrzeuge', href: '/fahrzeuge' },
@@ -1676,15 +1675,12 @@ export const MENU: { key: string; label: string; href?: string; items?: MenuEntr
     key: 'verwaltung',
     label: 'Verwaltung',
     items: [
-      { label: 'Bank', href: '/transfer/kontoumsaetze' },
+      // Ahmed 02.12.: zusammengelegt, Unterseiten als Reiter (SECTION_TABS); Bank nur über die Zuordnung
+      // (Startseite „Kontostand“, Offene Posten), Einstellungen nur über das Zahnrad oben
       { label: 'Kassenbuch', href: '/kassenbuch' },
       { label: 'Lohn & DATEV', href: '/datev' },
-      { label: 'Dokumente', href: '/transfer/dokumenteneingang', sep: true },
-      { label: 'Briefe', href: '/verwaltung/briefe' },
-      { label: 'Niederlassungen', href: '/niederlassungen' },
-      { label: 'Eigen-Compliance', href: '/eigen-compliance' },
-      { label: 'App installieren (QR-Aushang)', href: '/app-aushang' },
-      { label: 'Importe', href: '/transfer/import', sep: true },
+      { label: 'Dokumente & Briefe', href: '/transfer/dokumenteneingang' },
+      { label: 'Firma & Compliance', href: '/eigen-compliance' },
     ],
   },
   {
@@ -1731,6 +1727,11 @@ export const SECTION_TABS: { label: string; href: string; also?: string[] }[][] 
   [
     { label: 'Dokumenteneingang', href: '/transfer/dokumenteneingang' },
     { label: 'Dokumentenversand', href: '/transfer/dokumentenversand' },
+    { label: 'Briefe', href: '/verwaltung/briefe' },
+  ],
+  [
+    { label: 'Artikel', href: '/artikel' },
+    { label: 'Materialausgabe', href: '/materialausgabe' },
   ],
   [
     { label: 'DATEV-Export', href: '/datev' },
@@ -1747,6 +1748,9 @@ export const SECTION_TABS: { label: string; href: string; also?: string[] }[][] 
     },
   ],
   [
+    { label: 'Eigen-Compliance', href: '/eigen-compliance' },
+    { label: 'Niederlassungen', href: '/niederlassungen' },
+    { label: 'App installieren (QR-Aushang)', href: '/app-aushang' },
     { label: 'Import Fortytools', href: '/transfer/import' },
     { label: 'Import alte App', href: '/transfer/altdaten' },
   ],
@@ -1840,7 +1844,6 @@ const NUI_GROUPS: NuiGroup[] = [
       { label: 'Alle Rechnungen', href: '/rechnungen' },
       { label: 'Offene Posten', href: '/offene-posten' },
       { label: 'Mahnwesen', href: '/mahnungen' },
-      { label: 'Bank', href: '/transfer/kontoumsaetze' },
     ],
   },
   {
@@ -1859,8 +1862,7 @@ const NUI_GROUPS: NuiGroup[] = [
       { label: 'Glasreinigung', href: '/glasreinigung' },
       { label: 'Tiefgaragenreinigung', href: '/tiefgarage' },
       { label: 'Grundreinigung', href: '/grundreinigung' },
-      { label: 'Artikel', href: '/artikel' },
-      { label: 'Materialausgabe', href: '/materialausgabe' },
+      { label: 'Artikel & Materialausgabe', href: '/artikel' },
       { label: 'Geräte', href: '/geraete' },
       { label: 'Schlüsselbuch', href: '/schluessel' },
       { label: 'Fahrzeuge', href: '/fahrzeuge' },
@@ -1882,13 +1884,8 @@ const NUI_GROUPS: NuiGroup[] = [
     items: [
       { label: 'Kassenbuch', href: '/kassenbuch' },
       { label: 'Lohn & DATEV', href: '/datev' },
-      { label: 'Dokumente', href: '/transfer/dokumenteneingang' },
-      { label: 'Briefe', href: '/verwaltung/briefe' },
-      { label: 'Niederlassungen', href: '/niederlassungen' },
-      { label: 'Eigen-Compliance', href: '/eigen-compliance' },
-      { label: 'App installieren (QR-Aushang)', href: '/app-aushang' },
-      { label: 'Importe', href: '/transfer/import' },
-      { label: 'Einstellungen', href: '/einstellungen' },
+      { label: 'Dokumente & Briefe', href: '/transfer/dokumenteneingang' },
+      { label: 'Firma & Compliance', href: '/eigen-compliance' },
     ],
   },
 ];

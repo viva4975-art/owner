@@ -483,7 +483,9 @@ const PdfExport = ({ action, params }: { action: string; params: Record<string, 
 /** Reiter der Abrechnung (Ahmed 15.11.): NU-Monatsabrechnung, Eingangsrechnungen, Vorschüsse, Zahlungsliste, Wiederkehrend */
 /** Reiter des Rechnungseingangs; die Zahlungsliste ist ein Reiter davon (nicht separat). */
 // Bereiche des Rechnungseingangs (Ahmed 08.11.): oben nur Bereiche, der Status steht als Filter in der Liste
-export const incomingTabs = (all: { status: IncomingStatus }[], advances?: number): Tab[] => [
+export const incomingTabs = (all: { status: IncomingStatus }[], _advances?: number): Tab[] => [
+  // drei Bereiche (Ahmed 02.12.: „nicht so viele Unterseiten“); Vorschüsse gehören zur NU-Abrechnung,
+  // wiederkehrende Zahlungen zur Zahlungsliste (SubPills auf der Seite)
   { key: 'nu', label: 'NU-Abrechnung', href: '/nachunternehmer/abrechnung' },
   {
     key: 'rechnungen',
@@ -491,15 +493,41 @@ export const incomingTabs = (all: { status: IncomingStatus }[], advances?: numbe
     href: '/rechnungseingang',
     count: all.filter((i) => i.status === 'erfasst').length,
   },
-  {
-    key: 'vorschuss',
-    label: 'Vorschüsse',
-    href: '/rechnungseingang/vorschuesse',
-    ...(advances !== undefined ? { count: advances } : {}),
-  },
   { key: 'zahlung', label: 'Zahlungsliste', href: '/zahlungsliste' },
-  { key: 'wiederkehrend', label: 'Wiederkehrende Zahlungen', href: '/zahlungsliste/wiederkehrend' },
 ];
+
+/** Zweite Ebene innerhalb eines Abrechnungs-Reiters (z. B. Monatsabrechnung | Vorschüsse). */
+export const SubPills: FC<{ items: [string, string, (number | undefined)?][]; active: string }> = ({
+  items,
+  active,
+}) => (
+  <div class="chips" style="margin:0 0 12px">
+    {items.map(([label, href, n]) => (
+      <a href={href} class={href === active ? 'on' : ''}>
+        {label}
+        {n !== undefined && n > 0 && <span class="n">{n}</span>}
+      </a>
+    ))}
+  </div>
+);
+export const nuPills = (active: string, advances?: number) => (
+  <SubPills
+    active={active}
+    items={[
+      ['Monatsabrechnung', '/nachunternehmer/abrechnung'],
+      ['Vorschüsse', '/rechnungseingang/vorschuesse', advances],
+    ]}
+  />
+);
+export const payPills = (active: string) => (
+  <SubPills
+    active={active}
+    items={[
+      ['Zahlungsliste', '/zahlungsliste'],
+      ['Wiederkehrende Zahlungen', '/zahlungsliste/wiederkehrend'],
+    ]}
+  />
+);
 
 export function registerPurchasingRoutes(ctx: Ctx) {
   const { app, deps, page, back } = ctx;
@@ -1014,7 +1042,8 @@ export function registerPurchasingRoutes(ctx: Ctx) {
       'lieferanten',
       <>
         <PageHead title="Rechnungseingang" />
-        <Tabs tabs={incomingTabs(all, n)} active="vorschuss" />
+        <Tabs tabs={incomingTabs(all, n)} active="nu" />
+        {nuPills('/rechnungseingang/vorschuesse', n)}
         <div class="actions" style="margin-top:0">
           <div class="chips" style="margin:0">
             <a class={alle ? '' : 'on'} href="/rechnungseingang/vorschuesse">
@@ -2778,6 +2807,7 @@ var b=document.querySelector('[data-nu-add]');if(b)b.addEventListener('click',fu
           </button>
         </PageHead>
         <Tabs tabs={incomingTabs(await listIncoming(sql))} active="zahlung" />
+        {payPills('/zahlungsliste')}
         <div class="kpis">
           <div class="kpi">
             <div class="l">offen (freigegeben)</div>

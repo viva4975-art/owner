@@ -25,6 +25,7 @@ import {
   undoRecurringPaid,
 } from '../services/recurring-payments.js';
 import { type Ctx, UUID } from './app.js';
+import { payPills } from './routes-purchasing.js';
 import { arr, centsToInput, str } from './forms.js';
 import { PageHead, type Tab, Tabs, anz, dateDe, euro } from './layout.js';
 
@@ -139,7 +140,8 @@ export function registerRecurringRoutes({ app, deps, page, back }: Ctx, tabs: ()
             + Wiederkehrende Zahlung
           </a>
         </PageHead>
-        <Tabs tabs={t} active="wiederkehrend" />
+        <Tabs tabs={t} active="zahlung" />
+        {payPills('/zahlungsliste/wiederkehrend')}
         <p class="small mut" style="max-width:820px">
           Zahlungen ohne Eingangsrechnung, die regelmäßig anfallen – Gewerbesteuer- und
           Körperschaftsteuer-Vorauszahlungen, Miete, Versicherungen, Leasing … (Umsatzsteuer, Lohnsteuer und

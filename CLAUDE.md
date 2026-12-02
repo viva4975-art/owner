@@ -6352,3 +6352,5 @@ Testadresse.
   Nachtrag (Ahmed, Bilder Objekt hinzufügen): normale Eingaben als schmales Fenster (560 px) mit **einer Spalte** und fast
   voller Höhe (Klasse `dlg-narrow` im iframe); große Editoren bleiben breit und zweispaltig. Handy-Feldgrößen gelten im
   Fenster nicht (`html:not(.in-dlg)`).
+  Nachtrag (Ahmed: „Felder kleiner wie im Screenshot“): im Fenster Felder 32 px, weiß mit feiner grauer Linie, Schrift
+  13,5 px, Beschriftung 12,5 px, kleinere Abstände und Knöpfe (nur im Fenster, `html.in-dlg`).

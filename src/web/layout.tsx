@@ -2151,6 +2151,16 @@ html.in-dlg .formfoot{bottom:0!important}
 html.dlg-narrow body main form[method="post" i] .grid:not([hidden]):not([style*="none"]){grid-template-columns:minmax(0,1fr)!important;max-width:none!important}
 html.dlg-narrow body main form .grid>*{grid-column:1/-1!important}
 html.dlg-narrow main{padding:16px 52px 16px 20px!important}
+html.in-dlg body main form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=range]),html.in-dlg body main form select,html.in-dlg body main form textarea,html.in-dlg body main form .cbx-btn{min-height:32px!important;height:auto;font-size:13.5px!important;padding:5px 9px!important;border-radius:6px!important;background-color:#fff!important;border:1px solid #d9d9de!important}
+html.in-dlg body main form input[type=date],html.in-dlg body main form input[type=time],html.in-dlg body main form input[type=month],html.in-dlg body main form input[type=datetime-local]{height:32px!important}
+html.in-dlg body main form textarea{min-height:64px!important}
+html.in-dlg body main form label{font-size:12.5px!important;font-weight:500!important;color:#3a3a3f!important}
+html.in-dlg body main form[method="post" i] .grid:not([hidden]):not([style*="none"]){gap:12px 14px!important}
+html.in-dlg body main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([style*="none"]){gap:5px!important}
+html.in-dlg body main form .grid>.chk{min-height:0!important}
+html.in-dlg body main form h2.form-section,html.in-dlg body main form[method="post" i]>h3{font-size:14px!important;margin:14px 0 6px!important}
+html.in-dlg .pagehead h1{font-size:17px!important}
+html.in-dlg .formfoot .btn{min-height:32px;padding:5px 14px;font-size:13.5px}
 `;
 
 /** Menü links: gespeicherte Breite / ausgeblendet sofort beim Laden setzen (kein Springen). */

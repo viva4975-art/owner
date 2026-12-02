@@ -494,4 +494,8 @@ html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([
 .ms-row .bad{border-color:#b42318!important}
 .ms-form .formfoot{display:flex;align-items:center;gap:12px}
 @media (max-width:700px){.ms-top{grid-template-columns:1fr 1fr}.ms-top p{grid-column:1/-1}.ms-art{grid-template-columns:1fr}.ms-fields{grid-template-columns:1fr 1fr}.ms-sum{grid-column:1/-1}.ms-form .formfoot{flex-wrap:wrap;max-width:100%;box-sizing:border-box}#ms-total{order:3;width:100%}}
+/* .row mit gap/Ausrichtung war als Zeile gedacht, hatte aber keine Regel → Knopf klebte am Text (Ahmed 02.12.) */
+.row[style*="gap"]:not(.list>*),.row[style*="align-items"]:not(.list>*),.row[style*="justify-content"]:not(.list>*){display:flex;flex-wrap:wrap;gap:10px}
+.row[style*="gap"]:not(.list>*)>*{margin:0}
+.btn+span.small,.btn+span.mut,.btn+small{margin-left:8px}
 `;

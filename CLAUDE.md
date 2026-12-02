@@ -6435,3 +6435,7 @@ Testadresse.
   Zeilen (Fehler „Zeile n: …“), speichert dann mit fester ID je Formular + Zeile (doppelt absenden legt nichts doppelt an);
   bei Fehler bleiben die Zeilen erhalten. Kostenstelle/Rechnungsgruppe wie Objekt, Weiteres später je Leistung.
   „Einzeln mit allen Angaben“ bleibt als zweiter Knopf.
+- 2026-12-02: **Abstand Knopf ↔ Text** (Ahmed, Objekt → Besonderheiten: „Speichern“ klebte an „Steht auch im
+  Objektordner.“): Die Klasse `.row` hatte außerhalb von Listen nie eine Regel – `gap`/`align-items` im Style wirkten an
+  allen solchen Stellen nicht (Besonderheiten, Team-/Planungsfilter, Glasreinigung, Verbandbuch). Jetzt ist `.row` mit
+  gap/Ausrichtung im Style eine umbrechende Zeile; kleiner Hinweistext direkt hinter einem Knopf bekommt 8 px Abstand.

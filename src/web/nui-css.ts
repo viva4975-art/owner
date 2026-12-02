@@ -406,4 +406,10 @@ html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([
 html body.nui main form[method="post" i] .grid>.chk:not([hidden]){min-height:32px!important}
 html body.nui main form h2.form-section,html body.nui main form[method="post" i]>h3{font-size:14px!important;margin:14px 0 6px!important}
 }
+/* Kästen oben auf Kunde/Objekt (Ahmed 02.12.) */
+.tcard-row{padding:7px 0;border-bottom:1px solid var(--line,#e5e5ea);line-height:1.35}
+.tcard-row:last-of-type{border-bottom:0}
+.tcard-clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;color:var(--n-t2,#6e6e73)}
+.tcard-foot{padding:8px 0 12px}
+.entity-layout.top>.info-col .panel{padding-bottom:4px}
 `;

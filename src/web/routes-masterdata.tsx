@@ -23,6 +23,7 @@ import {
   contactInput,
   deleteContact,
   listContacts,
+  listNotes,
   listTasks,
   saveContact,
   taskVisibleTo,
@@ -81,7 +82,8 @@ import {
   CustomerLedger,
   EntityInvoices,
   CustomerSide,
-  MapPanel,
+  ContactsCard,
+  NotesCard,
   OpenOffers,
   RevenuePanel,
 } from './pages-customer.js';
@@ -360,11 +362,14 @@ export function registerMasterdataRoutes(ctx: Ctx) {
     const id = c.req.param('id')!;
     const cust = await getCustomer(sql, id);
     if (!cust) return c.redirect(`/kunden/${id}/bearbeiten`);
-    const [content, extra, groups, counts] = await Promise.all([
+    const [content, extra, groups, counts, banks, contacts, notes] = await Promise.all([
       body(cust),
       aside ? aside(cust) : null,
       listInvoiceGroups(sql, id),
       customerCounts(id),
+      listCustomerBankAccounts(sql, id),
+      listContacts(sql, id),
+      listNotes(sql, 'customer', id),
     ]);
     return page(
       c,
@@ -374,7 +379,16 @@ export function registerMasterdataRoutes(ctx: Ctx) {
         c={cust}
         counts={counts}
         active={active}
-        side={<CustomerSide c={cust} groups={groups} />}
+        side={
+          // Kästen oben auf jedem Reiter (Ahmed 02.12.): Adresse, Ansprechpartner, Bankkonten, Notiz, Rechnungsgruppen
+          <>
+            <CustomerSide c={cust} groups={groups} />
+            <ContactsCard customerId={cust.id} contacts={contacts} />
+            <BankPanel customerId={cust.id} accounts={banks} newId={randomUUID()} />
+            <NotesCard base={`/kunden/${cust.id}`} notes={notes} />
+            <GroupSummary customerId={cust.id} groups={groups} />
+          </>
+        }
         aside={extra}
       >
         {content}
@@ -383,43 +397,26 @@ export function registerMasterdataRoutes(ctx: Ctx) {
   };
 
   app.get(`/kunden/:id{${UUID}}`, (c) =>
-    customerPage(
-      c,
-      'uebersicht',
-      async (cust) => {
-        const years = await customerRevenueYears(sql, cust.id);
-        const mode: RevenueMode = c.req.query('umsatz') === 'leistung' ? 'leistung' : 'rechnung';
-        const qYear = Number(c.req.query('ab'));
-        const fromYear = years.includes(qYear) ? qYear : (years.at(-2) ?? years.at(-1)!);
-        const [tasks, ledger, offers, revenue] = await Promise.all([
-          listTasks(sql, { status: 'open', entity: { type: 'customer', id: cust.id } }),
-          openItemLedger(sql, { customerId: cust.id }),
-          listOffers(sql, { customerId: cust.id, status: ['entwurf', 'versendet'] }),
-          customerRevenue(sql, cust.id, mode, fromYear),
-        ]);
-        return (
-          <div class="main-col">
-            <TaskBox tasks={tasks} doneLink={`/kunden/${cust.id}/aufgaben?status=done`} />
-            <CustomerLedger customerId={cust.id} items={ledger[0]?.items ?? []} today={todayBerlin()} />
-            <OpenOffers customerId={cust.id} offers={offers} />
-            <RevenuePanel rows={revenue} mode={mode} fromYear={fromYear} years={years} />
-          </div>
-        );
-      },
-      async (cust) => {
-        const [groups, banks] = await Promise.all([
-          listInvoiceGroups(sql, cust.id),
-          listCustomerBankAccounts(sql, cust.id),
-        ]);
-        return (
-          <>
-            <MapPanel c={cust} />
-            <BankPanel customerId={cust.id} accounts={banks} newId={randomUUID()} />
-            <GroupSummary customerId={cust.id} groups={groups} />
-          </>
-        );
-      },
-    ),
+    customerPage(c, 'uebersicht', async (cust) => {
+      const years = await customerRevenueYears(sql, cust.id);
+      const mode: RevenueMode = c.req.query('umsatz') === 'leistung' ? 'leistung' : 'rechnung';
+      const qYear = Number(c.req.query('ab'));
+      const fromYear = years.includes(qYear) ? qYear : (years.at(-2) ?? years.at(-1)!);
+      const [tasks, ledger, offers, revenue] = await Promise.all([
+        listTasks(sql, { status: 'open', entity: { type: 'customer', id: cust.id } }),
+        openItemLedger(sql, { customerId: cust.id }),
+        listOffers(sql, { customerId: cust.id, status: ['entwurf', 'versendet'] }),
+        customerRevenue(sql, cust.id, mode, fromYear),
+      ]);
+      return (
+        <div class="main-col">
+          <TaskBox tasks={tasks} doneLink={`/kunden/${cust.id}/aufgaben?status=done`} />
+          <CustomerLedger customerId={cust.id} items={ledger[0]?.items ?? []} today={todayBerlin()} />
+          <OpenOffers customerId={cust.id} offers={offers} />
+          <RevenuePanel rows={revenue} mode={mode} fromYear={fromYear} years={years} />
+        </div>
+      );
+    }),
   );
 
   app.post(`/kunden/:id{${UUID}}/bankkonten/:bid{${UUID}}`, async (c) => {

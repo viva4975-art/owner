@@ -2106,7 +2106,7 @@ var ov=null,fr=null,loads=0,start='';
 function close(go){if(!ov)return;var cw=null;try{cw=fr.contentWindow}catch(e){}
 if(go!=='force'&&cw&&cw.vdDirty&&cw.vdDirty()&&!confirm('Ungespeicherte Änderungen verwerfen?'))return;
 var sub=loads>1;ov.remove();ov=null;fr=null;document.documentElement.classList.remove('dlg-open');
-if(typeof go==='string'&&go!=='force'){var u=new URL(go,location.href);if(u.pathname+u.search===location.pathname+location.search)location.reload();else location.href=u.href}
+if(typeof go==='string'&&go!=='force'){var u=new URL(go,location.href);var pp=location.pathname.replace(/\\/+$/,'');var deep=pp.split('/').length>=3&&(u.pathname===pp||u.pathname.indexOf(pp+'/')===0);if(deep||u.pathname+u.search===location.pathname+location.search)location.reload();else location.href=u.href}
 else if(sub)location.reload()}
 window.vdDlgClose=close;
 function open(href){if(ov)return;loads=0;start=new URL(href,location.href).pathname;
@@ -2148,6 +2148,13 @@ html.in-dlg main{padding:18px 56px 18px 22px!important;max-width:none!important;
 html.in-dlg .pagehead{margin-top:0!important}
 html.in-dlg .pagehead h1{font-size:20px!important}
 html.in-dlg .formfoot{bottom:0!important}
+html.in-dlg .entity-layout>.info-col,html.in-dlg .entity-layout .tabs,html.in-dlg .pagehead .newmenu,html.in-dlg .side-col{display:none!important}
+html.in-dlg .entity-layout{display:block!important}
+@media (min-width:1001px){.entity-layout.top{display:block}
+.entity-layout.top>.info-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:stretch;margin-bottom:18px}
+.entity-layout.top>.info-col h3,.entity-layout.top>.info-col .addr b{overflow-wrap:normal;word-break:normal;hyphens:auto}
+.entity-layout.top>.info-col>*{margin:0!important;min-width:0}
+.entity-layout.top>.content-col{min-width:0}}
 html.dlg-narrow body main form[method="post" i] .grid:not([hidden]):not([style*="none"]){grid-template-columns:minmax(0,1fr)!important;max-width:none!important}
 html.dlg-narrow body main form .grid>*{grid-column:1/-1!important}
 html.dlg-narrow main{padding:16px 52px 16px 20px!important}

@@ -6358,3 +6358,11 @@ Testadresse.
   `nui-css.ts`): Grundschrift 14 px, Seitentitel 22 px, Abschnitte 16/14,5 px, Tabellen 13 px mit engeren Zeilen, Knöpfe
   32 px (klein 28 px), Reiter/Menü 13,5 px, Kennzahlen 20 px; Eingabefelder überall wie im Fenster (32 px, weiß, feine
   Linie). Globale Regel `input{height:38px}` wird dafür überschrieben. Handy unverändert.
+- 2026-12-02: **Kunden- und Objektseite: Kästen oben, Reiter darunter** (Ahmed, Vorbild Screenshot, „ja mach das“): Klasse
+  `entity-layout top` (PC ab 1001 px: Infokarten als Reihe über die ganze Breite, gleich hoch). Kunde auf jedem Reiter:
+  Adresse · **Ansprechpartner** (bis 4 Kontakte, „Hinzufügen“ → Fenster) · Bankkonten · **Notiz** (neueste 2, „Hinzufügen“)
+  · Rechnungsgruppen (`ContactsCard`, `NotesCard` in `pages-customer.tsx`); Karte entfällt (Link „Karte“ an der Adresse).
+  Reiter: Übersicht · Objekte · Rechnungen · Offene Posten · Angebote · Einzelaufträge · Dokumente, unter „Mehr“
+  Kontakte, Notizen, Aufgaben, Rechnungsgruppen, Mahnungen. Objekt: Objekt- und Kundenkarte nebeneinander oben.
+  Im Eingabefenster werden Kästen, Reiter und „+ Neu“ ausgeblendet. Fenster schließt nach dem Speichern und lädt die
+  Seite neu, wenn das Ergebnis zur selben Kunden-/Objektseite gehört (z. B. Kontakt angelegt), sonst geht es dorthin.

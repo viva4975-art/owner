@@ -867,10 +867,6 @@ const REC_CYCLES: [BillingCycle, string][] = [
   ['halbjaehrlich', 'halbjährlich'],
   ['jaehrlich', 'jährlich'],
 ];
-const ONCE_CYCLES: [BillingCycle, string][] = [
-  ['einmalig', 'einmalig'],
-  ['je_ausfuehrung', 'je Ausführung (Regie, Sonderreinigung …)'],
-];
 
 /**
  * Mehrere Leistungen in einem Schritt (Ahmed 02.12.): je Zeile Leistungsart, zum Anklicken „Wiederkehrend“ oder
@@ -910,33 +906,58 @@ export const ServiceMultiForm: FC<{
           </button>
         </div>
         <input type="hidden" name="r_cycle" value="monatlich" />
-        <div class="ms-art" role="group" aria-label="Art der Leistung">
-          <button type="button" data-art="rec" class="on">
-            <b>↻ Wiederkehrend</b>
-            <small>regelmäßig, z. B. Unterhaltsreinigung</small>
-          </button>
-          <button type="button" data-art="once">
-            <b>① Einmalig / nach Aufwand</b>
-            <small>Abrechnung, wenn ausgeführt</small>
-          </button>
-        </div>
-        <div class="ms-sub" data-sub="rec">
-          {REC_CYCLES.map(([k, l], i) => (
-            <button type="button" data-cycle={k} class={i === 0 ? 'on' : ''}>
-              {l}
+        <div class="ms-block">
+          <div class="ms-lbl">Abrechnung *</div>
+          <div class="bgroup" role="group" aria-label="Abrechnung">
+            <button type="button" data-art="once">
+              <span
+                dangerouslySetInnerHTML={{
+                  __html:
+                    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+                }}
+              />{' '}
+              Einmalig
             </button>
-          ))}
-        </div>
-        <div class="ms-sub" data-sub="once" hidden>
-          {ONCE_CYCLES.map(([k, l]) => (
-            <button type="button" data-cycle={k}>
-              {l}
+            <button type="button" data-art="rec" class="on">
+              <span
+                dangerouslySetInnerHTML={{
+                  __html:
+                    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>',
+                }}
+              />{' '}
+              Wiederkehrend
             </button>
-          ))}
+            <button type="button" data-art="each">
+              <span
+                dangerouslySetInnerHTML={{
+                  __html:
+                    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg>',
+                }}
+              />{' '}
+              Pro Einsatz
+            </button>
+          </div>
+        </div>
+        <div class="ms-block" data-sub="rec">
+          <div class="ms-lbl">Rhythmus *</div>
+          <div class="bgroup" role="group" aria-label="Rhythmus">
+            {REC_CYCLES.map(([k, l], i) => (
+              <button type="button" data-cycle={k} class={i === 0 ? 'on' : ''}>
+                {l}
+              </button>
+            ))}
+          </div>
         </div>
         <p class="small mut ms-hint" data-hint="rec2">
-          Alle 2 Monate … jährlich: Abrechnung, wenn ausgeführt („Leistungen verrichten“); der Rhythmus zeigt,
-          wann sie wieder fällig ist.
+          Alle 2 Monate … jährlich (z. B. Glasreinigung 2× im Jahr = halbjährlich): Rechnung, wenn ausgeführt
+          („Leistungen verrichten“); der Rhythmus zeigt, wann sie wieder fällig ist.
+        </p>
+        <p class="small mut ms-hint" data-hint="once" hidden>
+          Einmal ausgeführt und einmal abgerechnet, z. B. Bauendreinigung, Grundreinigung bei Übergabe.
+        </p>
+        <p class="small mut ms-hint" data-hint="each" hidden>
+          Ohne festen Rhythmus, Rechnung je Ausführung – z. B. Regie, Sonderreinigung, Glasreinigung auf
+          Abruf.
         </p>
         <div class="ms-fields">
           <label>
@@ -990,11 +1011,12 @@ var box=document.getElementById('ms-rows');if(!box)return;var tpl=box.firstEleme
 function num(v){v=String(v||'').trim().replace(/\\s|€/g,'');if(!v)return NaN;if(v.indexOf(',')>=0)v=v.replace(/\\./g,'').replace(',','.');return parseFloat(v);}
 function fmt(c){return (c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';}
 var PER={monatlich:'/ Monat',zweimonatlich:'alle 2 Monate',quartalsweise:'/ Quartal',halbjaehrlich:'/ Halbjahr',jaehrlich:'/ Jahr',einmalig:'einmalig',je_ausfuehrung:'je Ausführung'};
-function setCycle(row,c){row.querySelector('[name=r_cycle]').value=c;var once=c==='einmalig'||c==='je_ausfuehrung';
-row.querySelectorAll('[data-art]').forEach(function(b){b.classList.toggle('on',b.dataset.art===(once?'once':'rec'));});
-row.querySelectorAll('[data-sub]').forEach(function(s){s.hidden=s.dataset.sub!==(once?'once':'rec');});
+function artOf(c){return c==='einmalig'?'once':c==='je_ausfuehrung'?'each':'rec';}
+function setCycle(row,c){row.querySelector('[name=r_cycle]').value=c;var a=artOf(c);if(a==='rec')row.dataset.rec=c;
+row.querySelectorAll('[data-art]').forEach(function(b){b.classList.toggle('on',b.dataset.art===a);});
+row.querySelectorAll('[data-sub]').forEach(function(s){s.hidden=s.dataset.sub!==a;});
 row.querySelectorAll('[data-cycle]').forEach(function(b){b.classList.toggle('on',b.dataset.cycle===c);});
-var h=row.querySelector('[data-hint=rec2]');if(h)h.hidden=once||c==='monatlich';calc();}
+row.querySelectorAll('[data-hint]').forEach(function(h){var k=h.dataset.hint;h.hidden=k==='rec2'?(a!=='rec'||c==='monatlich'):k!==a;});calc();}
 function calc(){var tot=0;Array.prototype.forEach.call(box.children,function(row,i){row.querySelector('.ms-no').textContent=i+1;
 var q=num(row.querySelector('[name=r_qty]').value),p=num(row.querySelector('[name=r_price]').value),c=row.querySelector('[name=r_cycle]').value,s=row.querySelector('[data-sum]');
 if(isFinite(q)&&isFinite(p)){var v=Math.round(q*p*100);s.textContent=fmt(v)+' '+(PER[c]||'');if(c==='monatlich')tot+=v;}else s.textContent='–';});
@@ -1002,7 +1024,7 @@ var n=box.children.length;document.getElementById('ms-save').textContent=n===1?'
 document.getElementById('ms-total').textContent=tot?'zusammen monatlich '+fmt(tot)+' netto':'';
 box.querySelectorAll('.ms-del').forEach(function(b){b.style.visibility=n>1?'':'hidden';});}
 box.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var row=b.closest('.ms-row');
-if(b.dataset.art){setCycle(row,b.dataset.art==='once'?'einmalig':'monatlich');}
+if(b.dataset.art){setCycle(row,b.dataset.art==='once'?'einmalig':b.dataset.art==='each'?'je_ausfuehrung':(row.dataset.rec||'monatlich'));}
 else if(b.dataset.cycle){setCycle(row,b.dataset.cycle);}
 else if(b.classList.contains('ms-del')&&box.children.length>1){row.remove();calc();}});
 box.addEventListener('change',function(e){var t=e.target;if(t.name!=='r_type')return;var row=t.closest('.ms-row'),o=t.selectedOptions[0];if(!o||!o.value)return;

@@ -6439,3 +6439,9 @@ Testadresse.
   Objektordner.“): Die Klasse `.row` hatte außerhalb von Listen nie eine Regel – `gap`/`align-items` im Style wirkten an
   allen solchen Stellen nicht (Besonderheiten, Team-/Planungsfilter, Glasreinigung, Verbandbuch). Jetzt ist `.row` mit
   gap/Ausrichtung im Style eine umbrechende Zeile; kleiner Hinweistext direkt hinter einem Knopf bekommt 8 px Abstand.
+- 2026-12-02: **Leistungen hinzufügen mit Knopfgruppen** (Ahmed, Bilder einer anderen Software: „Buttons einheitlich,
+  professioneller“): Abrechnung als zusammenhängende Gruppe **Einmalig | Wiederkehrend | Pro Einsatz** (mit Symbolen),
+  bei Wiederkehrend darunter **Rhythmus** monatlich | alle 2 Monate | quartalsweise | halbjährlich | jährlich; Hinweis je
+  Auswahl. Neue CSS-Klasse `.bgroup` (nui-css) für solche Auswahlen. **Glasreinigung 2× im Jahr = Wiederkehrend,
+  halbjährlich** (Rechnung, wenn ausgeführt, Fälligkeit nach Rhythmus); Pro Einsatz = ohne festen Rhythmus (auf Abruf,
+  Regie); Einmalig = einmal ausgeführt und abgerechnet.

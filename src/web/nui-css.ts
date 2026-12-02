@@ -477,14 +477,16 @@ html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([
 .ms-head{display:flex;align-items:center;gap:10px}.ms-type{flex:1;min-width:0}.ms-type select{width:100%}
 .ms-no{width:26px;height:26px;border-radius:50%;background:var(--tint-2,#f8eff2);color:var(--bordeaux,#811d40);font-weight:600;font-size:13px;display:grid;place-items:center;flex:none}
 .ms-del{border:0;background:none;font-size:22px;line-height:1;color:var(--mut,#6e6e73);cursor:pointer;padding:0 4px}.ms-del:hover{color:#b42318}
-.ms-art{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ms-art button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1.5px solid var(--line,#e5e5ea);border-radius:10px;background:#fafafb;padding:9px 12px;cursor:pointer;font:inherit;color:inherit}
-.ms-art button small{color:var(--mut,#6e6e73);font-size:12px}
-.ms-art button.on{border-color:var(--bordeaux,#811d40);background:var(--tint-2,#f8eff2)}
-.ms-art button.on b{color:var(--bordeaux,#811d40)}
-.ms-sub{display:flex;flex-wrap:wrap;gap:6px}.ms-sub[hidden]{display:none!important}
-.ms-sub button{border:1px solid var(--line,#e5e5ea);border-radius:999px;background:#fff;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;color:inherit}
-.ms-sub button.on{background:var(--bordeaux,#811d40);border-color:var(--bordeaux,#811d40);color:#fff}
+.ms-block{display:flex;flex-direction:column;gap:6px}.ms-block[hidden]{display:none!important}
+.ms-lbl{font-size:12.5px;font-weight:500;color:var(--ink,#1d1d1f)}
+/* Knopfgruppe (zusammenhängend, eine Auswahl aktiv) – Vorbild Ahmed 02.12. */
+.bgroup{display:inline-flex;flex-wrap:wrap;align-self:flex-start;border:1px solid #d9d9de;border-radius:7px;overflow:hidden;background:#fff}
+.bgroup>button{display:inline-flex;align-items:center;gap:6px;border:0;border-left:1px solid #d9d9de;background:#fff;color:#3a3a3f;font:inherit;font-size:13px;font-weight:500;padding:6px 13px;cursor:pointer;line-height:1.3;white-space:nowrap}
+.bgroup>button:first-child{border-left:0}
+.bgroup>button:hover{background:#f6f4f5}
+.bgroup>button.on{background:var(--bordeaux,#811d40);color:#fff}
+.bgroup>button:focus-visible{outline:2px solid var(--bordeaux,#811d40);outline-offset:-2px}
+.bgroup>button span{display:inline-flex}
 .ms-hint{margin:-4px 0 0}
 .ms-fields{display:grid;grid-template-columns:150px 90px 130px 110px minmax(0,1fr);gap:10px;align-items:end}
 .ms-fields label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:500;margin:0}
@@ -493,7 +495,7 @@ html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([
 .ms-row textarea{min-height:34px;resize:vertical}
 .ms-row .bad{border-color:#b42318!important}
 .ms-form .formfoot{display:flex;align-items:center;gap:12px}
-@media (max-width:700px){.ms-top{grid-template-columns:1fr 1fr}.ms-top p{grid-column:1/-1}.ms-art{grid-template-columns:1fr}.ms-fields{grid-template-columns:1fr 1fr}.ms-sum{grid-column:1/-1}.ms-form .formfoot{flex-wrap:wrap;max-width:100%;box-sizing:border-box}#ms-total{order:3;width:100%}}
+@media (max-width:700px){.ms-top{grid-template-columns:1fr 1fr}.ms-top p{grid-column:1/-1}.bgroup>button{padding:6px 10px}.ms-fields{grid-template-columns:1fr 1fr}.ms-sum{grid-column:1/-1}.ms-form .formfoot{flex-wrap:wrap;max-width:100%;box-sizing:border-box}#ms-total{order:3;width:100%}}
 /* .row mit gap/Ausrichtung war als Zeile gedacht, hatte aber keine Regel → Knopf klebte am Text (Ahmed 02.12.) */
 .row[style*="gap"]:not(.list>*),.row[style*="align-items"]:not(.list>*),.row[style*="justify-content"]:not(.list>*){display:flex;flex-wrap:wrap;gap:10px}
 .row[style*="gap"]:not(.list>*)>*{margin:0}

@@ -4731,7 +4731,7 @@ Testadresse.
   Website anzeigen“: `<div id="viva-stellen"></div><script src="https://app.viva-deluxe-reinigung.de/oeffentlich/stellen.js"
   async></script>` – in WordPress als Block **„Individuelles HTML“**. Von fremder Seite aus geprüft (Playwright).
 - 2026-11-02: **Outlook-Kalender: mehrere Konten und Unterkalender** (Ahmed): je Benutzer beliebig viele Exchange-Postfächer
-  (`app.exchange_accounts` jetzt mit eigener `id`, eindeutig je Benutzer + E-Mail; Migration `20270112000001`). Kalender →
+  (`app.exchange_accounts` jetzt mit eigener `id`, eindeutig je Benutzer + E-Mail; Migration `20270219000001`). Kalender →
   **„Konten & Kalender“** (`/kalender/konten`): je Konto alle Kalenderordner des Postfachs (Hauptkalender, Unterkalender,
   weitere eigene Kalender – EWS FindFolder über das ganze Postfach, `listFolders`) zum Anhaken mit eigener Farbe
   (`exchange_accounts.calendars`, leer = nur Hauptkalender), dazu **freigegebene Kalender anderer Postfächer** per E-Mail
@@ -6302,3 +6302,9 @@ Testadresse.
   das Übergabeprotokoll frisch erzeugt mit Unterschriftszeile „Erhalten: … Name, Datum“, ohne den Satz „Ohne Unterschrift
   abgeschlossen …“ (`renderHandoverPdf(..., { forSigning })`, `handoverPdf`). Das archivierte Protokoll bleibt
   unverändert, an der Übergabe über „Archiviertes Protokoll“ (`?archiv=1`). Unterschriebenen Zettel unten als Scan ablegen.
+- 2026-12-02: **Bescheinigung § 13b UStG (Finanzamt, Vordruck USt 1 TG)** als Nachweis (Ahmed, Anlage HIL Hochbau):
+  Eigen-Compliance → Stammdokumente „Bescheinigung § 13b UStG (USt 1 TG)“ (Pflicht, Gültigkeit 36 Monate) und
+  Prüfpunkt „Bescheinigung § 13b UStG gültig“; Nachunternehmer → Nachweisart `ust1tg` (Stammdokumente, optional,
+  36 Monate; Migration `20270219000001`). **Steuerlich:** Die Bescheinigung gilt höchstens 3 Jahre; unsere eigene
+  legen wir unseren Nachunternehmern vor (wir schulden die USt für ihre Reinigungsleistungen), die des Nachunternehmers
+  zählt, wenn wir an ihn leisten – dann Rechnung ohne USt mit § 13b-Hinweis.

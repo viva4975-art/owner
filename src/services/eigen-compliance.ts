@@ -48,6 +48,13 @@ export const EC_DOCS: EcDoc[] = [
     validMonths: 12,
   },
   {
+    id: 'ust1tg',
+    name: 'Bescheinigung § 13b UStG (USt 1 TG) – Gebäudereinigung/Bauleistungen',
+    cat: 'Stammdokumente',
+    critical: true,
+    validMonths: 36,
+  },
+  {
     id: 'haftpflicht_gr',
     name: 'Betriebshaftpflicht Gebäudereinigung',
     cat: 'Stammdokumente',
@@ -212,6 +219,7 @@ export const EC_CHECKS: { id: string; text: string }[] = [
   { id: 'c3', text: 'Eintragung Handwerksrolle / Handwerkskarte vorhanden' },
   { id: 'c4', text: 'Betriebshaftpflichtversicherung besteht und ist ausreichend' },
   { id: 'c5', text: 'Freistellungsbescheinigung § 48b EStG gültig' },
+  { id: 'c5b', text: 'Bescheinigung § 13b UStG (USt 1 TG) gültig' },
   { id: 'c6', text: 'Unbedenklichkeitsbescheinigung Finanzamt aktuell (≤ 6 Monate)' },
   { id: 'c7', text: 'UB Krankenkassen / Einzugsstellen aktuell' },
   { id: 'c8', text: 'UB Knappschaft (Minijob) aktuell' },

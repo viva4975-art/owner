@@ -22,7 +22,7 @@ import { canAccess, canOpen } from './permissions.js';
  * „‹ Zurück zu …“ (Brotkrumen) öffnet die zuletzt gesehene Fassung der Liste (Seite, Filter) an derselben Stelle.
  */
 export const SCROLL_JS = `document.addEventListener('click',function(e){document.querySelectorAll('details.appswitch[open]').forEach(function(d){if(!d.contains(e.target))d.open=false})});
-(function(){try{var nav=performance.getEntriesByType('navigation')[0];var back=nav&&nav.type==='back_forward';
+(function(){if(window.frameElement)return;try{var nav=performance.getEntriesByType('navigation')[0];var back=nav&&nav.type==='back_forward';
 var m=document.querySelector('body.shellbar main');var el=m||document.scrollingElement;var k='vd_sc:'+location.pathname+location.search;
 var get=function(){return m?m.scrollTop:window.scrollY};var save=function(){try{sessionStorage.setItem(k,String(get()))}catch(e){}};
 var here=location.pathname+location.search;try{sessionStorage.setItem('vd_ls:'+location.pathname,here);if(sessionStorage.getItem('vd_rs')===here){sessionStorage.removeItem('vd_rs');back=true}}catch(e){}
@@ -2091,8 +2091,67 @@ const NuiSide: FC<{
   );
 };
 
+/**
+ * Bearbeiten/Anlegen im Fenster über der Seite (Ahmed 02.12., wie „Rechnung versenden“ in anderen Programmen):
+ * Links auf …/neu, …/bearbeiten, ?bearbeiten=, ?kopie= und Arbeitsscheine öffnen ein Fenster mit der Seite als iframe
+ * (dort ohne Menü/Kopf, Klasse in-dlg). Verlässt das Fenster die Eingabe (Speichern → Liste/Detail), schließt es und die
+ * Seite dahinter geht dorthin bzw. lädt neu. Abschalten je Link mit data-nodlg. Nur PC-Oberfläche, nicht in der App.
+ */
+const DLG_JS = `(function(){if(window.frameElement||!document.body.classList.contains('shell'))return;
+var UU='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+var RE=new RegExp('(/(neu|bearbeiten)(/|\\\\?|$)|[?&](bearbeiten|kopie)=|^/arbeitsscheine/'+UU+'/?(\\\\?|#|$))');
+var BIG=/^\\/(rechnungen|angebote|auftraege|arbeitsscheine|bestellungen|subunternehmer|nachunternehmer|formulare)\\//;
+function want(u){return RE.test(u.pathname+u.search)&&!/^\\/(qm|m|app)(\\/|$)/.test(u.pathname)&&!/\\.(pdf|csv|xlsx|zip|docx)$/i.test(u.pathname)}
+var ov=null,fr=null,loads=0,start='';
+function close(go){if(!ov)return;var cw=null;try{cw=fr.contentWindow}catch(e){}
+if(go!=='force'&&cw&&cw.vdDirty&&cw.vdDirty()&&!confirm('Ungespeicherte Änderungen verwerfen?'))return;
+var sub=loads>1;ov.remove();ov=null;fr=null;document.documentElement.classList.remove('dlg-open');
+if(typeof go==='string'&&go!=='force'){var u=new URL(go,location.href);if(u.pathname+u.search===location.pathname+location.search)location.reload();else location.href=u.href}
+else if(sub)location.reload()}
+window.vdDlgClose=close;
+function open(href){if(ov)return;loads=0;start=new URL(href,location.href).pathname;
+ov=document.createElement('div');ov.className='vdlg-ov';ov.innerHTML='<div class="vdlg'+(BIG.test(start)?' big':'')+'" role="dialog" aria-modal="true"><button type="button" class="vdlg-x" aria-label="Schließen">×</button><iframe data-vd-dlg title="Eingabe"></iframe></div>';
+fr=ov.querySelector('iframe');ov.querySelector('.vdlg-x').onclick=function(){close()};
+ov.addEventListener('mousedown',function(e){if(e.target===ov)close()});
+fr.addEventListener('load',function(){loads++;var w,u;try{w=fr.contentWindow;u=new URL(w.location.href)}catch(e){return}
+if(!want(u)){close(u.href);return}
+try{var d=w.document;var h=d.querySelector('.pagehead h1,h1');if(h)ov.querySelector('.vdlg').setAttribute('aria-label',h.textContent);
+d.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a');if(!a)return;
+if(a.matches('.crumb-back,[data-dlg-close]')||/^\\s*(Abbrechen|Zurück)\\s*$/.test(a.textContent||'')){e.preventDefault();close()}},true);
+var fit=function(){if(!fr)return;var hh=d.documentElement.scrollHeight;fr.style.height=Math.min(hh+4,window.innerHeight*0.9)+'px'};fit();
+if(w.ResizeObserver)new w.ResizeObserver(fit).observe(d.body)}catch(e){}});
+fr.src=href;document.body.appendChild(ov);document.documentElement.classList.add('dlg-open')}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ov)close()});
+document.addEventListener('click',function(e){if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+var a=e.target.closest&&e.target.closest('a[href]');if(!a||a.target||a.hasAttribute('download')||a.closest('[data-nodlg]')||a.origin!==location.origin)return;
+var u=new URL(a.href);if(!want(u))return;e.preventDefault();open(a.href)});})();`;
+
+/** Eingabe-Fenster (DLG_JS): Hülle auf der Seite und schlanke Seite im iframe. */
+const DLG_CSS = `
+.vdlg-ov{position:fixed;inset:0;z-index:1000;background:rgba(20,16,20,.42);display:flex;align-items:flex-start;justify-content:center;padding:5vh 16px;overflow:auto;animation:vdlgIn .14s ease-out}
+.vdlg{position:relative;width:min(820px,100%);background:#fff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.25);overflow:hidden}
+.vdlg.big{width:min(1180px,100%)}
+.vdlg iframe{display:block;width:100%;height:60vh;border:0;background:#fff}
+.vdlg-x{position:absolute;top:10px;right:12px;z-index:2;width:34px;height:34px;border-radius:50%;border:0;background:#f2f2f5;color:#333;font-size:22px;line-height:1;cursor:pointer}
+.vdlg-x:hover{background:#e6e6ea}
+html.dlg-open{overflow:hidden}
+@keyframes vdlgIn{from{opacity:0}to{opacity:1}}
+@media (max-width:700px){.vdlg-ov{padding:0}.vdlg,.vdlg.big{width:100%;min-height:100%;border-radius:0}}
+@media (prefers-reduced-motion:reduce){.vdlg-ov{animation:none}}
+html.in-dlg,html.in-dlg body,html.in-dlg body.shell,html.in-dlg body.nui,html.in-dlg .mainc,html.in-dlg main{background:#fff!important;background-image:none!important}
+html.in-dlg body::before,html.in-dlg body::after{display:none!important}
+html.in-dlg main:not(:has(>.card~.card))>.card{border:0!important;box-shadow:none!important;padding:0!important;background:none!important}
+html.in-dlg .appside,html.in-dlg .nside,html.in-dlg header.top,html.in-dlg .print-logo,html.in-dlg .sectabs,html.in-dlg .to-app,html.in-dlg .crumbs,html.in-dlg .scrim,html.in-dlg .burger-cb{display:none!important}
+html.in-dlg .shell .mainc,html.in-dlg body .mainc{margin-left:0!important;min-height:0!important;background:none!important}
+html.in-dlg main{padding:18px 56px 18px 22px!important;max-width:none!important;margin:0!important}
+html.in-dlg .pagehead{margin-top:0!important}
+html.in-dlg .pagehead h1{font-size:20px!important}
+html.in-dlg .formfoot{bottom:0!important}
+`;
+
 /** Menü links: gespeicherte Breite / ausgeblendet sofort beim Laden setzen (kein Springen). */
-const NSIDE_HEAD_JS = `(function(){try{var w=+localStorage.getItem('vd_nw');if(w>=200&&w<=420)document.documentElement.style.setProperty('--nw',w+'px');if(localStorage.getItem('vd_nhide')==='1')document.documentElement.classList.add('nside-off');}catch(e){}})();`;
+const NSIDE_HEAD_JS = `(function(){try{if(window.frameElement&&window.frameElement.hasAttribute('data-vd-dlg'))document.documentElement.classList.add('in-dlg');}catch(e){}try{var w=+localStorage.getItem('vd_nw');if(w>=200&&w<=420)document.documentElement.style.setProperty('--nw',w+'px');if(localStorage.getItem('vd_nhide')==='1')document.documentElement.classList.add('nside-off');}catch(e){}})();`;
 
 /** Menü links: ausblenden/einblenden, Breite ziehen, Scrollstelle merken und aktiven Punkt sichtbar halten. */
 const NSIDE_JS = `(function(){var d=document.documentElement,side=document.querySelector('.nside'),m=side&&side.querySelector('.nmenu');if(!side)return;
@@ -2204,7 +2263,7 @@ export const Layout: FC<{
         />
         <script dangerouslySetInnerHTML={{ __html: GLASS_HEAD_JS }} />
         <script dangerouslySetInnerHTML={{ __html: NSIDE_HEAD_JS }} />
-        <style dangerouslySetInnerHTML={{ __html: CSS + GLASS_CSS + NUI_CSS }} />
+        <style dangerouslySetInnerHTML={{ __html: CSS + GLASS_CSS + NUI_CSS + DLG_CSS }} />
       </head>
       {app ? (
         <body class="appmode shellbar">
@@ -2518,6 +2577,7 @@ export const Layout: FC<{
           />
           <script dangerouslySetInnerHTML={{ __html: CLIENT_JS }} />
           <script dangerouslySetInnerHTML={{ __html: SCROLL_JS }} />
+          {!bare && <script dangerouslySetInnerHTML={{ __html: DLG_JS }} />}
         </body>
       )}
     </html>

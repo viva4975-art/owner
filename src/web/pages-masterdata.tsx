@@ -424,8 +424,8 @@ export const GroupSummary: FC<{ customerId: string; groups: InvoiceGroupRow[] }>
   groups,
 }) => (
   <div class="card">
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
-      <h3 style="margin:0;flex:1 1 auto">Rechnungsgruppen</h3>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <h3 style="margin:0;flex:1 1 0;min-width:0">Rechnungsgruppen</h3>
       <a class="btn sm sec" href={`/kunden/${customerId}/rechnungsgruppen`}>
         Verwalten
       </a>

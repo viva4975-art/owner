@@ -382,6 +382,7 @@ export const CLIENT_JS = String.raw`
   var nativeSubmit = HTMLFormElement.prototype.submit;
   HTMLFormElement.prototype.submit = function () { leaving = true; return nativeSubmit.call(this); };
   window.addEventListener('pageshow', function () { leaving = false; dirty = false; });
+  window.vdDirty = function () { return dirty && !leaving; };
   window.addEventListener('beforeunload', function (e) {
     if (!dirty || leaving) return;
     e.preventDefault();

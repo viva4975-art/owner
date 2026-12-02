@@ -6341,3 +6341,11 @@ Testadresse.
   (36 px, kleinere Abstände). Kunde: „entfernen“ beim Bankkonto überlappte den Kontoinhaber, Kopf „Rechnungsgruppen“
   war abgeschnitten – behoben. Reiter „Einsätze (bald)“ beim Kunden entfernt; alte Platzhalter-Seiten `/geplant/…`
   („geplant · Phase 2“) leiten auf die echten Seiten um.
+- 2026-12-02: **Bearbeiten/Anlegen im Fenster über der Seite** (Ahmed, Vorbild „Rechnung versenden“-Dialog: „nicht neue Seite,
+  überall, Arbeitsscheine alles“): `DLG_JS`/`DLG_CSS` in `layout.tsx`. Links auf …/neu, …/bearbeiten, `?bearbeiten=`,
+  `?kopie=`, „Neu anlegen“ (`/neu?typ=`) und Arbeitsscheine (`/arbeitsscheine/<id>`) öffnen ein Fenster mit der Seite
+  als iframe (dort ohne Menü/Kopf/Reiter, Klasse `in-dlg`; große Editoren Rechnung/Angebot/Auftrag/Arbeitsschein/
+  Bestellung breit). Speichern-Leiste bleibt unten im Fenster sichtbar. Verlässt das Fenster die Eingabe (Speichern →
+  Liste/Detail), schließt es und die Seite dahinter geht dorthin bzw. lädt neu; × / Esc / Klick daneben / „Abbrechen“
+  schließt (Rückfrage bei ungespeicherten Eingaben, `window.vdDirty`). Strg/Cmd-Klick öffnet weiter als Seite; einzelne
+  Links mit `data-nodlg` ausnehmen. Nur PC-Oberfläche, nicht in den Apps. SCROLL_JS läuft im iframe nicht.

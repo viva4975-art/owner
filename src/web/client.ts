@@ -1176,6 +1176,27 @@ export const CLIENT_JS = String.raw`
       Array.prototype.slice.call(cell.childNodes).forEach(function (n) { pop.appendChild(n); });
       cell.appendChild(d);
     });
+    // Minimalismus (Ahmed 02.12.): im Seitenkopf höchstens 2 Knöpfe sichtbar (Hauptaktion zuerst), Rest unter „⋯“
+    Array.prototype.forEach.call(document.querySelectorAll('main .pagehead'), function (ph) {
+      if (document.documentElement.classList.contains('in-dlg')) return;
+      var btns = Array.prototype.filter.call(ph.querySelectorAll('a.btn, button.btn, form.inline-form'), function (b) {
+        if (b.closest('details, .kb')) return false;
+        if (b.matches('a.btn, button.btn') && b.closest('form.inline-form')) return false;
+        return true;
+      });
+      if (btns.length < 4) return;
+      var isMain = function (b) { var x = b.matches('form') ? b.querySelector('.btn') : b; return x && !/\b(sec|ghost|danger|light|out)\b/.test(x.className); };
+      var keep = [], main = btns.filter(isMain)[0];
+      if (main) keep.push(main);
+      btns.forEach(function (b) { if (keep.length < 2 && keep.indexOf(b) < 0) keep.push(b); });
+      var rest = btns.filter(function (b) { return keep.indexOf(b) < 0; });
+      if (!rest.length) return;
+      var d = document.createElement('details'); d.className = 'kb ph-more';
+      d.innerHTML = '<summary aria-label="Weitere Aktionen" title="Weitere Aktionen">⋯</summary><div class="kb-pop"></div>';
+      var pop = d.querySelector('.kb-pop');
+      rest[0].parentNode.insertBefore(d, rest[0]);
+      rest.forEach(function (b) { pop.appendChild(b); });
+    });
     document.addEventListener('click', function (e) {
       Array.prototype.forEach.call(document.querySelectorAll('details.kb[open]'), function (k) { if (!k.contains(e.target)) k.open = false; });
     });

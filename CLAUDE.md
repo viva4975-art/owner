@@ -6452,3 +6452,9 @@ Testadresse.
   Hover-Effekt), Karte in Karte ohne zweiten Rahmen (nur feine Trennlinie). **Leer-Hinweise** nur als grauer Text ohne
   Kasten/Symbol. **Status-Schilder** als Punkt + Text statt farbiger Fläche (Tags/Marken bleiben, Tags ruhig grau).
   Gesamtbetrag im Rechnungsbrief ohne rosa Fläche. Funktionen unverändert.
+- 2026-12-02: **Minimalismus, Rest + Handy-Anzeige** (Ahmed, iPhone Kunde → Rechnungen): Monatsübersicht Netto/Brutto beim
+  Kunden/Objekt als kleine Tabelle Monat | Netto | Brutto mit Summe (bleibt am Handy Tabelle, vorher eine lange
+  Kartenliste); „PDF“ neben der Rechnungsnummer als kleines Schild mit Abstand (klebte als „1038650PDF“ dran);
+  Status-Schilder (offen, bezahlt, überfällig …) behalten ihre Farbe als Punkt + farbiger Text (waren durch den
+  Minimalismus alle grau). Seitenköpfe mit 4 und mehr Knöpfen zeigen Hauptaktion + eine weitere, der Rest unter „⋯“
+  (aktuell haben alle Seitenköpfe höchstens 2 Knöpfe, greift also nur bei künftigen).

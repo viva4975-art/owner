@@ -522,9 +522,17 @@ html body.nui main .badge:not(.tag):not(.kind):not(.gp-team):not(.brand):not(.go
 html body.nui main .badge:not(.tag):not(.kind):not(.gp-team):not(.brand):not(.gold):not(.cnt)::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex:none;opacity:.85}
 html body.nui main .badge:not(.tag):not(.kind):not(.gp-team):not(.brand):not(.gold):not(.cnt):is(.draft,.muted){color:#8a8a90!important}
 /* Tags ruhig grau */
-html body.nui main .badge.tag,html body.nui main .tag{background:#f2f2f4!important;color:#44444a!important;border:0!important}
+html body.nui main .badge.tag,html body.nui main .tag:not(.ok):not(.warn):not(.err):not(.info):not(.draft){background:#f2f2f4!important;color:#44444a!important;border:0!important}
+html body.nui main .tag:is(.ok,.warn,.err,.info,.draft){background:transparent!important;border:0!important;padding:0 2px!important;font-weight:500;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+html body.nui main .tag:is(.ok,.warn,.err,.info,.draft)::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+html body.nui main .tag.info{color:#1f4f8a}html body.nui main .tag.draft{color:#8a8a90}
 /* Hervorgehobene Beträge ohne Fläche */
 html body.nui main .tot>b{background:none!important;padding:0!important;color:var(--ink,#1d1d1f)!important}
 /* Seitenköpfe/Absätze: Einleitungstexte unter Titeln dezenter */
 html body.nui main .page-head p.small,html body.nui main .page-head>p.mut{max-width:760px;color:#8a8a90}
+/* PDF-Verweis neben einer Nummer: eigener kleiner Knopf, nicht angeklebt */
+a.pdf{display:inline-block;margin-left:8px;padding:0 6px;border:1px solid #d9d9de;border-radius:5px;font-size:11px;font-weight:600;line-height:18px;color:#55555b;text-decoration:none;vertical-align:1px}
+a.pdf:hover{border-color:var(--bordeaux,#811d40);color:var(--bordeaux,#811d40)}
+/* Seitenkopf: höchstens Hauptaktion + eine weitere sichtbar, Rest unter „⋯“ */
+html body.nui .pagehead details.kb.ph-more{display:inline-block}
 `;

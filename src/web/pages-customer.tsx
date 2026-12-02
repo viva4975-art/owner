@@ -443,36 +443,30 @@ export const EntityInvoices: FC<{
           + Rechnung
         </a>
       </div>
-      <div class="tbl" style="margin-bottom:20px">
-        <table>
+      <div class="tbl" style="margin-bottom:20px;max-width:520px">
+        <table class="keep">
           <thead>
             <tr>
-              <th />
-              {months.map((m) => (
-                <th class="r">{monthLabel(m.month).replace(/ (\d\d)$/, ' 20$1')}</th>
-              ))}
-              <th class="r">Summe</th>
+              <th>Monat</th>
+              <th class="r">Netto</th>
+              <th class="r">Brutto</th>
             </tr>
           </thead>
           <tbody>
+            {months.map((m) => (
+              <tr>
+                <td>{monthLabel(m.month).replace(/ (\d\d)$/, ' 20$1')}</td>
+                <td class="r">{euro(m.net_cents)}</td>
+                <td class="r">{euro(m.gross_cents)}</td>
+              </tr>
+            ))}
             <tr>
               <td>
-                <b>Netto</b>
+                <b>Summe</b>
               </td>
-              {months.map((m) => (
-                <td class="r">{euro(m.net_cents)}</td>
-              ))}
               <td class="r">
                 <b>{euro(sumNet)}</b>
               </td>
-            </tr>
-            <tr>
-              <td>
-                <b>Brutto</b>
-              </td>
-              {months.map((m) => (
-                <td class="r">{euro(m.gross_cents)}</td>
-              ))}
               <td class="r">
                 <b>{euro(sumGross)}</b>
               </td>

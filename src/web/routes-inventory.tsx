@@ -98,7 +98,7 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
             <div class="card">
               <h3>Nachweise & Dokumente</h3>
               <p class="small mut" style="margin-top:0">
-                Freistellungsbescheinigung, Unbedenklichkeitsbescheinigungen (Krankenkasse, BG, SOKA),
+                Freistellungsbescheinigung, Unbedenklichkeitsbescheinigungen (Krankenkasse, BG),
                 Mindestlohnerklärung, Verträge.
               </p>
               <FileArea

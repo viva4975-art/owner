@@ -3176,7 +3176,8 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
             <h3 style="margin-top:0">Rechnungsverfolgung</h3>
             <p class="small mut" style="margin-top:-6px">
               Je Abrechnungszeitraum bis heute (laufender Zeitraum oben): ist die Rechnung des
-              Nachunternehmers da? Zuordnung im Rechnungseingang („Aufträge / Zeiträume“).
+              Nachunternehmers da? Zuordnung in der Eingangsrechnung unter „Zuordnung“ (Bestellung und Monat
+              wählen).
             </p>
             <div class="tablewrap">
               <table class="stack-m">

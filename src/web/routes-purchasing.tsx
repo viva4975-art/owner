@@ -2216,7 +2216,7 @@ function sumRows(){var n=document.getElementById('net');if(!n)return;var s=0,any
 n.readOnly=any;n.classList.toggle('ro-sum',any);n.title=any?'Summe der Bestellzeilen – Beträge in den Zeilen ändern':'';if(!any)return;var v=cents(s);if(n.value!==v){n.value=v;n.dispatchEvent(new Event('change',{bubbles:true}));}}
 rows.addEventListener('input',function(e){if(e.target.matches&&e.target.matches('[name=link_net]'))sumRows();});
 rows.addEventListener('change',function(e){if(e.target.matches&&e.target.matches('[name=link_month],select[name=link_site]'))suggest();});
-if(sup)sup.addEventListener('change',function(){stCache={};});window.addEventListener('load',function(){setTimeout(sumRows,60);});
+if(sup)sup.addEventListener('change',function(){stCache={};});window.addEventListener('load',function(){setTimeout(function(){suggest();sumRows()},60);});setTimeout(function(){if(!document.getElementById('net').value||document.getElementById('net').value==='0,00')suggest()},500);
 function multi(){var sites={},m=false,label='';rows.querySelectorAll('select[name=link_sc]').forEach(function(x){var o=x.selectedOptions[0];if(!o||!o.value)return;sites[o.dataset.site]=1;if(+o.dataset.multi>1)m=true;if(!label)label=(o.textContent.split(' · ')[1]||'').trim();});var n=Object.keys(sites).length;var any=n>0;m=m||n>1;var bx=document.getElementById('site-box'),au=document.getElementById('site-auto'),si=document.getElementById('site_id'),mb=document.getElementById('month-box'),tx=document.getElementById('site-auto-text');if(!bx||!au)return;bx.hidden=any;au.hidden=!any;if(mb)mb.hidden=any;if(tx)tx.textContent=m?'automatisch – die Kosten werden auf die Objekte der Bestellungen verteilt (Beträge je Zeile, sonst nach Preis; Sammelbestellung nach Fläche bzw. Betrag je Objekt).':'aus der Bestellung: '+label;if(any&&si&&si.value){si.value='';if(si._cbLabel)si._cbLabel();}}
 rows.addEventListener('change',function(e){if(e.target.matches&&e.target.matches('select[name=link_sc]'))setTimeout(multi,0);});multi();
 // Eingaben-Wiederherstellung und Safari-Zurück setzen Werte ohne „change“ → nachträglich noch einmal prüfen
@@ -2397,18 +2397,25 @@ var b=document.querySelector('[data-nu-add]');if(b)b.addEventListener('click',fu
           <details
             class="card"
             open={
-              allocations.reduce((a, x) => a + x.net_cents, 0n) !== i.net_cents ||
-              allocations.some((a) => !a.auto)
+              allocations.length > 0 &&
+              (allocations.reduce((a, x) => a + x.net_cents, 0n) !== i.net_cents ||
+                allocations.some((a) => !a.auto))
             }
           >
             <summary style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;cursor:pointer">
               <h3 style="margin:0">Kostenstellen (Nachkalkulation)</h3>
-              <span
-                class={`badge ${allocations.reduce((a, x) => a + x.net_cents, 0n) === i.net_cents ? 'ok' : 'warn'}`}
-              >
-                zugeordnet {euro(allocations.reduce((a, x) => a + x.net_cents, 0n))} von {euro(i.net_cents)}{' '}
-                netto
-              </span>
+              {allocations.length ? (
+                <span
+                  class={`badge ${allocations.reduce((a, x) => a + x.net_cents, 0n) === i.net_cents ? 'ok' : 'warn'}`}
+                >
+                  zugeordnet {euro(allocations.reduce((a, x) => a + x.net_cents, 0n))} von {euro(i.net_cents)}{' '}
+                  netto
+                </span>
+              ) : (
+                <span class="small mut">
+                  keiner Kostenstelle zugeordnet – zählt nicht in der Nachkalkulation
+                </span>
+              )}
               {allocations.length > 0 && allocations.every((a) => a.auto) && (
                 <span class="small mut">automatisch aus Objekt und Leistungsmonat</span>
               )}
@@ -2746,7 +2753,10 @@ var b=document.querySelector('[data-nu-add]');if(b)b.addEventListener('click',fu
       throw new BusinessError('Status ungültig');
     await decideIncoming(sql, id, s, c.get('actor'));
     return back(c, `/rechnungseingang/${id}`, {
-      ok: s === 'freigegeben' ? 'Freigegeben – erscheint im Zahlungslauf.' : 'Status geändert.',
+      ok:
+        s === 'freigegeben'
+          ? 'Freigegeben – steht jetzt in der Zahlungsliste (Abrechnung → Zahlungsliste).'
+          : 'Status geändert.',
     });
   });
 
@@ -2812,14 +2822,14 @@ var b=document.querySelector('[data-nu-add]');if(b)b.addEventListener('click',fu
           <div class="kpi">
             <div class="l">offen (freigegeben)</div>
             <div class="v">{euro(sum)}</div>
-            <div class="s">{list.length} Rechnungen</div>
+            <div class="s">{anz(list.length, 'Rechnung', 'Rechnungen')}</div>
           </div>
           <div class="kpi">
             <div class="l">fällig in 7 Tagen / mit Skonto</div>
             <div class="v" style="color:var(--warn)">
               {euro(dueSoon.reduce((a, p) => a + p.amount, 0n))}
             </div>
-            <div class="s">{dueSoon.length} Rechnungen</div>
+            <div class="s">{anz(dueSoon.length, 'Rechnung', 'Rechnungen')}</div>
           </div>
           <div class="kpi">
             <div class="l">Skonto möglich bei Zahlung am {dateDe(pay)}</div>
@@ -2941,60 +2951,59 @@ var b=document.querySelector('[data-nu-add]');if(b)b.addEventListener('click',fu
               </tbody>
             </table>
           </div>
-          <div class="formfoot" style="flex-wrap:wrap;justify-content:flex-start;gap:10px">
-            <span style="font-weight:600">Ausgewählte als bezahlt festhalten:</span>
-            <select name="zahlart" aria-label="Zahlart" style="max-width:170px">
-              {(Object.keys(PAID_METHOD) as PaidMethod[]).map((m) => (
-                <option value={m}>{PAID_METHOD[m]}</option>
-              ))}
-            </select>
-            <label class="chk" style="margin:0">
-              <input type="checkbox" name="skonto" value="1" checked={list.some((p) => p.skonto > 0n)} />{' '}
-              Skonto abziehen (nur wo die Skontofrist am Zahlungstag noch läuft)
-            </label>
-            <input name="notiz" placeholder="Notiz (optional)" style="max-width:220px" />
-            <button
-              class="btn"
-              style="margin-left:auto"
-              disabled={!list.length && !rdue.length}
-              onclick="return window.vdNuCheck() && confirm('Ausgewählte Rechnungen als bezahlt festhalten?')"
-            >
-              Als bezahlt festhalten
-            </button>
-          </div>
-          <div
-            class="formfoot"
-            style="flex-wrap:wrap;justify-content:flex-start;gap:10px;border-top:0;padding-top:0"
-          >
-            <span style="font-weight:600">oder SEPA-Datei für die Bank:</span>
-            <input type="hidden" name="run_id" value={randomUUID()} />
-            <label for="ausfuehrung" class="small" style="margin:0">
-              Ausführung am
-            </label>
-            <input
-              id="ausfuehrung"
-              type="date"
-              name="ausfuehrung"
-              value={today}
-              min={today}
-              style="max-width:170px"
-            />
-            <select name="konto" aria-label="von Konto" style="max-width:260px">
-              {seller.bankAccounts.map((a) => (
-                <option value={a.iban}>
-                  {a.name} · …{a.iban.replace(/\s/g, '').slice(-4)}
-                </option>
-              ))}
-            </select>
-            <button
-              class="btn sec"
-              style="margin-left:auto"
-              formaction="/zahlungsliste/sepa"
-              disabled={!list.length && !rdue.length}
-              onclick="return window.vdNuCheck() && confirm('SEPA-Datei für die ausgewählten Rechnungen erstellen? Die Rechnungen gelten danach als bezahlt.')"
-            >
-              <Icon name="download" /> SEPA-Datei erstellen
-            </button>
+          <div class="formfoot" style="flex-direction:column;align-items:stretch;gap:8px">
+            <div class="pay-row" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+              <span style="font-weight:600">Ausgewählte als bezahlt festhalten:</span>
+              <select name="zahlart" aria-label="Zahlart" style="max-width:170px">
+                {(Object.keys(PAID_METHOD) as PaidMethod[]).map((m) => (
+                  <option value={m}>{PAID_METHOD[m]}</option>
+                ))}
+              </select>
+              <label class="chk" style="margin:0">
+                <input type="checkbox" name="skonto" value="1" checked={list.some((p) => p.skonto > 0n)} />{' '}
+                Skonto abziehen (nur wo die Skontofrist am Zahlungstag noch läuft)
+              </label>
+              <input name="notiz" placeholder="Notiz (optional)" style="max-width:220px" />
+              <button
+                class="btn"
+                style="margin-left:auto"
+                disabled={!list.length && !rdue.length}
+                onclick="return window.vdNuCheck() && confirm('Ausgewählte Rechnungen als bezahlt festhalten?')"
+              >
+                Als bezahlt festhalten
+              </button>
+            </div>
+            <div class="pay-row" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+              <span style="font-weight:600">oder SEPA-Datei für die Bank:</span>
+              <input type="hidden" name="run_id" value={randomUUID()} />
+              <label for="ausfuehrung" class="small" style="margin:0">
+                Ausführung am
+              </label>
+              <input
+                id="ausfuehrung"
+                type="date"
+                name="ausfuehrung"
+                value={today}
+                min={today}
+                style="max-width:170px"
+              />
+              <select name="konto" aria-label="von Konto" style="max-width:260px">
+                {seller.bankAccounts.map((a) => (
+                  <option value={a.iban}>
+                    {a.name} · …{a.iban.replace(/\s/g, '').slice(-4)}
+                  </option>
+                ))}
+              </select>
+              <button
+                class="btn sec"
+                style="margin-left:auto"
+                formaction="/zahlungsliste/sepa"
+                disabled={!list.length && !rdue.length}
+                onclick="return window.vdNuCheck() && confirm('SEPA-Datei für die ausgewählten Rechnungen erstellen? Die Rechnungen gelten danach als bezahlt.')"
+              >
+                <Icon name="download" /> SEPA-Datei erstellen
+              </button>
+            </div>
           </div>
           <script
             dangerouslySetInnerHTML={{

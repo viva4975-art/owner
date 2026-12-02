@@ -1481,12 +1481,15 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
             <h3>So stempeln Mitarbeitende</h3>
             <ol class="small" style="padding-left:18px;margin:0">
               <li>
-                QR-Code am Objekt mit der Handy-Kamera scannen (Aushang unter Objekt → „QR-Aushang
-                Zeiterfassung“).
+                App installieren (Aushang unter Verwaltung → „App installieren“) und mit Personalnummer und
+                PIN anmelden. Beim ersten Mal mit dem Geburtsdatum (TTMMJJ) – danach eigene PIN festlegen.
               </li>
-              <li>Einmalig mit Personalnummer und PIN anmelden (bleibt 14 Tage angemeldet).</li>
-              <li>„Arbeit beginnen“ – am Ende „Arbeit beenden“ mit Pause.</li>
-              <li>Vergessen? „Zeit nachtragen“ – das Büro gibt frei.</li>
+              <li>Am Objekt die Stoppuhr unten rechts antippen: Start – am Ende Stopp.</li>
+              <li>
+                Oder den geplanten Einsatz nach Schichtende mit „Zeiten bestätigen“ bestätigen; stimmt die
+                Zeit nicht, dort „Zeit bearbeiten“ – geht als Nachtrag an die Objektleitung.
+              </li>
+              <li>Nur bei Art „Stoppuhr mit QR-Code“: zum Start den QR-Code am Objekt scannen.</li>
             </ol>
             <p class="small mut">
               Sprachen: Deutsch, Englisch, Rumänisch, Türkisch, Polnisch, Kroatisch/Bosnisch/Serbisch,

@@ -78,6 +78,13 @@ export const CLIENT_JS = String.raw`
         return row;
       });
     }
+    var chips = form.querySelectorAll('[data-chips]');
+    if (chips.length) {
+      data.chips = {};
+      Array.prototype.forEach.call(chips, function (box) {
+        data.chips[box.getAttribute('data-chips')] = Array.prototype.map.call(box.querySelectorAll('.chip:not(.fixed) input[type=hidden]'), function (h) { return h.value; });
+      });
+    }
     return data;
   }
   function apply(form, data) {
@@ -85,6 +92,7 @@ export const CLIENT_JS = String.raw`
     var toggled = [];
     var byKey = {};
     data.f.forEach(function (x) { byKey[x[0] + '#' + x[1]] = x[2]; });
+    var changedSel = [];
     fieldsOf(form).forEach(function (el) {
       var idx = slot(el, seen);
       var v = byKey[el.name + '#' + idx];
@@ -92,7 +100,19 @@ export const CLIENT_JS = String.raw`
       if (el.type === 'checkbox' || el.type === 'radio') {
         var on = v === '1';
         if (el.checked !== on) { el.checked = on; if (on && el.type === 'radio') toggled.push(el); }
-      } else el.value = v;
+      } else {
+        if (el.tagName === 'SELECT' && el.value !== v && !el.hasAttribute('data-autosubmit')) changedSel.push(el);
+        el.value = v;
+      }
+    });
+    // Abhängige Felder folgen der wiederhergestellten Auswahl (z. B. Staatsangehörigkeit → Aufenthaltstitel)
+    changedSel.forEach(function (el) { el.dispatchEvent(new Event('change', { bubbles: true })); });
+    if (data.chips) Array.prototype.forEach.call(form.querySelectorAll('[data-chips]'), function (box) {
+      var vals = data.chips[box.getAttribute('data-chips')];
+      if (!vals) return;
+      if (!box._vdAdd) { box._vdPending = vals; return; }
+      Array.prototype.forEach.call(box.querySelectorAll('.chip:not(.fixed)'), function (c) { c.remove(); });
+      vals.forEach(function (v) { box._vdAdd(v); });
     });
     // Umgeschaltete Auswahlknöpfe melden (blendet abhängige Felder ein/aus, z. B. Vergütungsart)
     toggled.forEach(function (r) { r.dispatchEvent(new Event('change', { bubbles: true })); });
@@ -226,7 +246,7 @@ export const CLIENT_JS = String.raw`
   // Der Server leitet nach erfolgreichem Speichern dorthin weiter (?_zurueck=…), bei Fehlern bleibt das Formular offen.
   (function () {
     var backA = document.querySelector('.crumbs a.crumb-back');
-    if (!backA) return;
+    if (!backA || window.frameElement) return;
     var backTo = backA.getAttribute('href');
     if (!backTo || backTo.charAt(0) !== '/') return;
     // zuletzt gesehene Fassung der Liste (Filter, Seite) – wie der Knopf „‹ Zurück zu …“
@@ -236,9 +256,14 @@ export const CLIENT_JS = String.raw`
         if (last && last.indexOf(backTo + '?') === 0) backTo = last;
       } catch (e) {}
     }
+    // Nur Eingabeseiten (…/neu, …/bearbeiten, Editor /x/<id>) – nicht Übersichten mit kleinen Unterformularen
+    var pth = location.pathname.replace(/\/+$/, '');
+    var editor = /\/(neu|bearbeiten)(\/|$)/.test(pth) ||
+      (/\/[0-9a-f-]{36}$/.test(pth) && !/^\/(kunden|objekte|personal|lieferanten|nachunternehmer)\/[0-9a-f-]{36}$/.test(pth));
+    if (!editor) return;
     Array.prototype.forEach.call(document.querySelectorAll('form'), function (f) {
       if ((f.getAttribute('method') || '').toLowerCase() !== 'post' || f.hasAttribute('data-noback')) return;
-      if (f.closest('table')) return;
+      if (f.closest('table, .info-col, .side-col, aside, details, .drop')) return;
       var feet = f.querySelectorAll('.formfoot, .form-foot, .actions');
       var foot = feet[feet.length - 1];
       if (!foot || foot.querySelector('.save-back')) return;
@@ -258,13 +283,42 @@ export const CLIENT_JS = String.raw`
       nb.setAttribute('formaction', act + (act.indexOf('?') < 0 ? '?' : '&') + '_zurueck=' + encodeURIComponent(backTo));
       b.parentNode.insertBefore(nb, b.nextSibling);
       // einheitlich: „Abbrechen“ ganz rechts im Fuß (geht ohne Speichern zur Liste zurück), falls nicht schon da
-      if (!/abbrechen/i.test(foot.textContent || '')) {
+      var hasBack = Array.prototype.some.call(foot.querySelectorAll('a'), function (a) { return /abbrechen|zurück/i.test(a.textContent || ''); });
+      if (!hasBack) {
         var ca = document.createElement('a');
         ca.className = 'btn ghost cancel-back';
         ca.href = backTo;
         ca.textContent = 'Abbrechen';
         foot.appendChild(ca);
       }
+    });
+  })();
+
+  // ---- Beträge/Mengen: Zahlentastatur am Handy
+  Array.prototype.forEach.call(document.querySelectorAll('input:not([type]),input[type=text]'), function (el) {
+    if (el.hasAttribute('inputmode') || !el.name) return;
+    if (/(^|_)(price|preis|amount|betrag|qty|quantity|menge|net|netto|gross|brutto|rate|satz|unit_price|cents)(_|$)|_cents$|_net$/i.test(el.name)) el.setAttribute('inputmode', 'decimal');
+  });
+
+  // ---- Handy: zu breite Listen-Tabellen werden Karten (Beschriftung je Wert aus dem Tabellenkopf) – Prüfdurchgang 02.12.
+  (function () {
+    if (!window.matchMedia || !window.matchMedia('(max-width:640px)').matches) return;
+    if (document.body.classList.contains('appmode')) return;
+    Array.prototype.forEach.call(document.querySelectorAll('main .tbl > table'), function (t) {
+      var box = t.parentElement;
+      if (box.classList.contains('stack-m') || t.classList.contains('keep') || t.classList.contains('lines')) return;
+      if (t.querySelector('tbody input:not([type=checkbox]):not([type=hidden]), tbody select, tbody textarea')) return;
+      if (t.scrollWidth <= box.clientWidth + 4) return;
+      var heads = Array.prototype.map.call(t.querySelectorAll('thead th'), function (th) { return (th.textContent || '').trim(); });
+      if (!heads.length || heads.length > 9) return;
+      Array.prototype.forEach.call(t.querySelectorAll('tbody tr'), function (tr) {
+        var i = 0;
+        Array.prototype.forEach.call(tr.children, function (td) {
+          var h = heads[i] || ''; i += td.colSpan || 1;
+          if (h && i > 1 && !td.hasAttribute('data-l') && !td.hasAttribute('data-label')) td.setAttribute('data-l', h);
+        });
+      });
+      box.classList.add('stack-m');
     });
   })();
 
@@ -990,6 +1044,12 @@ export const CLIENT_JS = String.raw`
       box.closest('form') && box.closest('form').dispatchEvent(new Event('input', { bubbles: true }));
     }
     if (!inp) return;
+    box._vdAdd = add;
+    if (box._vdPending) {
+      Array.prototype.forEach.call(box.querySelectorAll('.chip:not(.fixed)'), function (c) { c.remove(); });
+      box._vdPending.forEach(function (v) { add(v); });
+      box._vdPending = null;
+    }
     inp.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(inp.value); }
       else if (e.key === 'Backspace' && !inp.value) { var l = box.querySelectorAll('.chip:not(.fixed)'); if (l.length) l[l.length - 1].remove(); }
@@ -1355,6 +1415,6 @@ export const CLIENT_JS = String.raw`
 
   // Beschäftigungsart-Chip folgt der Auswahl
   var emp = document.getElementById('employment_type'), ec = document.querySelector('[data-emp-chip]');
-  if (emp && ec) emp.addEventListener('change', function () { ec.textContent = emp.options[emp.selectedIndex].text; });
+  if (emp && ec) emp.addEventListener('change', function () { ec.textContent = emp.value ? emp.options[emp.selectedIndex].text : 'Beschäftigungsart'; ec.classList.toggle('chip-ph', !emp.value); });
 })();
 `;

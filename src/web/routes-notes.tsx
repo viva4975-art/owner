@@ -143,7 +143,7 @@ export function registerNoteRoutes(ctx: Ctx, base: string, type: EntityType, she
               <div>
                 <label>Erfasser</label>
                 <div>
-                  {n ? n.author : <span class="mut">{c.get('actor')} (Sie)</span>}
+                  {n ? n.author : <span class="mut">{c.get('user').name || c.get('actor')} (Sie)</span>}
                   {n?.updated_by && <span class="small faint"> · zuletzt geändert von {n.updated_by}</span>}
                 </div>
               </div>

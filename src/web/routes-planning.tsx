@@ -281,23 +281,6 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
       const role = c.get('user').role;
       return (
         <>
-          {plans.length > 0 && ['admin', 'personal'].includes(role) && (
-            <form
-              method="post"
-              action="/einsatzplanung/loeschen"
-              class="actions"
-              style="margin-top:0;justify-content:flex-end"
-              onsubmit={`return confirm(${JSON.stringify(
-                `Alle ${plans.length} Einsätze dieser Person löschen (auch beendete)? Erfasste Zeiten bleiben erhalten, nur die Verknüpfung zum Einsatz entfällt.`,
-              )})`}
-            >
-              <input type="hidden" name="zurueck" value={ret} />
-              {plans.map((p) => (
-                <input type="hidden" name="ids" value={p.id} />
-              ))}
-              <button class="btn sm danger">Alle Einsätze löschen ({plans.length})</button>
-            </form>
-          )}
           <EmployeePlanList
             employeeId={e.id}
             plans={plans as unknown as PlanRowLite[]}
@@ -311,6 +294,23 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
             <summary class="small mut">Einzelne Einträge (Ändern, Beenden, Löschen)</summary>
             <PlanTable plans={plans} show="site" ret={ret} />
           </details>
+          {plans.length > 0 && ['admin', 'personal'].includes(role) && (
+            <form
+              method="post"
+              action="/einsatzplanung/loeschen"
+              class="actions"
+              style="margin-top:14px;justify-content:flex-end"
+              onsubmit={`return confirm(${JSON.stringify(
+                `Alle ${plans.length} Einsätze dieser Person löschen (auch beendete)? Erfasste Zeiten bleiben erhalten, nur die Verknüpfung zum Einsatz entfällt.`,
+              )})`}
+            >
+              <input type="hidden" name="zurueck" value={ret} />
+              {plans.map((p) => (
+                <input type="hidden" name="ids" value={p.id} />
+              ))}
+              <button class="btn sm danger">Alle Einsätze dieser Person löschen</button>
+            </form>
+          )}
         </>
       );
     }),
@@ -1751,8 +1751,10 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
             </div>
           </div>
           {(canExtra || payouts.length > 0) && (
-            <div class="card" id="abgeltung">
-              <h3>Urlaubsabgeltung</h3>
+            <details class="card" id="abgeltung" open={payouts.length > 0 || !!pv?.fixed}>
+              <summary>
+                <h3 style="display:inline">Urlaubsabgeltung</h3>
+              </summary>
               <p class="muted">
                 Nicht genommener Urlaub wird bei Austritt ausgezahlt (§ 7 Abs. 4 BUrlG): Tage × Stunden je Tag
                 als Lohnart „Urlaubsabgeltung“ im Abrechnungsmonat (Stundenliste &amp; Lohnarten, Lohnexport),
@@ -1857,7 +1859,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
                   </div>
                 </form>
               )}
-            </div>
+            </details>
           )}
           {canExtra && (
             <p class="small">
@@ -1865,8 +1867,10 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
             </p>
           )}
           {(canExtra || extras.length > 0) && (
-            <div class="card" id="zusatzurlaub">
-              <h3>Zusätzlicher Urlaub</h3>
+            <details class="card" id="zusatzurlaub" open={extras.length > 0}>
+              <summary>
+                <h3 style="display:inline">Zusätzlicher Urlaub</h3>
+              </summary>
               <p class="muted">
                 Kommt zum automatisch gerechneten Anspruch dazu (30 Tage bei 5-Tage-Woche), z. B.
                 Schwerbehinderung (5 Tage bei 5-Tage-Woche, § 208 SGB IX) oder eine Vereinbarung. Minus zieht
@@ -1930,14 +1934,14 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
                   </label>
                   <label>
                     Grund
-                    <input name="reason" required placeholder="z. B. Schwerbehinderung (§ 208 SGB IX)" />
+                    <input name="reason" required placeholder="z. B. Schwerbehinderung" />
                   </label>
                   <div class="formfoot">
                     <button class="btn">Zusätzlichen Urlaub eintragen</button>
                   </div>
                 </form>
               )}
-            </div>
+            </details>
           )}
         </>
       );

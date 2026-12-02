@@ -111,12 +111,27 @@ export const supplierInput = z.object({
       .default(null),
   ),
   street: optText,
-  postal_code: optText,
+  postal_code: z.preprocess(
+    emptyToNull,
+    z
+      .string()
+      .trim()
+      .regex(/^[A-Z0-9][A-Z0-9 -]{2,9}$/i, 'PLZ ungültig (in Deutschland 5 Ziffern)')
+      .nullable()
+      .default(null),
+  ),
   city: optText,
   email: z.preprocess(emptyToNull, z.email('E-Mail ungültig').nullable().default(null)),
   phone: optText,
   contact_name: optText,
-  vat_id: optText,
+  vat_id: z.preprocess(
+    (v) => (typeof v === 'string' ? v.replace(/\s/g, '').toUpperCase() || null : v),
+    z
+      .string()
+      .regex(/^[A-Z]{2}[A-Z0-9+*]{2,13}$/, 'USt-IdNr. ungültig (z. B. DE123456789)')
+      .nullable()
+      .default(null),
+  ),
   tax_no: optText,
   iban: z.preprocess(
     (v) => (typeof v === 'string' ? v.replace(/\s/g, '').toUpperCase() || null : v),

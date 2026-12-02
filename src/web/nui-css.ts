@@ -412,4 +412,44 @@ html body.nui main form[method="post" i] div.chk:not([hidden]):not([style*="none
 html body.nui main form[method="post" i] .grid>div.chk:not([hidden]){align-self:end;margin:0!important}
 html body.nui main form[method="post" i] div.chk>input[type=checkbox],html body.nui main form[method="post" i] div.chk>input[type=radio]{flex:none;width:18px!important;height:18px!important;margin:1px 0 0!important;position:static!important}
 html body.nui main form[method="post" i] div.chk>label{margin:0!important;padding:0!important;line-height:1.45}
+
+/* Prüfdurchgang Personal (Ahmed 02.12.) */
+.emp-head-r{flex-wrap:wrap}
+@media (max-width:760px){html body.nui .ent-name h1{font-size:21px}
+html body.nui .ent-acts,html body.nui .emp-head-r{flex-wrap:wrap;max-width:100%}
+html body.nui main table.ts,html body.nui main table.ts-sum{display:block;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}}
+.chip.chip-ph{background:transparent!important;color:var(--n-t2,#6e6e73)!important;border:1px dashed #c9c9cf!important;font-weight:500}
+/* Tabellen direkt in Karten nicht an der Kante */
+html body.nui main .card>table,html body.nui main .card>.tbl,html body.nui main .card>form>table{width:100%}
+html body.nui main .card>table:not(.tbl table) :is(th,td):first-child{padding-left:4px}
+html body.nui main .card>table:not(.tbl table) :is(th,td):last-child{padding-right:4px}
+
+/* Kleine Unterformulare (Seitenkarte, aufklappbar, Karte in Karte): Fuß nicht schwebend, ohne Rand-Überhang */
+html body.nui main :is(.info-col,.side-col,aside,details,.drop,.cols) form[method="post" i]>:is(.formfoot,.actions):not([hidden]){position:static!important;margin:12px 0 0!important;padding:0!important;border:0!important;background:transparent!important;border-radius:0}
+
+/* Arbeitsschein-Regiestunden: passt ohne Querscrollen (Prüfdurchgang 02.12.) */
+html body.nui #wr-regie{table-layout:fixed;width:100%}
+html body.nui #wr-regie :is(th,td):not(:first-child){padding-left:3px!important}html body.nui #wr-regie :is(th,td):not(:last-child){padding-right:3px!important}
+html body.nui #wr-regie td{width:auto!important;min-width:0!important}
+html body.nui #wr-regie input{min-width:0!important;width:100%!important;padding-left:6px!important;padding-right:4px!important;font-size:13px!important}
+html body.nui #wr-regie input[type=time]::-webkit-calendar-picker-indicator{display:none}
+html body.nui #wr-regie :is(th,td):first-child{width:142px!important}
+html body.nui #wr-regie thead th:nth-last-child(1){width:90px!important}
+html body.nui #wr-regie thead th:nth-last-child(2){width:58px!important}
+html body.nui #wr-regie thead th:nth-last-child(3){width:52px!important}
+html body.nui #wr-regie thead th:nth-last-child(4),html body.nui #wr-regie thead th:nth-last-child(5){width:70px!important}
+html body.nui #wr-regie td:last-child .btn{padding:0 7px!important;min-width:0}
+html.in-dlg main .card{max-width:none!important}
+
+html body.nui main td.r{white-space:nowrap}
+html body.nui main a[href^="tel:"]{white-space:nowrap}
+html body.nui main form:not([method="post" i]) input:is([type=date],[type=month],[type=time]){max-width:220px}
+/* Leistungszeile: Kopieren/Inaktiv als kleine Symbol-Knöpfe statt voller Spalten */
+html body.nui .svc-line>.svc-copy{border-left:0!important;width:52px;flex:0 0 52px;align-self:center;height:auto;padding:6px 0;border-radius:8px}
+html body.nui .svc-line>.svc-copy button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:3px;color:inherit;cursor:pointer;font:inherit}
+html body.nui .svc-line>.svc-copy:hover{background:#f4f4f6}
+html body.nui .info-col>section.sc>.sc-foot{margin:14px -18px -16px!important;padding:12px 18px 14px!important}
+html body.nui main form .cbx-btn,html body.nui main form select{padding-right:30px!important}
+/* Datumsfelder außerhalb von Formular-Rastern nicht über die ganze Breite */
+html body.nui main form input:is([type=date],[type=month],[type=time]):not(.grid *):not(table *):not(.tp *){max-width:220px!important}
 `;

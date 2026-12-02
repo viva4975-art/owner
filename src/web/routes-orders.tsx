@@ -106,7 +106,7 @@ const WR_LINES_JS = `
   // Stunden aus von–bis minus Pause, Summe aller Stundenzeilen
   function num(v){v=(v||'').trim().replace(',','.');return v===''?NaN:+v}
   function sum(){if(!rt)return;var t=0;rt.querySelectorAll('[name=line_qty]').forEach(function(q){var v=num(q.value);if(!isNaN(v))t+=v});var el=document.getElementById('wr-regie-sum');if(el)el.textContent=(Math.round(t*100)/100).toString().replace('.',',')+' Std.'}
-  function rowCalc(tr){var f=tr.querySelector('[name=line_from]'),to=tr.querySelector('[name=line_to]'),b=tr.querySelector('[name=line_break]'),q=tr.querySelector('[name=line_qty]');if(!f||!to||!q||!f.value||!to.value)return;var a=f.value.split(':'),c=to.value.split(':');var m=(+c[0]*60+ +c[1])-(+a[0]*60+ +a[1]);if(m<=0)m+=1440;m-=(parseInt(b&&b.value,10)||0);if(m<=0)return;q.value=(Math.round(m/60*100)/100).toString().replace('.',',');q.dataset.touched='1';}
+  function rowCalc(tr){var f=tr.querySelector('[name=line_from]'),to=tr.querySelector('[name=line_to]'),b=tr.querySelector('[name=line_break]'),q=tr.querySelector('[name=line_qty]');if(!f||!to||!q||!f.value||!to.value)return;var a=f.value.split(':'),c=to.value.split(':');var m=(+c[0]*60+ +c[1])-(+a[0]*60+ +a[1]);if(m===0)return;if(m<0)m+=1440;var bv=(b&&b.value||'').trim(),bm=/^\\d{1,2}:\\d{2}$/.test(bv)?(+bv.split(':')[0]*60+ +bv.split(':')[1]):(parseInt(bv,10)||0);m-=bm;if(m<=0)return;q.value=(Math.round(m/60*100)/100).toString().replace('.',',');q.dataset.touched='1';}
   if(rt){rt.addEventListener('input',function(ev){var n=ev.target.name;if(n==='line_from'||n==='line_to'||n==='line_break')rowCalc(ev.target.closest('tr'));sum()});rt.addEventListener('click',function(){setTimeout(sum,0)});sum();}
   // Mitarbeiter angehakt → Regie-Zeile mit Namen anlegen
   document.querySelectorAll('input[name=employee]').forEach(function(x){x.addEventListener('change',function(){if(!x.checked||!rt)return;var n=x.dataset.name;var have=Array.prototype.some.call(rt.querySelectorAll('[name=line_person]'),function(p){return p.value===n});if(have)return;var empty=Array.prototype.find.call(rt.querySelectorAll('[name=line_person]'),function(p){return !p.value});if(!empty){document.getElementById('wr-regie-add').click();empty=rt.querySelector('tr:last-child [name=line_person]')}empty.value=n;})});
@@ -1625,8 +1625,13 @@ export function registerOrderRoutes({ app, deps, page, back, shells }: Ctx) {
           <input name="line_qty" value={l?.qty ?? ''} class="right" inputmode="decimal" placeholder="Std." />
         </td>
         <td style="width:120px;white-space:nowrap">
-          <button type="button" class="btn sm sec copy" title="Zeile kopieren (nächster Tag)">
-            Kopieren
+          <button
+            type="button"
+            class="btn sm sec copy"
+            title="Zeile kopieren (nächster Tag)"
+            aria-label="Zeile kopieren (nächster Tag)"
+          >
+            <Icon name="copy" size={14} />
           </button>{' '}
           <button type="button" class="btn sm sec del" title="entfernen">
             ×
@@ -1865,7 +1870,7 @@ export function registerOrderRoutes({ app, deps, page, back, shells }: Ctx) {
                 <span class="small mut">
                   Uhrzeit von–bis und Pause sind freiwillig – dann werden die Stunden ausgerechnet, sonst nur
                   Stunden eintragen. Angehakte Mitarbeiter werden als Zeile übernommen, Stunden aus
-                  Beginn/Ende vorgeschlagen. „Kopieren“ legt dieselbe Zeile für den nächsten Tag an.
+                  Beginn/Ende vorgeschlagen. „Kopieren“ legt dieselbe Zeile für den nächsten Tag an.{' '}
                   {regieRates.length > 1
                     ? 'Je Zeile den Regiestundensatz wählen – auf der Rechnung steht je Satz eine Position.'
                     : regieRates.length
@@ -1997,6 +2002,16 @@ export function registerOrderRoutes({ app, deps, page, back, shells }: Ctx) {
           throw new BusinessError(`Menge bei „${d || 'Leistung'}“ ungültig`);
         }
         if (quantity <= 0n) throw new BusinessError(`Menge bei „${d || 'Leistung'}“ muss größer 0 sein`);
+        if (kind[i] === 'r' && hhmm(lfrom[i]) && hhmm(lfrom[i]) === hhmm(lto[i]))
+          throw new BusinessError(
+            `Regiestunden ${(person[i] ?? '').trim()}: Beginn und Ende sind gleich (${hhmm(lfrom[i])}) – bitte Uhrzeit prüfen`,
+          );
+        const brk = (lbreak[i] ?? '').trim();
+        const brkMin = /^\d{1,3}$/.test(brk)
+          ? Number(brk)
+          : /^\d{1,2}:\d{2}$/.test(brk)
+            ? Number(brk.split(':')[0]) * 60 + Number(brk.split(':')[1])
+            : null;
         return {
           description: d,
           quantity,
@@ -2006,8 +2021,7 @@ export function registerOrderRoutes({ app, deps, page, back, shells }: Ctx) {
           lineDate: kind[i] === 'r' && /^\d{4}-\d{2}-\d{2}$/.test(ldate[i] ?? '') ? ldate[i]! : null,
           timeFrom: kind[i] === 'r' ? hhmm(lfrom[i]) : null,
           timeTo: kind[i] === 'r' ? hhmm(lto[i]) : null,
-          breakMinutes:
-            kind[i] === 'r' && /^\d{1,3}$/.test((lbreak[i] ?? '').trim()) ? Number(lbreak[i]) : null,
+          breakMinutes: kind[i] === 'r' ? brkMin : null,
         };
       });
     await saveWorkReport(

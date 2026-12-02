@@ -1371,6 +1371,16 @@ export async function officeSave(
     const gross = (e.getTime() - s.getTime()) / 60000;
     if (gross > 16 * 60) throw new BusinessError('Mehr als 16 Stunden am Stück – bitte prüfen');
     if (p.breakMinutes < 0 || p.breakMinutes >= gross) throw new BusinessError('Pause ungültig');
+    const [emp] = await tx<{ entry_date: string | null; exit_date: string | null }[]>`
+      select entry_date::text, exit_date::text from app.employees where id = ${p.employeeId}`;
+    if (emp?.entry_date && p.date < emp.entry_date)
+      throw new BusinessError(
+        `Datum liegt vor dem Eintritt (${emp.entry_date.split('-').reverse().join('.')}) – bitte prüfen`,
+      );
+    if (emp?.exit_date && p.date > emp.exit_date)
+      throw new BusinessError(
+        `Datum liegt nach dem Austritt (${emp.exit_date.split('-').reverse().join('.')}) – bitte prüfen`,
+      );
     await assertNoOverlap(tx, p.employeeId, s.toISOString(), e.toISOString(), p.id);
     if (cur) {
       await tx`update app.time_entries set employee_id = ${p.employeeId}, site_id = ${p.siteId}, work_date = ${p.date},

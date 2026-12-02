@@ -432,7 +432,7 @@ export const GroupSummary: FC<{ customerId: string; groups: InvoiceGroupRow[] }>
     </div>
     <div class="list">
       {groups
-        .filter((g) => g.active && g.site_ids.length)
+        .filter((g) => g.active)
         .map((g) => (
           <div class="row">
             <div class="main">
@@ -446,8 +446,10 @@ export const GroupSummary: FC<{ customerId: string; groups: InvoiceGroupRow[] }>
               )}
               <div class="small mut">
                 {FORMAT_LABEL[g.bill_format]}
-                {g.buyer_reference ? ` · ${g.buyer_reference}` : ''} · {g.site_ids.length} Objekt
-                {g.site_ids.length === 1 ? '' : 'e'}
+                {g.buyer_reference ? ` · ${g.buyer_reference}` : ''} ·{' '}
+                {g.site_ids.length
+                  ? `${g.site_ids.length} Objekt${g.site_ids.length === 1 ? '' : 'e'}`
+                  : 'noch keine Objekte'}
               </div>
             </div>
           </div>

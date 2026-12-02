@@ -1513,7 +1513,6 @@ export function registerModuleRoutes(ctx: Ctx) {
                           <th>Rechnung</th>
                           <th>Datum</th>
                           <th>Fällig</th>
-                          <th class="r">Fälligkeit</th>
                           <th class="r">Betrag</th>
                           <th class="r">bezahlt / verrechnet</th>
                           <th class="r">Offen</th>
@@ -1557,27 +1556,27 @@ export function registerModuleRoutes(ctx: Ctx) {
                                     Skonto bis {dateDe(i.skonto_date)}
                                   </div>
                                 )}
-                              </td>
-                              <td class="r" data-l="Tage">
-                                {/* eindeutig statt „0“ (Bedientest 10.10.: widersprach der Startseite) */}
-                                {i.overdue_days > 0 ? (
-                                  <span class="badge err">{i.overdue_days} T. überfällig</span>
-                                ) : i.due_date ? (
-                                  <span class="mut">
-                                    fällig in{' '}
-                                    {Math.max(
-                                      0,
-                                      Math.round(
-                                        (Date.parse(`${i.due_date}T12:00:00Z`) -
-                                          Date.parse(`${todayBerlin()}T12:00:00Z`)) /
-                                          86400000,
-                                      ),
-                                    )}{' '}
-                                    T.
-                                  </span>
-                                ) : (
-                                  <span class="mut">–</span>
-                                )}
+                                <div class="small">
+                                  {/* eindeutig statt „0“ (Bedientest 10.10.: widersprach der Startseite) */}
+                                  {i.overdue_days > 0 ? (
+                                    <span class="badge err">{i.overdue_days} T. überfällig</span>
+                                  ) : i.due_date ? (
+                                    <span class="mut">
+                                      fällig in{' '}
+                                      {Math.max(
+                                        0,
+                                        Math.round(
+                                          (Date.parse(`${i.due_date}T12:00:00Z`) -
+                                            Date.parse(`${todayBerlin()}T12:00:00Z`)) /
+                                            86400000,
+                                        ),
+                                      )}{' '}
+                                      T.
+                                    </span>
+                                  ) : (
+                                    <span class="mut">–</span>
+                                  )}
+                                </div>
                               </td>
                               <td class="r" data-l="Betrag">
                                 {euro(i.payable_cents)}
@@ -1791,6 +1790,11 @@ export function registerModuleRoutes(ctx: Ctx) {
             <StagePill stage={stage} />
             {c.get('uiNew') && (
               <div class="emp-head-r">
+                {canHr && (
+                  <a class="btn sec" href={`/personal/${id}/bearbeiten`}>
+                    Bearbeiten
+                  </a>
+                )}
                 <EmployeeActions
                   id={id}
                   stage={stage}

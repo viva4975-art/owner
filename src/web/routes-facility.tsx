@@ -1012,7 +1012,7 @@ export function registerFacilityRoutes(ctx: Ctx) {
               </div>
               <div>
                 <label for="visits">Reinigungsintervall</label>
-                <select id="visits" name="visits">
+                <select id="visits" name="visits" data-reveal="#visits-custom-box" data-reveal-value="custom">
                   <option value="" selected={!!r && r.visits_per_year == null}>
                     – nicht angegeben –
                   </option>
@@ -1026,8 +1026,8 @@ export function registerFacilityRoutes(ctx: Ctx) {
                   </option>
                 </select>
               </div>
-              <div>
-                <label for="visits_custom">Reinigungen pro Jahr (bei „andere“)</label>
+              <div id="visits-custom-box">
+                <label for="visits_custom">Reinigungen pro Jahr</label>
                 <input
                   id="visits_custom"
                   name="visits_custom"
@@ -1095,6 +1095,8 @@ export function registerFacilityRoutes(ctx: Ctx) {
         : str(b, 'visits')
           ? Number(str(b, 'visits'))
           : null;
+    if (visits != null && (!Number.isFinite(visits) || visits < 0 || visits > 1000))
+      throw new BusinessError('Reinigungen pro Jahr: bitte eine Zahl eingeben (z. B. 52 oder 38,5)');
     await saveRoom(sql, roomId, {
       siteId,
       roomNo: str(b, 'room_no'),

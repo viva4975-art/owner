@@ -361,6 +361,9 @@ export async function listAbsences(
   for (const r of out)
     if (weeklyOf(r))
       r.days = await leaveDaysOf(sql, r.employee_id, r.start_date, r.end_date, r.half_day, r.hours_days);
+    // Urlaub wie im Urlaubskonto zählen (Arbeitstage der Person, z. B. 4-Tage-Woche – Prüfdurchgang 02.12.)
+    else if (r.kind === 'urlaub')
+      r.days = await leaveDaysOf(sql, r.employee_id, r.start_date, r.end_date, r.half_day);
     else if (r.days === 0 && !r.half_day)
       r.days = await leaveDaysOf(sql, r.employee_id, r.start_date, r.end_date, false);
   return out;

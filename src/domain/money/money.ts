@@ -36,7 +36,7 @@ function parseScaled(input: string, decimals: number, label: string): bigint {
   // Deutsches Format "1.234,56" → Tausenderpunkte entfernen, wenn ein Komma folgt.
   const plain = /,/.test(normalized) ? normalized.replace(/\./g, '') : normalized;
   const m = DECIMAL_RE.exec(plain);
-  if (!m) throw new RangeError(`Ungültige ${label}: "${input}"`);
+  if (!m) throw new RangeError(`${label} „${input}“ ist keine gültige Zahl – bitte z. B. 1.234,56 eingeben`);
   const [, sign, intPart = '0', frac = ''] = m;
   if (frac.length > decimals) {
     throw new RangeError(`${label} "${input}" hat mehr als ${decimals} Nachkommastellen`);

@@ -437,7 +437,6 @@ export const DraftLetter: FC<{
         </div>
         <aside class="lt-side">
           <div class="btns actstack">
-            {!locked && <a href={`/rechnungen/${inv.id}/bearbeiten`}>✎ Bearbeiten</a>}
             <form
               method="post"
               action={`/rechnungen/${inv.id}/ausstellen`}
@@ -445,54 +444,60 @@ export const DraftLetter: FC<{
             >
               <button>Fertigstellen (ausstellen)</button>
             </form>
+            {!locked && <a href={`/rechnungen/${inv.id}/bearbeiten`}>✎ Bearbeiten</a>}
             <a href={`/rechnungen/${inv.id}/vorschau.pdf`} target="_blank">
               PDF-Vorschau
             </a>
             <a class="sec" href={`/rechnungen/${inv.id}?pruefen=1`}>
               E-Rechnung prüfen (KoSIT)
             </a>
-            {['invoice', 'partial'].includes(inv.kind) && (
-              <form method="post" action={`/rechnungen/${inv.id}/kopieren`}>
-                <input type="hidden" name="new_id" value={newId} />
-                <button class="sec">Kopieren</button>
-              </form>
-            )}
-            {!locked && (
-              <a class="sec" href={`/rechnungen/${inv.id}/lieferschein.pdf`} target="_blank">
-                Lieferschein erstellen
-              </a>
-            )}
-            {timesheets > 0 && !locked && (
-              <a
-                class="sec"
-                href={`/rechnungen/${inv.id}/stundennachweis.pdf`}
-                target="_blank"
-                title="Wird beim Fertigstellen automatisch als Anlage angehängt"
-              >
-                Stundennachweis – Vorschau
-              </a>
-            )}
             {timesheets > 0 && !locked && (
               <a class="sec" href={`/rechnungen/${inv.id}/stundennachweis/bearbeiten`}>
                 Stundennachweis bearbeiten (Personen/Stunden)
               </a>
             )}
-            {wrs.length === 0 && !locked && (
-              <form
-                method="post"
-                action={`/rechnungen/${inv.id}/arbeitsschein`}
-                onsubmit="return confirm('Arbeitsschein aus dieser Rechnung anlegen? Die Rechnung lässt sich dann erst ausstellen, wenn der Kunde den Arbeitsschein unterschrieben hat.')"
-              >
-                <button class="sec">Arbeitsschein erstellen</button>
-              </form>
-            )}
-            <form
-              method="post"
-              action={`/rechnungen/${inv.id}/loeschen`}
-              onsubmit="return confirm('Entwurf löschen? Vorgemerkte Leistungen werden wieder frei.')"
-            >
-              <button class="del">Löschen</button>
-            </form>
+            <details>
+              <summary>Weitere Aktionen ▾</summary>
+              <div class="act-menu">
+                {['invoice', 'partial'].includes(inv.kind) && (
+                  <form method="post" action={`/rechnungen/${inv.id}/kopieren`}>
+                    <input type="hidden" name="new_id" value={newId} />
+                    <button class="sec">Kopieren</button>
+                  </form>
+                )}
+                {!locked && (
+                  <a class="sec" href={`/rechnungen/${inv.id}/lieferschein.pdf`} target="_blank">
+                    Lieferschein erstellen
+                  </a>
+                )}
+                {timesheets > 0 && !locked && (
+                  <a
+                    class="sec"
+                    href={`/rechnungen/${inv.id}/stundennachweis.pdf`}
+                    target="_blank"
+                    title="Wird beim Fertigstellen automatisch als Anlage angehängt"
+                  >
+                    Stundennachweis – Vorschau
+                  </a>
+                )}
+                {wrs.length === 0 && !locked && (
+                  <form
+                    method="post"
+                    action={`/rechnungen/${inv.id}/arbeitsschein`}
+                    onsubmit="return confirm('Arbeitsschein aus dieser Rechnung anlegen? Die Rechnung lässt sich dann erst ausstellen, wenn der Kunde den Arbeitsschein unterschrieben hat.')"
+                  >
+                    <button class="sec">Arbeitsschein erstellen</button>
+                  </form>
+                )}
+                <form
+                  method="post"
+                  action={`/rechnungen/${inv.id}/loeschen`}
+                  onsubmit="return confirm('Entwurf löschen? Vorgemerkte Leistungen werden wieder frei.')"
+                >
+                  <button class="del">Entwurf löschen</button>
+                </form>
+              </div>
+            </details>
           </div>
           {(inv.work_report_required || wrs.length > 0) && (
             <div class="card" style={inv.work_report_required && !wrSigned ? 'border-color:#e3a0a0' : ''}>

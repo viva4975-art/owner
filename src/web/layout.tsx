@@ -21,7 +21,8 @@ import { canAccess, canOpen } from './permissions.js';
  * Zurückgehen nicht wieder her. Position je Seite merken und nur bei Zurück/Vor wiederherstellen.
  * „‹ Zurück zu …“ (Brotkrumen) öffnet die zuletzt gesehene Fassung der Liste (Seite, Filter) an derselben Stelle.
  */
-export const SCROLL_JS = `document.addEventListener('click',function(e){document.querySelectorAll('details.appswitch[open]').forEach(function(d){if(!d.contains(e.target))d.open=false})});
+export const SCROLL_JS = `document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a||a.origin!==location.origin||!window.crypto||!crypto.randomUUID)return;var m=a.pathname.match(/^\\/zeiterfassung\\/[0-9a-f-]{36}$/);if(m&&/[?&]mitarbeiter=/.test(a.search))a.pathname='/zeiterfassung/'+crypto.randomUUID()},true);
+document.addEventListener('click',function(e){document.querySelectorAll('details.appswitch[open]').forEach(function(d){if(!d.contains(e.target))d.open=false})});
 (function(){if(window.frameElement)return;try{var nav=performance.getEntriesByType('navigation')[0];var back=nav&&nav.type==='back_forward';
 var m=document.querySelector('body.shellbar main');var el=m||document.scrollingElement;var k='vd_sc:'+location.pathname+location.search;
 var get=function(){return m?m.scrollTop:window.scrollY};var save=function(){try{sessionStorage.setItem(k,String(get()))}catch(e){}};
@@ -2099,8 +2100,8 @@ const NuiSide: FC<{
  */
 const DLG_JS = `(function(){if(window.frameElement||!document.body.classList.contains('shell'))return;
 var UU='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-var RE=new RegExp('(/(neu|bearbeiten)(/|\\\\?|$)|[?&](bearbeiten|kopie)=|^/arbeitsscheine/'+UU+'/?(\\\\?|#|$))');
-var BIG=/^\\/(rechnungen|angebote|auftraege|arbeitsscheine|bestellungen|subunternehmer|nachunternehmer|formulare)\\//;
+var RE=new RegExp('(/(neu|bearbeiten)(/|\\\\?|$)|[?&](bearbeiten|kopie)=|^/(arbeitsscheine|einsatzplanung)/'+UU+'/?(\\\\?|#|$)|^/zeiterfassung/'+UU+'\\\\?|/(notizen|leistungen|raumbuch)/'+UU+'/?(\\\\?|#|$)|[?&]neu=1)');
+var BIG=/^\\/(einsatzplanung|rechnungen|angebote|auftraege|arbeitsscheine|bestellungen|subunternehmer|nachunternehmer|formulare)\\//;
 function want(u){return RE.test(u.pathname+u.search)&&!/^\\/(qm|m|app)(\\/|$)/.test(u.pathname)&&!/\\.(pdf|csv|xlsx|zip|docx)$/i.test(u.pathname)}
 var ov=null,fr=null,loads=0,start='';
 function close(go){if(!ov)return;var cw=null;try{cw=fr.contentWindow}catch(e){}
@@ -2110,7 +2111,7 @@ if(typeof go==='string'&&go!=='force'){var u=new URL(go,location.href);var pp=lo
 else if(sub)location.reload()}
 window.vdDlgClose=close;
 function open(href){if(ov)return;loads=0;start=new URL(href,location.href).pathname;
-ov=document.createElement('div');ov.className='vdlg-ov';var big=BIG.test(start);ov.innerHTML='<div class="vdlg'+(big?' big':'')+'" role="dialog" aria-modal="true"><button type="button" class="vdlg-x" aria-label="Schließen">×</button><iframe data-vd-dlg="'+(big?'breit':'schmal')+'" title="Eingabe"></iframe></div>';
+ov=document.createElement('div');ov.className='vdlg-ov';var su=new URL(href,location.href);var big=BIG.test(start)||(start==='/neu'&&/typ=(rechnung|angebot|arbeitsschein|auftrag|einzelauftrag|bestellung)/.test(su.search));ov.innerHTML='<div class="vdlg'+(big?' big':'')+'" role="dialog" aria-modal="true"><button type="button" class="vdlg-x" aria-label="Schließen">×</button><iframe data-vd-dlg="'+(big?'breit':'schmal')+'" title="Eingabe"></iframe></div>';
 fr=ov.querySelector('iframe');ov.querySelector('.vdlg-x').onclick=function(){close()};
 ov.addEventListener('mousedown',function(e){if(e.target===ov)close()});
 fr.addEventListener('load',function(){loads++;var w,u;try{w=fr.contentWindow;u=new URL(w.location.href)}catch(e){return}
@@ -2125,7 +2126,7 @@ fr.src=href;document.body.appendChild(ov);document.documentElement.classList.add
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ov)close()});
 document.addEventListener('click',function(e){if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
 var a=e.target.closest&&e.target.closest('a[href]');if(!a||a.target||a.hasAttribute('download')||a.closest('[data-nodlg]')||a.origin!==location.origin)return;
-var u=new URL(a.href);if(!want(u))return;e.preventDefault();open(a.href)});})();`;
+var u=new URL(a.href);if(!want(u))return;e.preventDefault();var dd=a.closest('details[open]');if(dd)dd.open=false;open(a.href)});})();`;
 
 /** Eingabe-Fenster (DLG_JS): Hülle auf der Seite und schlanke Seite im iframe. */
 const DLG_CSS = `
@@ -2148,6 +2149,11 @@ html.in-dlg main{padding:18px 56px 18px 22px!important;max-width:none!important;
 html.in-dlg .pagehead{margin-top:0!important}
 html.in-dlg .pagehead h1{font-size:20px!important}
 html.in-dlg .formfoot{bottom:0!important}
+html.in-dlg body main form .cbx-btn,html.in-dlg body main form select{padding-right:30px!important}
+html.in-dlg main h1{font-size:20px!important;line-height:1.25}
+@media (max-width:640px){.vdlg-x{top:12px;right:14px}}
+html.in-dlg .portal>.page-head .eyebrow,html.in-dlg .portal>.page-head .x{display:none!important}
+.tp-lbl{display:block;font-size:12px;color:var(--mut,#6e6e73);margin:0 0 3px}
 html.in-dlg .entity-layout>.info-col,html.in-dlg .entity-layout .tabs,html.in-dlg .pagehead .newmenu,html.in-dlg .side-col{display:none!important}
 html.in-dlg .entity-layout{display:block!important}
 html.dlg-narrow body main form[method="post" i] .grid:not([hidden]):not([style*="none"]){grid-template-columns:minmax(0,1fr)!important;max-width:none!important}

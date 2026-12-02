@@ -975,7 +975,11 @@ export const EmployeeForm: FC<{
       <div>
         <label for="tag-in">Tags</label>
         <div class="chipin" data-chips="tags">
-          <span class="chip fixed" data-emp-chip title="Beschäftigungsart – wird automatisch gesetzt">
+          <span
+            class={e.employment_type ? 'chip fixed' : 'chip fixed chip-ph'}
+            data-emp-chip
+            title="Beschäftigungsart – wird automatisch gesetzt"
+          >
             {e.employment_type ? EMPLOYMENT_TYPES[e.employment_type] : 'Beschäftigungsart'}
           </span>
           {(e.tags ?? [])

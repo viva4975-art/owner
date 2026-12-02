@@ -6370,4 +6370,36 @@ Testadresse.
   Notiz) und die neue Reiter-Reihenfolge zurückgenommen – Infokarten wieder links, Reiter wie vor dem 02.12. Behalten:
   Eingabefenster blendet Kästen/Reiter aus und lädt nach dem Speichern die Seite dahinter neu. **Eingabefelder breiter:**
   schmales Eingabefenster 680 statt 560 px, Formulare auf normalen Seiten bis 1100 px breit (vorher 860–940).
+- 2026-12-02: **Prüfdurchgang „wie ein Bediener“** (Ahmed: „alle Felder befüllen, jeden Schritt, was keinen Sinn macht,
+  doppelt ist, Buttons“). Drei Durchgänge (Stammdaten, Personal, Einkauf/Rechnungen) mit vollen/langen Eingaben am PC und
+  Handy, ~100 Funde. Behoben:
+  - **Fehler:** Eingangsrechnung aus der Bestellung („+ Rechnung erfassen“) blieb bei 0,00 € (Vorschlag lief nur bei
+    Änderung) → beim Laden gerechnet. Regiestunden mit gleicher Uhrzeit von/bis ergaben 24 Std. → abgelehnt; Pause auch
+    als „0:30“. „Zeit erfassen“ über einen alten Link überschrieb still die vorige Zeit (feste ID im Link) → neue ID beim
+    Klick. Zeit vor Eintritt/nach Austritt wird abgelehnt. Nach einem Prüffehler gingen Tags/Sprachen verloren und
+    abhängige Felder (Aufenthaltstitel, Leistungsart) passten nicht → Wiederherstellen setzt Chips und löst „change“ aus.
+    Betrags-Fehler „Ungültige Betrag … / Unerwarteter Fehler“ → „Betrag „x“ ist keine gültige Zahl“ als normale Meldung.
+    Urlaubstage in der Abwesenheitsliste wie im Urlaubskonto (4-Tage-Woche). Raumbuch „andere Anzahl“ nur bei Auswahl,
+    Text wird abgelehnt. Lieferant: PLZ und USt-IdNr. werden geprüft.
+  - **Formularfuß:** „Speichern & zurück“ und „Abbrechen“ nur noch auf Eingabeseiten (…/neu, …/bearbeiten, Editoren),
+    nicht im Eingabefenster und nicht bei kleinen Formularen in Seitenkarten/Aufklappern (dort auch kein schwebender
+    Fuß); kein zweites „Abbrechen“, wenn schon „Zurück“ da ist.
+  - **Eingabefenster** jetzt auch für Notiz (öffnete und schloss sofort), Leistung, Raum, „+ … anlegen“ (?neu=1),
+    Termin/Terminserie planen (breit), Zeit erfassen; Rechnung/Angebot/Arbeitsschein/Auftrag anlegen im breiten Fenster;
+    Menü „Aktionen“ schließt beim Öffnen; Titel im Fenster einheitlich.
+  - **Darstellung:** Karten (Offene Posten …) mit Innenabstand, Häkchen-Kästen einheitlich, Handy: zu breite Listen
+    werden Karten mit Beschriftung, Mitarbeiter-Kopf bricht um, Stundenliste scrollt; Regiestunden-Tabelle passt ohne
+    Querscrollen („Kopieren“ als Symbol); Datumsfelder außerhalb von Rastern nicht mehr über die ganze Breite; Auswahlfelder
+    mit Abstand zum Pfeil; Beträge/Telefonnummern brechen nicht um; Zahlenfelder zeigen am Handy die Zahlentastatur;
+    Leistungszeile: Kopieren/Inaktiv als kleine Symbole; Rechnungsgruppen-Kasten zeigt Gruppen ohne Objekte.
+  - **Bedienung:** Rechnungsentwurf: „Fertigstellen“ ist Hauptknopf, Kopieren/Lieferschein/Arbeitsschein/Löschen unter
+    „Weitere Aktionen“. Mitarbeiter: Knopf „Bearbeiten“ im Kopf, „Alle Einsätze löschen“ unten statt oben,
+    „Plan-Zeiten als Ist“ nur wenn etwas offen ist, Urlaubsabgeltung/Zusätzlicher Urlaub zugeklappt, Platzhalter-Chip
+    „Beschäftigungsart“ gestrichelt. Offene Posten: Spalten „Fällig“/„Fälligkeit“ zusammengelegt. Zahlungsliste: eine
+    Aktionsleiste statt zwei übereinanderliegender. Freigabe-Meldung nennt die Zahlungsliste; Kostenstellen-Kasten ohne
+    „0,00 € zugeordnet“-Warnung. Handy-Zugang: Anleitung auf Stoppuhr/Zeit bestätigen aktualisiert. Rückfrage „Wirklich
+    Urlaub eintragen?“ nennt Person und Zeitraum. Termin planen: Speichern links, Abbrechen rechts, Feld „Einsatzort *“.
+  - **Vorschläge an Ahmed (nicht umgesetzt):** siehe Antwort (Kunde → direkt Objekt/Ansprechpartner, Mitarbeiter
+    „Nächste Schritte“, Eingangsrechnung als Übersicht nach Freigabe, Felder je Lieferantenart, ein Zahlungsweg in den
+    Offenen Posten, Leistung mit „Weitere Angaben“ eingeklappt).
 

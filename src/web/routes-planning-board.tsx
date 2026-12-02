@@ -697,6 +697,7 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
               <Icon name="pin" size={16} />
             </span>
             <div class="tp-main">
+              <label class="tp-lbl">Einsatzort *</label>
               <select name="site_id" required aria-label="Einsatzort">
                 <option value="">– Einsatzort wählen –</option>
                 {customers.map((cu) => (
@@ -982,10 +983,10 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
                 </span>
               </span>
             )}
-            <a class="btn sec" href={ret}>
+            <button class="btn">{series ? 'Speichern' : 'Planung erstellen'}</button>
+            <a class="btn sec" href={ret} style="margin-left:auto">
               Abbrechen
             </a>
-            <button class="btn">{series ? 'Speichern' : 'Planung erstellen'}</button>
           </div>
         </form>
         {series && (

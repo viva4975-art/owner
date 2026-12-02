@@ -671,7 +671,7 @@ export const EmployeeCalendarView: FC<{
               <span>{hm(plannedMin)}</span>
               <span>{dec(plannedMin)}</span>
             </div>
-            {(canEdit || self) && confirmAction && (
+            {(canEdit || self) && confirmAction && open.length > 0 && (
               <form
                 method="post"
                 action={confirmAction}

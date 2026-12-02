@@ -613,6 +613,22 @@ export function createApp(deps: Deps) {
         const ref = c.req.header('referer');
         const backTo = ref ? new URL(ref).pathname + new URL(ref).search : '/';
         const lines = overlap ? err.message.split(' – ').slice(1).join(' – ').split(' · ') : [];
+        // Person und Zeitraum nennen (Prüfdurchgang 02.12.)
+        const fv = (k: string) => fields.find(([n]) => n === k)?.[1] ?? '';
+        let who = '';
+        const empId =
+          fv('employee_id') ||
+          fv('mitarbeiter') ||
+          (c.req.path.match(/^\/personal\/([0-9a-f-]{36})/)?.[1] ?? '');
+        if (/^[0-9a-f-]{36}$/.test(empId)) {
+          const [emp] = await sql<{ n: string }[]>`
+            select first_name || ' ' || last_name as n from app.employees where id = ${empId}`.catch(
+            () => [],
+          );
+          if (emp) who = emp.n;
+        }
+        const de = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('.') : '');
+        const span = [de(fv('start') || fv('von')), de(fv('end') || fv('bis'))].filter(Boolean).join(' – ');
         return c.html(
           '<!doctype html>' +
             String(
@@ -625,6 +641,13 @@ export function createApp(deps: Deps) {
                   {overlap ? (
                     <>
                       <h2 style="margin-top:0">Trotzdem genehmigen / eintragen?</h2>
+                      {(who || span) && (
+                        <p>
+                          <b>{who}</b>
+                          {who && span ? ' · ' : ''}
+                          {span}
+                        </p>
+                      )}
                       <p>{err.message.split(' – ')[0]}:</p>
                       <ul>
                         {lines.map((l) => (
@@ -639,6 +662,13 @@ export function createApp(deps: Deps) {
                   ) : (
                     <>
                       <h2 style="margin-top:0">Wirklich Urlaub eintragen?</h2>
+                      {(who || span) && (
+                        <p>
+                          <b>{who}</b>
+                          {who && span ? ' · ' : ''}
+                          {span}
+                        </p>
+                      )}
                       <p>{err.message}.</p>
                       <p class="small mut">
                         Es steht nicht genug Urlaub zur Verfügung. Wird trotzdem eingetragen, geht das
@@ -666,7 +696,10 @@ export function createApp(deps: Deps) {
         );
       })();
     }
-    if (err instanceof BusinessError) {
+    if (
+      err instanceof BusinessError ||
+      (err instanceof RangeError && /keine gültige Zahl|Nachkommastellen/.test(err.message))
+    ) {
       // Zurück auf die Seite, von der das Formular kam (inkl. Parameter). Eingaben stellt das
       // Browser-Skript aus dem Tab-Speicher wieder her.
       const ref = c.req.header('referer');

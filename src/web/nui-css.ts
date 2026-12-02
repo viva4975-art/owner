@@ -500,4 +500,31 @@ html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([
 .row[style*="gap"]:not(.list>*),.row[style*="align-items"]:not(.list>*),.row[style*="justify-content"]:not(.list>*){display:flex;flex-wrap:wrap;gap:10px}
 .row[style*="gap"]:not(.list>*)>*{margin:0}
 .btn+span.small,.btn+span.mut,.btn+small{margin-left:8px}
+
+/* ===== Minimalismus (Ahmed 02.12.): weniger Rahmen, weniger Farbe, Hilfe hinter „?“ ===== */
+/* Hilfetexte */
+html body.nui main .hlp-txt{display:none!important}
+html body.nui main .hlp-open>.hlp-txt{display:block!important;margin-top:4px;padding:6px 9px;background:#f4f4f6;border-radius:6px;color:#55555b!important}
+html body.nui main button.hlp{display:inline-grid;place-items:center;width:16px;height:16px;margin-left:6px;padding:0;border:1px solid #c9c9ce;border-radius:50%;background:#fff;color:#8a8a90;font:600 10.5px/1 inherit;cursor:pointer;vertical-align:1px}
+html body.nui main button.hlp:hover,html body.nui main .hlp-open button.hlp{border-color:var(--bordeaux,#811d40);color:var(--bordeaux,#811d40)}
+/* Karten: flach, keine Schatten, kein Karte-in-Karte */
+html body.nui main :is(.card,section.card,.sc,.panel,.stat-card,.kpi,.skpi){box-shadow:none!important}
+html body.nui main :is(.card,section.card,.sc,.panel,.stat-card,.kpi,.skpi):hover{box-shadow:none!important;transform:none!important}
+html body.nui main :is(.card,.sc,.panel) :is(.card,.panel):not(details):not(.bs-kpi){border:0!important;background:transparent!important;padding-left:0!important;padding-right:0!important;border-radius:0!important}
+html body.nui main :is(.card,.sc,.panel) :is(.card,.panel):not(details)+:is(.card,.panel){border-top:1px solid #ececf0!important}
+html body.nui main .card.accent{border-top-width:1px!important}
+/* Leer-Hinweise: nur grauer Text, kein Kasten */
+html body.nui main :is(.empty,.empty-line,.dash-empty){background:none!important;border:0!important;padding:6px 0!important;color:#8a8a90!important;font-size:13.5px!important}
+html body.nui main div:is(.empty,.empty-line)::before,html body.nui main p:is(.empty,.empty-line)::before{display:none!important}
+html body.nui main div:is(.empty,.empty-line),html body.nui main p:is(.empty,.empty-line){padding-left:0!important}
+/* Status-Schilder: kleiner Punkt + Text statt farbiger Fläche (Tags/Marken bleiben) */
+html body.nui main .badge:not(.tag):not(.kind):not(.gp-team):not(.brand):not(.gold):not(.cnt){background:transparent!important;border:0!important;box-shadow:none!important;padding:0 2px!important;font-weight:500!important;display:inline-flex!important;align-items:center;gap:5px;white-space:nowrap}
+html body.nui main .badge:not(.tag):not(.kind):not(.gp-team):not(.brand):not(.gold):not(.cnt)::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex:none;opacity:.85}
+html body.nui main .badge:not(.tag):not(.kind):not(.gp-team):not(.brand):not(.gold):not(.cnt):is(.draft,.muted){color:#8a8a90!important}
+/* Tags ruhig grau */
+html body.nui main .badge.tag,html body.nui main .tag{background:#f2f2f4!important;color:#44444a!important;border:0!important}
+/* Hervorgehobene Beträge ohne Fläche */
+html body.nui main .tot>b{background:none!important;padding:0!important;color:var(--ink,#1d1d1f)!important}
+/* Seitenköpfe/Absätze: Einleitungstexte unter Titeln dezenter */
+html body.nui main .page-head p.small,html body.nui main .page-head>p.mut{max-width:760px;color:#8a8a90}
 `;

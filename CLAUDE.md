@@ -6445,3 +6445,10 @@ Testadresse.
   Auswahl. Neue CSS-Klasse `.bgroup` (nui-css) für solche Auswahlen. **Glasreinigung 2× im Jahr = Wiederkehrend,
   halbjährlich** (Rechnung, wenn ausgeführt, Fälligkeit nach Rhythmus); Pro Einsatz = ohne festen Rhythmus (auf Abruf,
   Regie); Einmalig = einmal ausgeführt und abgerechnet.
+- 2026-12-02: **Minimalismus** (Ahmed: „mehr Minimalismus … mach das alles einfach“), nur neue Oberfläche (Block
+  „Minimalismus“ am Ende von `nui-css.ts`, Skript in `client.ts`): **Hilfetexte unter Feldern** (reiner Erklärtext, ohne
+  Link/Knopf/Betrag/Warnung, ab 20 Zeichen) stehen hinter einem kleinen „?“ an der Beschriftung – Antippen zeigt den Text,
+  Darüberfahren als Tooltip; Warnungen und rechtliche Hinweise bleiben sichtbar. **Karten flach** (keine Schatten, kein
+  Hover-Effekt), Karte in Karte ohne zweiten Rahmen (nur feine Trennlinie). **Leer-Hinweise** nur als grauer Text ohne
+  Kasten/Symbol. **Status-Schilder** als Punkt + Text statt farbiger Fläche (Tags/Marken bleiben, Tags ruhig grau).
+  Gesamtbetrag im Rechnungsbrief ohne rosa Fläche. Funktionen unverändert.

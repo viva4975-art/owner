@@ -1419,6 +1419,31 @@ export const CLIENT_JS = String.raw`
     update();
   })();
 
+
+  // ---- Minimalismus (Ahmed 02.12.): Hilfetexte unter Feldern stehen hinter einem kleinen „?“ an der Beschriftung ----
+  // Nur reine Erklärtexte (kein Link/Knopf/Feld darin, keine Warnung); Antippen zeigt den Text wieder.
+  if (document.body.classList.contains('nui')) {
+    document.querySelectorAll('main form .grid>div, main form .grid>label, main form .field').forEach(function (box) {
+      var lab = box.querySelector(':scope>label');
+      if (!lab || lab.querySelector('.hlp')) return;
+      var tips = Array.prototype.filter.call(box.children, function (el) {
+        if (!el.matches('.small,.mut,small,p.hint,.hint')) return false;
+        if (el.matches('.warn,.err,.bad,.flash,[data-sum],[data-keep],[role=alert]') || el.querySelector('a,button,input,select,textarea,b,strong')) return false;
+        var t = (el.textContent || '').trim();
+        if (t.length < 20 || /[0-9],[0-9]{2} ?€/.test(t)) return false;
+        var c = getComputedStyle(el).color; if (/rgb\((1[5-9][0-9]|2[0-9][0-9]), ?([0-9]{1,2}), ?([0-9]{1,2})\)/.test(c)) return false;
+        return !!el.previousElementSibling;
+      });
+      if (!tips.length) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'hlp'; b.textContent = '?'; b.setAttribute('aria-label', 'Hilfe');
+      b.title = tips.map(function (el) { return el.textContent.trim(); }).join('\n');
+      tips.forEach(function (el) { el.classList.add('hlp-txt'); });
+      b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); box.classList.toggle('hlp-open'); });
+      lab.appendChild(b);
+    });
+  }
+
   // Beschäftigungsart-Chip folgt der Auswahl
   var emp = document.getElementById('employment_type'), ec = document.querySelector('[data-emp-chip]');
   if (emp && ec) emp.addEventListener('change', function () { ec.textContent = emp.value ? emp.options[emp.selectedIndex].text : 'Beschäftigungsart'; ec.classList.toggle('chip-ph', !emp.value); });

@@ -458,4 +458,10 @@ html .hx-bar i{display:block;height:100%;border-radius:9px;background:#fff}
   html .hx-tiles{grid-template-columns:1fr 1fr;gap:8px}html .hx-k{padding:11px 12px}html .hx-v{font-size:19px}
   html .hx-spark{display:none}html .hx-quick{width:100%}}
 @media print{html .dhero{background:#fff!important;color:#000;box-shadow:none}html .dhero *{color:#000!important}html .hx-quick{display:none}}
+
+/* Panels als Karte brauchen Innenabstand (Kunde → Offene Posten usw., Ahmed 02.12.) */
+html.glas section.panel:not(.info-col>*):not(.side-col>*):not(details.pop>*){padding:14px 18px 12px}
+html.glas section.panel:not(.info-col>*) .panel-title{margin-top:0}
+html.glas section.panel .tbl{box-shadow:none!important}
+html.glas section.panel .panel-foot{padding:10px 0 0;margin:0}
 `;

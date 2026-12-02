@@ -406,4 +406,10 @@ html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([
 html body.nui main form[method="post" i] .grid>.chk:not([hidden]){min-height:32px!important}
 html body.nui main form h2.form-section,html body.nui main form[method="post" i]>h3{font-size:14px!important;margin:14px 0 6px!important}
 }
+
+/* Häkchen-Kästen überall gleich (Ahmed 02.12.: „ohne Skonto“ klebte am Rand) */
+html body.nui main form[method="post" i] div.chk:not([hidden]):not([style*="none"]){display:flex!important;align-items:flex-start!important;gap:10px!important;padding:10px 12px!important;border:1px solid var(--n-l);border-radius:10px;background:#fafafb;min-height:0!important;box-sizing:border-box}
+html body.nui main form[method="post" i] .grid>div.chk:not([hidden]){align-self:end;margin:0!important}
+html body.nui main form[method="post" i] div.chk>input[type=checkbox],html body.nui main form[method="post" i] div.chk>input[type=radio]{flex:none;width:18px!important;height:18px!important;margin:1px 0 0!important;position:static!important}
+html body.nui main form[method="post" i] div.chk>label{margin:0!important;padding:0!important;line-height:1.45}
 `;

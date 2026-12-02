@@ -1115,6 +1115,7 @@ export const CLIENT_JS = String.raw`
     // ---- Schritt für Schritt beim Neu-Anlegen (Ahmed 13.11.: „Eingabe, bei der man durchgeführt wird und immer auf Weiter geht“) ----
     // Nur neue Datensätze (data-version ohne Zahl) oder data-wizard; Abschnitte = Überschriften im Formular, sonst je 4 Felder.
     (function wizard() {
+      return; // Ahmed 02.12.: überall normal auf einer Seite, nicht schrittweise
       var wzOff = false, wzSet = null; try { wzSet = localStorage.getItem('vd_wz'); } catch (e) {}
       wzOff = wzSet === 'off';
       // Automatische Browser-Tests füllen alle Felder auf einmal: dort aus, ausser ausdrücklich eingeschaltet (vd_wz=on)

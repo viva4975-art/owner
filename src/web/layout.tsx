@@ -427,7 +427,7 @@ h2.form-section:first-of-type{margin-top:4px}
 .map iframe{width:100%;height:240px;border:0;display:block}
 .map:has(iframe){margin:0!important}
 .bank{position:relative;padding:10px 0;border-bottom:1px solid var(--line);margin-top:6px}
-.bank .bank-del{position:absolute;right:0;top:8px;margin:0}
+.bank .bank-del{position:static;margin:4px 0 0;text-align:right}
 .bank-add{margin-top:12px}
 .bank-add>summary{list-style:none;cursor:pointer}.bank-add>summary::-webkit-details-marker{display:none}
 .bank-add form{margin-top:10px}
@@ -1807,7 +1807,7 @@ const MENU_ICON: Record<string, string> = {
  * Objektleitung bekommt „Meine Objekte“/„Mein Team“. Adressen und Rechte bleiben; gefiltert über canOpen.
  */
 type NuiItem = { label: string; href: string; icon?: string; badge?: 'eingang' };
-type NuiGroup = { label: string; icon: string; items: NuiItem[] };
+type NuiGroup = { label: string; icon: string; items: NuiItem[]; flat?: boolean };
 const NUI_TOP: NuiItem[] = [
   { label: 'Übersicht', href: '/', icon: 'home' },
   { label: 'Eingang', href: '/eingang', icon: 'inbox', badge: 'eingang' },
@@ -1889,6 +1889,70 @@ const NUI_GROUPS: NuiGroup[] = [
     ],
   },
 ];
+/**
+ * Menü „aufgabenorientiert“ (Ahmed 02.12.): oben die tägliche Arbeit, Geld und Verkauf immer offen,
+ * Stammdaten/Sonderdienste/Auswertungen/Verwaltung zugeklappt. Umschaltbar auf das bisherige Menü
+ * (Benutzermenü → „Bisheriges Menü“, app.user_prefs.menu_style).
+ */
+const NUI2_TOP: NuiItem[] = [
+  { label: 'Übersicht', href: '/', icon: 'home' },
+  { label: 'Eingang', href: '/eingang', icon: 'inbox', badge: 'eingang' },
+  { label: 'Planung', href: '/einsatzplanung', icon: 'calendar' },
+  { label: 'Zeiten & Freigabe', href: '/zeiterfassung', icon: 'clock' },
+  { label: 'Arbeitsscheine', href: '/arbeitsscheine', icon: 'clipboard' },
+  { label: 'Qualität', href: '/qualitaet', icon: 'check2' },
+  { label: 'Mitarbeiter', href: '/personal', icon: 'users' },
+];
+const NUI2_GROUPS: NuiGroup[] = [
+  {
+    label: 'Geld',
+    icon: 'euro',
+    flat: true,
+    items: [
+      { label: 'Rechnungen', href: '/rechnungen', icon: 'euro' },
+      { label: 'Entwürfe', href: '/rechnungen/entwuerfe', icon: 'file' },
+      { label: 'Offene Posten', href: '/offene-posten', icon: 'inbox' },
+      { label: 'Mahnwesen', href: '/mahnungen', icon: 'shield' },
+      { label: 'Abrechnung Einkauf', href: '/nachunternehmer/abrechnung', icon: 'cart' },
+    ],
+  },
+  {
+    label: 'Verkauf',
+    icon: 'file',
+    flat: true,
+    items: [
+      { label: 'Angebote & Ausschreibungen', href: '/angebote', icon: 'file' },
+      { label: 'Akquise', href: '/akquise', icon: 'users' },
+    ],
+  },
+  {
+    label: 'Stammdaten',
+    icon: 'building',
+    items: [
+      { label: 'Kunden', href: '/kunden' },
+      { label: 'Objekte', href: '/objekte' },
+      { label: 'Nachunternehmer', href: '/nachunternehmer' },
+      { label: 'Lieferanten', href: '/lieferanten' },
+      { label: 'Urlaub & Abwesenheiten', href: '/urlaub' },
+      { label: 'Bewerber & Stellen', href: '/bewerber' },
+      { label: 'Artikel & Materialausgabe', href: '/artikel' },
+      { label: 'Geräte', href: '/geraete' },
+      { label: 'Schlüsselbuch', href: '/schluessel' },
+      { label: 'Fahrzeuge', href: '/fahrzeuge' },
+      { label: 'Preisanpassung', href: '/preisanpassung' },
+    ],
+  },
+  {
+    label: 'Sonderdienste',
+    icon: 'tool',
+    items: [
+      { label: 'Glasreinigung', href: '/glasreinigung' },
+      { label: 'Tiefgaragenreinigung', href: '/tiefgarage' },
+      { label: 'Grundreinigung', href: '/grundreinigung' },
+    ],
+  },
+  ...NUI_GROUPS.filter((g) => g.label === 'Auswertungen' || g.label === 'Verwaltung'),
+];
 const NUI_OL_TOP: NuiItem[] = [
   { label: 'Übersicht', href: '/', icon: 'home' },
   { label: 'Eingang', href: '/eingang', icon: 'inbox', badge: 'eingang' },
@@ -1955,11 +2019,12 @@ const NuiSide: FC<{
   user?: string | undefined;
   env: string;
   inbox?: number | undefined;
-}> = ({ role, path, env, inbox }) => {
+  oldMenu?: boolean | undefined;
+}> = ({ role, path, env, inbox, oldMenu }) => {
   const ol = role === 'objektleitung';
   const ok = (i: NuiItem) => !NUI_SOON.has(i.href) && canOpen(role, i.href);
-  const top = (ol ? NUI_OL_TOP : NUI_TOP).filter(ok);
-  const groups = (ol ? NUI_OL_GROUPS : NUI_GROUPS)
+  const top = (ol ? NUI_OL_TOP : oldMenu ? NUI_TOP : NUI2_TOP).filter(ok);
+  const groups = (ol ? NUI_OL_GROUPS : oldMenu ? NUI_GROUPS : NUI2_GROUPS)
     .map((g) => ({ ...g, items: g.items.filter(ok) }))
     .filter((g) => g.items.length > 0);
   const act = nuiActive(
@@ -1997,15 +2062,16 @@ const NuiSide: FC<{
             </a>
           ))}
           {groups.map((g) => {
-            const open = g.items.some((i) => i.href === act);
+            const open = g.flat || g.items.some((i) => i.href === act);
             return (
-              <details class="ngrp" open={open}>
+              <details class={g.flat ? 'ngrp nflat' : 'ngrp'} open={open}>
                 <summary>
                   <span>{g.label}</span>
-                  <Icon name="chevron" size={14} />
+                  {!g.flat && <Icon name="chevron" size={14} />}
                 </summary>
                 {g.items.map((i) => (
                   <a href={i.href} class={act === i.href ? 'on' : ''}>
+                    {g.flat && <Icon name={i.icon ?? 'file'} size={18} />}
                     <span>{i.label}</span>
                   </a>
                 ))}
@@ -2071,6 +2137,8 @@ export const Layout: FC<{
   path?: string;
   /** neue Oberfläche (Menü links mit Gruppen, Ahmed 13.11.) */
   uiNew?: boolean;
+  /** bisheriges Menü der neuen Oberfläche statt des aufgabenorientierten (Ahmed 02.12.) */
+  oldMenu?: boolean;
   /** Anzahl offener Einträge im Eingang (Zahl am Menüpunkt) */
   inbox?: number;
   /** Niederlassungen zum Wechseln (nur Büro-Rollen) und die gewählte (null = alle) */
@@ -2090,6 +2158,7 @@ export const Layout: FC<{
   menuTop: menuTopIn,
   path,
   uiNew,
+  oldMenu,
   inbox,
   branches,
   branch,
@@ -2177,7 +2246,9 @@ export const Layout: FC<{
       ) : (
         <body class={bare ? 'bare' : nui ? 'shell nui' : menuTop ? 'shell menu-top' : 'shell'}>
           <input type="checkbox" id="burger" class="burger-cb" aria-hidden="true" />
-          {nui && role && <NuiSide role={role} path={path ?? '/'} user={user} env={env} inbox={inbox} />}
+          {nui && role && (
+            <NuiSide role={role} path={path ?? '/'} user={user} env={env} inbox={inbox} oldMenu={oldMenu} />
+          )}
           {!bare && !nui && (
             <aside class="appside" aria-label="Navigation">
               <a class="side-logo" href="/" aria-label="Viva-Deluxe – Übersicht">
@@ -2381,6 +2452,15 @@ export const Layout: FC<{
                             <input type="hidden" name="zurueck" value="" data-here />
                             <button class="btn ghost" style="width:100%;justify-content:flex-start">
                               {menuTop ? 'Menü links anzeigen' : 'Menü oben anzeigen'}
+                            </button>
+                          </form>
+                        )}
+                        {nui && role !== 'objektleitung' && (
+                          <form method="post" action="/konto/menuestil" style="margin:0">
+                            <input type="hidden" name="stil" value={oldMenu ? 'neu' : 'bisher'} />
+                            <input type="hidden" name="zurueck" value="" data-here />
+                            <button class="btn ghost" style="width:100%;justify-content:flex-start">
+                              {oldMenu ? 'Neues Menü (nach Aufgaben)' : 'Bisheriges Menü'}
                             </button>
                           </form>
                         )}

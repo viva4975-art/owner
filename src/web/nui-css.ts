@@ -371,4 +371,16 @@ html body.nui .hx-k{min-width:0;overflow:hidden}
 html body.nui .hx-row{min-width:0}
 html body.nui .hx-row>:first-child{min-width:0}
 html body.nui .hx-spark{flex:0 1 96px!important;min-width:40px;max-width:40%;height:auto}
+
+/* Formulare kompakter (Ahmed 02.12.: „übersichtlicher, bisschen kleiner“) – überschreibt die Werte oben */
+html body.nui main form[method="post" i] .grid:not([hidden]):not([style*="none"]){gap:10px 16px!important;max-width:860px}
+html body.nui main form[method="post" i] .grid>div:not(.chk):not([hidden]):not([style*="none"]){gap:4px}
+html body.nui main form[method="post" i] label{font-size:12.5px}
+html body.nui main form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=range]),html body.nui main form select,html body.nui main form textarea,html body.nui main form .cbx-btn{min-height:36px;font-size:14px;padding:6px 10px;border-radius:8px!important}
+html body.nui main form input[type=date],html body.nui main form input[type=datetime-local],html body.nui main form input[type=time],html body.nui main form input[type=month]{height:36px}
+html body.nui main form textarea{min-height:76px}
+html body.nui main form[method="post" i] .grid>.chk:not([hidden]){min-height:36px}
+html body.nui main form h2.form-section,html body.nui main form[method="post" i]>h3{font-size:15px;margin:18px 0 8px}
+@media (max-width:760px){html body.nui main form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=range]),html body.nui main form select,html body.nui main form textarea{font-size:16px;min-height:40px}}
+body.nui .ngrp.nflat>summary{cursor:default;pointer-events:none}
 `;

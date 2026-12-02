@@ -294,6 +294,16 @@ export function registerAuthRoutes({ app, deps, page, back }: Ctx) {
     return c.redirect(/^\/(?!\/)/.test(to) ? to : '/konto', 303);
   });
 
+  // Menü nach Aufgaben oder bisheriges Menü – je Benutzerkonto (Ahmed 02.12.: „wieder zurück haben können“)
+  app.post('/konto/menuestil', async (c) => {
+    const b = await c.req.parseBody();
+    const stil = b.stil === 'bisher' ? 'bisher' : 'neu';
+    await sql`insert into app.user_prefs (user_id, menu_style) values (${c.get('user').id}, ${stil})
+              on conflict (user_id) do update set menu_style = excluded.menu_style, updated_at = now()`;
+    const to = String(b.zurueck ?? '');
+    return c.redirect(/^\/(?!\/)/.test(to) ? to : '/konto', 303);
+  });
+
   // Neue oder bisherige Oberfläche – je Benutzerkonto (Rücksprung ohne Code-Änderung, Ahmed 13.11.)
   app.post('/konto/oberflaeche', async (c) => {
     const b = await c.req.parseBody();

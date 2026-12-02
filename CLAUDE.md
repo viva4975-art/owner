@@ -6330,3 +6330,14 @@ Testadresse.
   **Artikel & Materialausgabe** ein Menüpunkt mit Reitern. **Verwaltung** nur noch Kassenbuch, Lohn & DATEV,
   Dokumente & Briefe (Reiter Dokumenteneingang, Dokumentenversand, Briefe), Firma & Compliance (Reiter Eigen-Compliance,
   Niederlassungen, App installieren, Import Fortytools, Import alte App). Menüpunkt „Einstellungen“ entfernt (Zahnrad oben).
+- 2026-12-02: **Neues Menü nach Aufgaben, umschaltbar** (Ahmed: „so, dass ich es auch wieder zurück haben könnte“): neue
+  Oberfläche links oben Übersicht · Eingang · Planung · Zeiten & Freigabe · Arbeitsscheine · Qualität · Mitarbeiter;
+  immer offen **Geld** (Rechnungen, Entwürfe, Offene Posten, Mahnwesen, Abrechnung Einkauf) und **Verkauf** (Angebote &
+  Ausschreibungen, Akquise); zugeklappt **Stammdaten** (Kunden, Objekte, Nachunternehmer, Lieferanten, Urlaub, Bewerber,
+  Artikel, Geräte, Schlüssel, Fahrzeuge, Preisanpassung), **Sonderdienste**, Auswertungen, Verwaltung (`NUI2_TOP`/
+  `NUI2_GROUPS`, `flat` in `layout.tsx`). Zurück: Benutzermenü → „Bisheriges Menü“ (`app.user_prefs.menu_style`,
+  Migration `20270220000001`, je Benutzer); Objektleitung unverändert. Adressen/Rechte gleich.
+  **Formulare:** „Schritt für Schritt“ beim Neu-Anlegen abgeschaltet – alle Felder auf einer Seite; Felder kompakter
+  (36 px, kleinere Abstände). Kunde: „entfernen“ beim Bankkonto überlappte den Kontoinhaber, Kopf „Rechnungsgruppen“
+  war abgeschnitten – behoben. Reiter „Einsätze (bald)“ beim Kunden entfernt; alte Platzhalter-Seiten `/geplant/…`
+  („geplant · Phase 2“) leiten auf die echten Seiten um.

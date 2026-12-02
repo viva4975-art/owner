@@ -99,8 +99,6 @@ import {
   DashHead,
   normalizeDash,
   type DashboardTodo,
-  PlannedPage,
-  PLANNED,
   SearchResults,
   TaskBox,
   TaskEditForm,
@@ -1032,10 +1030,26 @@ export function registerModuleRoutes(ctx: Ctx) {
 
   // ------------------------------------------------------------------ Geplante Bereiche
 
-  app.get('/geplant/:key', (c) => {
-    const key = c.req.param('key');
-    return page(c, PLANNED[key]?.title ?? 'Geplant', '', <PlannedPage key2={key} />);
-  });
+  // Alte Platzhalter-Seiten „geplant · Phase …“ – alles ist inzwischen gebaut (Ahmed 02.12.): weiterleiten.
+  const PLANNED_TO: Record<string, string> = {
+    einsatzplanung: '/einsatzplanung',
+    'soll-ist': '/einsatzplanung',
+    angebote: '/angebote',
+    auftraege: '/kunden',
+    artikel: '/artikel',
+    geraete: '/geraete',
+    schluessel: '/schluessel',
+    datev: '/datev',
+    import: '/transfer/import',
+    nachkalkulation: '/auswertungen/nachkalkulation',
+    rechnungseingang: '/rechnungseingang',
+    zahlungslauf: '/zahlungsliste',
+    firmendaten: '/einstellungen',
+    audit: '/qualitaet',
+    raumbuch: '/objekte',
+    dokumente: '/transfer/dokumenteneingang',
+  };
+  app.get('/geplant/:key', (c) => c.redirect(PLANNED_TO[c.req.param('key')] ?? '/'));
 
   // ------------------------------------------------------------------ Aufgaben
 

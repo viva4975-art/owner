@@ -116,6 +116,7 @@ export type AppEnv = {
     sites: string[] | null;
     menuTop?: boolean;
     uiNew?: boolean;
+    oldMenu?: boolean;
     /** gewählte Niederlassung (null = alle); nur Büro-Rollen, Objektleitung immer null */
     branch?: string | null;
     /** Kunden/Objekte/Mitarbeitende der gewählten Niederlassung (null = alle) */
@@ -414,14 +415,16 @@ export function createApp(deps: Deps) {
     c.set('actor', user.login);
     const [[pref], sites] = await Promise.all([
       sql<
-        { menu_pos: string | null; ui: string | null; branch_id: string | null }[]
-      >`select menu_pos, ui, branch_id from app.user_prefs where user_id = ${user.id}`,
+        { menu_pos: string | null; ui: string | null; menu_style: string | null; branch_id: string | null }[]
+      >`select menu_pos, ui, menu_style, branch_id from app.user_prefs where user_id = ${user.id}`,
       managedSites(sql, user),
     ]);
     // Menü oben ist Standard (Ahmed 12.10.), „links“ nur, wenn im Konto so gewählt
     c.set('menuTop', pref?.menu_pos !== 'links');
     // Neue Oberfläche ist Standard (Ahmed 13.11.), „bisherige“ unter Mein Konto → Darstellung
     c.set('uiNew', pref?.ui !== 'alt');
+    // Menü nach Aufgaben ist Standard (Ahmed 02.12.), das bisherige bleibt wählbar
+    c.set('oldMenu', pref?.menu_style === 'bisher');
     c.set('sites', sites);
     c.set('branch', canSwitchBranch(user.role) ? (pref?.branch_id ?? null) : null);
     c.set('scope', await branchScope(deps.sql, c.get('branch') ?? null));
@@ -541,6 +544,7 @@ export function createApp(deps: Deps) {
             path={c.req.path}
             menuTop={c.get('menuTop') ?? false}
             uiNew={c.get('uiNew') ?? false}
+            oldMenu={c.get('oldMenu') ?? false}
             {...(inbox !== undefined ? { inbox } : {})}
             {...(branches.length > 1
               ? {

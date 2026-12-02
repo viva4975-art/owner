@@ -122,7 +122,7 @@ export const OfferTable: FC<{ rows: OfferListRow[]; showCustomer?: boolean; ret?
             >
               <td class="ol-no">
                 <a href={`/angebote/${o.id}`}>
-                  <b>{o.number}</b>
+                  {o.status === 'entwurf' ? <span class="badge draft">Entwurf</span> : <b>{o.number}</b>}
                 </a>
                 <div class="small mut">
                   {dateDe(o.offer_date)}
@@ -206,6 +206,27 @@ export const OfferTable: FC<{ rows: OfferListRow[]; showCustomer?: boolean; ret?
   </div>
 );
 
+const numKey = (n: string) => Number(n.replace(/\D/g, '')) || 0;
+
+/** Reiter der Angebote – auch auf der Seite Ausschreibungen, damit man zurück wechseln kann. */
+export function offerTabs(n: {
+  offen?: number;
+  tenders?: number;
+  angenommen?: number;
+  abgelehnt?: number;
+  aufgehoben?: number;
+  alle?: number;
+}): Tab[] {
+  return [
+    { key: 'offen', label: 'Offen', href: '/angebote', count: n.offen },
+    { key: 'fristen', label: 'Ausschreibungen', href: '/ausschreibungen', count: n.tenders },
+    { key: 'angenommen', label: 'Angenommen', href: '/angebote?status=angenommen', count: n.angenommen },
+    { key: 'abgelehnt', label: 'Abgelehnt', href: '/angebote?status=abgelehnt', count: n.abgelehnt },
+    { key: 'aufgehoben', label: 'Aufgehoben', href: '/angebote?status=aufgehoben', count: n.aufgehoben },
+    { key: 'alle', label: 'Alle', href: '/angebote?status=alle', count: n.alle },
+  ];
+}
+
 export const OfferList: FC<{
   rows: OfferListRow[];
   all: OfferListRow[];
@@ -220,6 +241,8 @@ export const OfferList: FC<{
   page?: number;
 }> = ({ rows, all, active, title, stats, tenders, period = '12m', ret = '/angebote', q = '', page = 1 }) => {
   const PER = 25;
+  // ohne gewählte Sortierung: höchste Angebotsnummer zuerst (Ahmed 02.12.)
+  rows = [...rows].sort((a, b) => numKey(b.number) - numKey(a.number) || b.number.localeCompare(a.number));
   rows = sortListByRequest(rows, {
     Angebot: (o) => o.number,
     'Kunde / Leistung': (o) => `${o.customer_name} ${o.title}`,
@@ -237,26 +260,14 @@ export const OfferList: FC<{
   };
   const plabel = OFFER_PERIODS[period];
   const count = (s: OfferStatus) => all.filter((o) => o.status === s).length;
-  const tabs: Tab[] = [
-    { key: 'offen', label: 'Offen', href: '/angebote', count: count('entwurf') + count('versendet') },
-    { key: 'fristen', label: 'Ausschreibungen', href: '/ausschreibungen', count: tenders ?? 0 },
-    { key: 'entwurf', label: 'Entwürfe', href: '/angebote?status=entwurf', count: count('entwurf') },
-    { key: 'versendet', label: 'Versendet', href: '/angebote?status=versendet', count: count('versendet') },
-    {
-      key: 'angenommen',
-      label: 'Angenommen',
-      href: '/angebote?status=angenommen',
-      count: count('angenommen'),
-    },
-    { key: 'abgelehnt', label: 'Abgelehnt', href: '/angebote?status=abgelehnt', count: count('abgelehnt') },
-    {
-      key: 'aufgehoben',
-      label: 'Aufgehoben',
-      href: '/angebote?status=aufgehoben',
-      count: count('aufgehoben'),
-    },
-    { key: 'alle', label: 'Alle', href: '/angebote?status=alle', count: all.length },
-  ];
+  const tabs = offerTabs({
+    offen: count('entwurf') + count('versendet'),
+    tenders: tenders ?? 0,
+    angenommen: count('angenommen'),
+    abgelehnt: count('abgelehnt'),
+    aufgehoben: count('aufgehoben'),
+    alle: all.length,
+  });
   const pipeline = all
     .filter((o) => o.status === 'versendet')
     .reduce((s, o) => s + o.net_cents + 11n * o.monthly_net_cents, 0n);

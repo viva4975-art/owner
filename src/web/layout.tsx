@@ -1611,7 +1611,6 @@ export const MENU: { key: string; label: string; href?: string; items?: MenuEntr
       { label: 'Kundenliste', href: '/kunden' },
       { label: 'Objekte', href: '/objekte' },
       { label: 'Angebote & Ausschreibungen', href: '/angebote' },
-      { label: 'Aufgaben', href: '/aufgaben', sep: true },
       { label: 'Akquise', href: '/akquise' },
       { label: 'Preisanpassung', href: '/preisanpassung' },
     ],
@@ -1713,12 +1712,6 @@ const NAV_ALIAS: Record<string, string> = {
  * Adressen (nicht auf Detailseiten) und nur, wenn die Rolle sie öffnen darf.
  */
 export const SECTION_TABS: { label: string; href: string; also?: string[] }[][] = [
-  [
-    { label: 'Mitarbeiter', href: '/personal' },
-    { label: 'Fehlende Unterlagen', href: '/personal/unterlagen' },
-    { label: 'Verbandbuch', href: '/verbandbuch' },
-    { label: 'Unterweisungen & Unterschriften', href: '/personal/dokumente' },
-  ],
   [
     {
       label: 'Zeiterfassung',
@@ -1827,7 +1820,6 @@ const NUI_GROUPS: NuiGroup[] = [
       { label: 'Objekte', href: '/objekte' },
       { label: 'Angebote & Ausschreibungen', href: '/angebote' },
       { label: 'Akquise', href: '/akquise' },
-      { label: 'Aufgaben', href: '/aufgaben' },
       { label: 'Preisanpassung', href: '/preisanpassung' },
     ],
   },
@@ -1925,7 +1917,6 @@ const NUI_OL_GROUPS: NuiGroup[] = [
       { label: 'Grundreinigung', href: '/grundreinigung/objektleitung' },
       { label: 'Geräte', href: '/geraete' },
       { label: 'Schlüsselbuch', href: '/schluessel' },
-      { label: 'Aufgaben', href: '/aufgaben' },
     ],
   },
 ];

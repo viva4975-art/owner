@@ -389,7 +389,11 @@ export function registerInboxRoutes(ctx: Ctx) {
       'Eingang',
       'eingang',
       <>
-        <PageHead title="Eingang" />
+        <PageHead title="Eingang">
+          <a class="btn" href="/neu?typ=aufgabe" style="margin-left:auto">
+            + Aufgabe anlegen
+          </a>
+        </PageHead>
         <div class="ib-bar">
           {chip('Alle offen', q({ art: undefined }), !art, open)}
           {(Object.keys(INBOX_KIND) as InboxKind[])

@@ -258,28 +258,31 @@ export function registerProspectRoutes({ app, deps, page, back }: Ctx) {
             </option>
           </select>
         </form>
-        <details class="card ak-import" id="import" open={c.req.query('import') === '1'}>
-          <summary>
-            <b>Importieren (CSV oder Excel)</b>
-          </summary>
-          <form method="post" action="/akquise/import" enctype="multipart/form-data" data-noback>
-            <p class="small mut" style="margin-top:6px">
-              Erste Zeile = Spaltenüberschriften. Erkannt werden: <b>Firma</b> (Pflicht), Ansprechpartner,
-              Telefon, E-Mail, Ort, Region (leer = aus dem Ort), Objekt, Quelle, Status (z. B. Erstkontakt,
-              Leichtes/Starkes Interesse, Kein Interesse, Gewonnen, Verloren – leer = Erstkontakt),
-              Wiedervorlage (TT.MM.JJJJ), Grund Wiedervorlage, Notiz. Die Datei aus „CSV exportieren“ passt
-              direkt. Gleiche Firma + Ort wird nicht doppelt angelegt.
-            </p>
-            <input type="file" name="datei" accept=".csv,.xlsx,text/csv" required aria-label="Datei" />
-            <label class="chk" style="margin-top:8px">
-              <input type="checkbox" name="aktualisieren" value="1" /> vorhandene Einträge mit den Angaben aus
-              der Datei aktualisieren (leere Zellen ändern nichts)
-            </label>
-            <div class="actions" style="margin-bottom:0">
-              <button class="btn">Importieren</button>
-            </div>
-          </form>
-        </details>
+        {c.req.query('import') === '1' && (
+          <div class="card ak-import" id="import">
+            <h3 style="margin-top:0">Importieren (CSV oder Excel)</h3>
+            <form method="post" action="/akquise/import" enctype="multipart/form-data" data-noback>
+              <p class="small mut" style="margin-top:6px">
+                Erste Zeile = Spaltenüberschriften. Erkannt werden: <b>Firma</b> (Pflicht), Ansprechpartner,
+                Telefon, E-Mail, Ort, Region (leer = aus dem Ort), Objekt, Quelle, Status (z. B. Erstkontakt,
+                Leichtes/Starkes Interesse, Kein Interesse, Gewonnen, Verloren – leer = Erstkontakt),
+                Wiedervorlage (TT.MM.JJJJ), Grund Wiedervorlage, Notiz. Die Datei aus „CSV exportieren“ passt
+                direkt. Gleiche Firma + Ort wird nicht doppelt angelegt.
+              </p>
+              <input type="file" name="datei" accept=".csv,.xlsx,text/csv" required aria-label="Datei" />
+              <label class="chk" style="margin-top:8px">
+                <input type="checkbox" name="aktualisieren" value="1" /> vorhandene Einträge mit den Angaben
+                aus der Datei aktualisieren (leere Zellen ändern nichts)
+              </label>
+              <div class="actions" style="margin-bottom:0">
+                <button class="btn">Importieren</button>
+                <a class="btn sec" href="/akquise">
+                  Abbrechen
+                </a>
+              </div>
+            </form>
+          </div>
+        )}
         <div class="ak-funnel">
           <div class="ak-funnel-h">
             <span>Pipeline · Funnel</span>

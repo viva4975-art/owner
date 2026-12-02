@@ -678,16 +678,7 @@ export const SiteList: FC<{
   const keys = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...'0123456789'];
   return (
     <>
-      <PageHead
-        title="Objekte"
-        create={{
-          options: [
-            ['objekt', 'Objekt'],
-            ['kunde', 'Kunde'],
-          ],
-          selected: 'objekt',
-        }}
-      />
+      <PageHead title="Objekte" />
       <div class="chips">
         <a href={url({ status: null, seite: null })} class={filter.status ? '' : 'on'}>
           Alle<span class="n">{total}</span>
@@ -749,6 +740,11 @@ export const SiteList: FC<{
             </span>{' '}
             {filtered}
           </span>
+          {showManagerFilter && (
+            <a class="btn sm" href="/neu?typ=objekt">
+              <Icon name="plus" size={14} /> Objekt anlegen
+            </a>
+          )}
           <details class="dd">
             <summary class="btn sec sm">
               Weitere Aktionen <Icon name="chevron" size={14} />

@@ -6315,3 +6315,11 @@ Testadresse.
   Betrag wird auf dem Server ermittelt, feste ID je Formular → doppelt absenden bucht nichts doppelt; Fehler je Rechnung
   halten die anderen nicht auf). „Eingetragene Zahlungen buchen“ (Teilbeträge) bleibt als Nebenknopf.
   **Hinweis:** Normalfall bleibt die Zuordnung der Kontoumsätze – sonst doppelte Zahlung.
+- 2026-12-02: **Aufräumen Menü/Listen** (Ahmed, 8 Punkte): Objektliste ohne „+ Objekt anlegen/Weitere Aktionen“ im
+  Kopf – „+ Objekt anlegen“ steht links neben „Weitere Aktionen“ in der Filterzeile (nur Büro). Angebote: ohne gewählte
+  Sortierung höchste Angebotsnummer zuerst; Reiter „Entwürfe“ und „Versendet“ entfallen (beides unter „Offen“, alte
+  Adressen gehen weiter); Entwürfe zeigen in der Liste „Entwurf“ statt der Nummer (die Nummer wird intern weiterhin beim
+  Anlegen vergeben). Seite Ausschreibungen hat oben dieselben Reiter wie die Angebote (`offerTabs`). Akquise: Import-
+  Formular erscheint nur nach Klick auf „Importieren“ (mit Abbrechen). Menüpunkt „Aufgaben“ entfernt – neue Aufgabe über
+  Eingang → „+ Aufgabe anlegen“ (Seite /aufgaben bleibt erreichbar). Reiterleiste Mitarbeiter/Fehlende Unterlagen/
+  Verbandbuch/Unterweisungen über der Mitarbeiterliste entfernt (je Mitarbeiter vorhanden; Seiten bleiben erreichbar).

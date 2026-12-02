@@ -21,7 +21,8 @@ import { listFiles } from '../services/uploads.js';
 import { type Ctx, UUID } from './app.js';
 import { FileArea } from './files.js';
 import { str } from './forms.js';
-import { PageHead, dateDe, euro } from './layout.js';
+import { PageHead, Tabs, dateDe, euro } from './layout.js';
+import { offerTabs } from './pages-offers.js';
 
 const STATUS_CLASS: Record<TenderStatus, string> = {
   neu: 'info',
@@ -104,6 +105,16 @@ export function registerTenderRoutes({ app, deps, page, back }: Ctx) {
           from app.tenders`,
     ]);
     const k = counts[0]!;
+    const [oc0] = await sql<
+      { offen: number; angenommen: number; abgelehnt: number; aufgehoben: number; alle: number }[]
+    >`
+      select count(*) filter (where status in ('entwurf', 'versendet'))::int as offen,
+             count(*) filter (where status = 'angenommen')::int as angenommen,
+             count(*) filter (where status = 'abgelehnt')::int as abgelehnt,
+             count(*) filter (where status = 'aufgehoben')::int as aufgehoben,
+             count(*)::int as alle
+        from app.offers`;
+    const oc = oc0!;
     const rows = rowsAll.filter((t) =>
       inBranch(
         (t as { branch_id?: string | null }).branch_id ??
@@ -121,6 +132,17 @@ export function registerTenderRoutes({ app, deps, page, back }: Ctx) {
             + Ausschreibung erfassen
           </a>
         </PageHead>
+        <Tabs
+          tabs={offerTabs({
+            offen: oc.offen,
+            tenders: k.aktiv,
+            angenommen: oc.angenommen,
+            abgelehnt: oc.abgelehnt,
+            aufgehoben: oc.aufgehoben,
+            alle: oc.alle,
+          })}
+          active="fristen"
+        />
         <p class="mut" style="margin-top:-8px;max-width:820px">
           Termine einer Ausschreibung erfassen, bevor es Preise gibt: Abgabefrist, Bieterfragen,
           Ortsbesichtigung, Bindefrist. Das Angebot entsteht später daraus.

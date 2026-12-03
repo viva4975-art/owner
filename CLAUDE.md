@@ -6463,3 +6463,7 @@ Testadresse.
   „Bisheriges Menü / Neues Menü“ im Benutzermenü sind gelöscht (Spalte `user_prefs.menu_style` bleibt ungenutzt).
   **Noch ein Stück kleiner** (PC, neue Oberfläche, Block am Ende von `nui-css.ts`): Grundschrift 13 px, Titel 20 px,
   Tabellen 12,5 px, Knöpfe/Felder 30 px, Menü 12,5 px.
+- 2026-12-03: **Gutschrift für Monate vor der Vereinbarung** (Ahmed: „wie erstelle ich nun die Gutschrift?“ – vereinbart
+  seit 03.12., Abrechnung November): Der Kasten „Gutschrift erstellen“ erschien nur, wenn die Vereinbarung vor dem Ende
+  des abgerechneten Monats lag. Maßgeblich ist aber nur, dass sie vor der **Ausstellung** besteht (§ 14 Abs. 2 S. 2 UStG)
+  – jetzt: Vereinbarung ≤ heute bzw. ≤ Datum der Gutschrift (`nu-statement.ts`).

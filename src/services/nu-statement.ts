@@ -260,7 +260,7 @@ export async function nuStatements(
         supplierId: o.supplier_id,
         supplierName: o.supplier_name,
         supplierNo: o.supplier_no,
-        selfBilling: !!o.self_billing_since && o.self_billing_since <= to,
+        selfBilling: !!o.self_billing_since && o.self_billing_since <= todayBerlin(),
         lines: [],
         openTotal: 0n,
         billedTotal: 0n,
@@ -297,7 +297,7 @@ export async function nuStatement(sql: Sql, supplierId: string, month: string) {
     supplierId,
     supplierName: sup.name,
     supplierNo: sup.supplier_no,
-    selfBilling: !!sup.self_billing_since && sup.self_billing_since <= lastDay(month),
+    selfBilling: !!sup.self_billing_since && sup.self_billing_since <= todayBerlin(),
     lines: [],
     openTotal: 0n,
     billedTotal: 0n,
@@ -619,9 +619,12 @@ export async function createCreditNote(
   if (done) return { id: p.id, number: done.number };
   const sup = await getSupplier(sql, p.supplierId);
   if (!sup) throw new BusinessError('Nachunternehmer nicht gefunden');
-  if (!sup.self_billing_since || sup.self_billing_since > lastDay(p.month))
+  // § 14 Abs. 2 S. 2 UStG: Vereinbarung muss vor Ausstellung der Gutschrift bestehen (nicht vor der Leistung)
+  if (!sup.self_billing_since)
+    throw new BusinessError('Mit diesem Nachunternehmer ist kein Gutschriftverfahren vereinbart');
+  if (sup.self_billing_since > p.date)
     throw new BusinessError(
-      'Mit diesem Nachunternehmer ist (für diesen Monat) kein Gutschriftverfahren vereinbart',
+      `Gutschriftverfahren ist erst ab ${formatDateDe(sup.self_billing_since)} vereinbart – Datum der Gutschrift muss danach liegen`,
     );
   if (!sup.tax_no && !sup.vat_id)
     throw new BusinessError('Steuernummer oder USt-IdNr. des Nachunternehmers fehlt (Pflichtangabe)');

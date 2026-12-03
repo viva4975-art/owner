@@ -6467,3 +6467,14 @@ Testadresse.
   seit 03.12., Abrechnung November): Der Kasten „Gutschrift erstellen“ erschien nur, wenn die Vereinbarung vor dem Ende
   des abgerechneten Monats lag. Maßgeblich ist aber nur, dass sie vor der **Ausstellung** besteht (§ 14 Abs. 2 S. 2 UStG)
   – jetzt: Vereinbarung ≤ heute bzw. ≤ Datum der Gutschrift (`nu-statement.ts`).
+- 2026-12-03: **Doppelte Rechnungsnummern und Doppelrechnungen verhindern** (Ahmed: 1038433/1038443 – dieselbe Rechnung
+  zweimal ausgestellt; „Warnung, auch Angebote, Gutschriften“): Innerhalb der eigenen Rechnungen ist eine Nummer durch die
+  Eindeutigkeitsregel nie doppelt; möglich war nur eine Überschneidung mit übernommenen Fortytools-Rechnungen →
+  `app.issue_invoice` überspringt Nummern, die schon in `legacy_invoices`/`invoices` stehen (Migration `20270221000001`).
+  **Warnungen:** Rechnung fertigstellen bei gleichem Kunden + Brutto + Leistungszeitraum wie eine ausgestellte, nicht
+  stornierte Rechnung → Rückfrage „ACHTUNG – mögliche Doppelrechnung“ (Server lehnt ohne Bestätigung ab); „Ausgewählte
+  fertigstellen“ übernimmt solche Entwürfe und gleiche Entwürfe in derselben Auswahl nicht. Angebot: gelber Hinweis bei
+  gleichem Kunden + Netto in 180 Tagen. NU-Gutschrift: zweite Gutschrift für denselben Monat nur mit Bestätigung.
+  Einstellungen → Nummernkreise zeigt „Doppelte Rechnungsnummern“ und „Möglicherweise doppelt abgerechnet“ (400 Tage),
+  beides auch unter Erinnerungen (System, rot). **Rechtlich:** Doppelt ausgestellte Rechnung mit USt → Steuer nach § 14c
+  UStG geschuldet, bis sie per Stornorechnung berichtigt und der Kunde informiert ist. Test `invoice-duplicates.db.test.ts`.

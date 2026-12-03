@@ -214,6 +214,7 @@ export function registerNuBillingRoutes({ app, deps, page, back }: Ctx) {
          order by invoice_date desc limit 1`,
       openAdvances(sql, [id]),
     ]);
+    const sameMonth = notes.filter((n) => n.period_month.slice(0, 7) === month);
     const advOpen = advMap.get(id) ?? 0n;
     const rc = s.self_billing_vat ? s.self_billing_vat === '13b' : (last[0]?.reverse_charge ?? true);
     const anyOpen = st.lines.some((l) => l.state === 'offen');
@@ -414,6 +415,16 @@ export function registerNuBillingRoutes({ app, deps, page, back }: Ctx) {
                       </div>
                     ))}
                   </details>
+                  {sameMonth.length > 0 && (
+                    <div class="flash warn">
+                      <span>
+                        Für {monthName(month)} gibt es schon eine Gutschrift:{' '}
+                        {sameMonth.map((n) => `${n.number} (${euro(n.gross_cents)})`).join(', ')}. Nur
+                        erstellen, wenn es wirklich eine weitere Abrechnung ist.
+                      </span>
+                      <input type="hidden" name="zweite_ok" value="1" />
+                    </div>
+                  )}
                   <label>
                     Bemerkung (intern)
                     <input name="g_note" />
@@ -421,7 +432,12 @@ export function registerNuBillingRoutes({ app, deps, page, back }: Ctx) {
                   <button
                     class="btn"
                     formaction={`/lieferanten/${id}/abrechnung/gutschrift`}
-                    data-confirm="Gutschrift mit eigener Nummer erstellen? Sie ist danach unveränderbar."
+                    data-confirm={
+                      'Gutschrift mit eigener Nummer erstellen? Sie ist danach unveränderbar.' +
+                      (sameMonth.length
+                        ? `\n\nACHTUNG: Für diesen Monat gibt es schon ${sameMonth.map((n) => `${n.number} (${euro(n.gross_cents)})`).join(', ')}. Wirklich eine weitere Gutschrift?`
+                        : '')
+                    }
                     style="margin-top:10px"
                   >
                     Gutschrift erstellen
@@ -687,6 +703,11 @@ export function registerNuBillingRoutes({ app, deps, page, back }: Ctx) {
     const month = monthOf(str(b as never, 'monat') ?? undefined);
     const ret = `/lieferanten/${id}/abrechnung?monat=${month}`;
     try {
+      const [prev] = await sql<{ n: string }[]>`
+        select string_agg(number, ', ') as n from app.nu_credit_notes
+         where supplier_id = ${id} and to_char(period_month, 'YYYY-MM') = ${month}`;
+      if (prev?.n && str(b as never, 'zweite_ok') !== '1')
+        throw new BusinessError(`Für diesen Monat gibt es schon die Gutschrift ${prev.n} – bitte prüfen.`);
       const texts = listOf(b, 'x_text');
       const amts = listOf(b, 'x_amt');
       const extras: ExtraLine[] = [];

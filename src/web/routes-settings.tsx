@@ -7,7 +7,15 @@ import {
   saveFolderDefaults,
   savePackage,
 } from '../services/site-folder.js';
-import { listRanges, raiseRange, rangeLabel } from '../services/number-ranges.js';
+import { formatDateDe } from '../domain/invoice/calc.js';
+import { formatEuro, type Cents } from '../domain/money/money.js';
+import {
+  duplicateInvoiceNumbers,
+  duplicateInvoiceContent,
+  listRanges,
+  raiseRange,
+  rangeLabel,
+} from '../services/number-ranges.js';
 import {
   listSafetySheets,
   removeSafetySheet,
@@ -567,6 +575,8 @@ export function registerSettingsRoutes({ app, deps, page, back }: Ctx) {
 
   app.get('/einstellungen/nummernkreise', async (c) => {
     const rows = await listRanges(sql);
+    const dups = await duplicateInvoiceNumbers(sql);
+    const twins = await duplicateInvoiceContent(sql);
     return page(
       c,
       'Nummernkreise',
@@ -580,6 +590,99 @@ export function registerSettingsRoutes({ app, deps, page, back }: Ctx) {
             ablesen, hier eintragen – danach in Fortytools keine Rechnungen oder Angebote mehr schreiben.
           </span>
         </div>
+        {dups.length > 0 ? (
+          <div class="card" style="border-color:#c0392b">
+            <h2 style="margin-top:0;color:#b42318">Doppelte Rechnungsnummern ({dups.length})</h2>
+            <p class="small">
+              Diese Nummern gibt es als Rechnung aus der App <b>und</b> als Rechnung aus Fortytools. Eine
+              Nummer darf nur einmal vergeben sein. Lösung: die Rechnung, die zuletzt geschrieben wurde (meist
+              die aus Fortytools, wenn dort nach der Umstellung noch Rechnungen erstellt wurden), stornieren
+              und mit neuer Nummer neu ausstellen; den Kunden informieren. Die App vergibt diese Nummern nicht
+              mehr.
+            </p>
+            <div class="tbl">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nummer</th>
+                    <th>Rechnung in der App</th>
+                    <th>Rechnung aus Fortytools</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dups.map((d) => (
+                    <tr>
+                      <td>
+                        <b>{d.number}</b>
+                      </td>
+                      <td>
+                        {d.own.map((o) => (
+                          <div>
+                            <a href={`/rechnungen/${o.id}`}>
+                              {o.date ? formatDateDe(o.date) : '–'} · {o.customer ?? '–'} ·{' '}
+                              {formatEuro(o.gross_cents as Cents)}
+                            </a>
+                          </div>
+                        ))}
+                      </td>
+                      <td>
+                        {d.legacy.map((o) => (
+                          <div>
+                            <a href={`/rechnungen/${o.id}`}>
+                              {o.date ? formatDateDe(o.date) : '–'} · {o.customer ?? '–'} ·{' '}
+                              {formatEuro(o.gross_cents as Cents)}
+                            </a>
+                          </div>
+                        ))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : (
+          <div class="flash ok">
+            <span>Keine doppelten Rechnungsnummern zwischen App und Fortytools gefunden.</span>
+          </div>
+        )}
+        {twins.length > 0 && (
+          <div class="card" style="border-color:#d97706">
+            <h2 style="margin-top:0">Möglicherweise doppelt abgerechnet ({twins.length})</h2>
+            <p class="small">
+              Ausgestellte Rechnungen mit gleichem Kunden, gleichem Betrag und gleichem Leistungszeitraum
+              (ohne Storno). Prüfen – war es ein Versehen, die spätere stornieren.
+            </p>
+            <div class="tbl">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Kunde</th>
+                    <th>Leistungszeitraum</th>
+                    <th class="r">Brutto</th>
+                    <th>Rechnungen</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {twins.map((t) => (
+                    <tr>
+                      <td>{t.customer}</td>
+                      <td>{t.period}</td>
+                      <td class="r">{formatEuro(t.gross_cents as Cents)}</td>
+                      <td>
+                        {t.invoices.map((i) => (
+                          <div>
+                            <a href={`/rechnungen/${i.id}`}>{i.number}</a> vom {formatDateDe(i.date)}
+                          </div>
+                        ))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
         <div class="card">
           <div class="tbl">
             <table>

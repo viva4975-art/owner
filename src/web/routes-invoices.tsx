@@ -57,6 +57,7 @@ import { type AppEnv, type Ctx, inBranchScope, UUID } from './app.js';
 import { arr, centsToInput, parseLines, str } from './forms.js';
 import { DRAFTS_CSS, DraftsBox, OpenExecutionsBox } from './pages-drafts.js';
 import { DraftLetter, IssuedLetter } from './pages-invoice-letter.js';
+import { invoiceTwinsOf } from '../services/number-ranges.js';
 import {
   attachRedactedTimesheets,
   previewRedactedTimesheet,
@@ -578,8 +579,22 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
       if (d) for (const id of ids) await setPlannedIssueDate(sql, id, d, actor);
       const ok: string[] = [];
       const errors: string[] = [];
+      const seen = new Set<string>();
       for (const id of ids) {
         try {
+          // mögliche Doppelrechnung (schon ausgestellt, oder zweimal in dieser Auswahl) → nicht im Stapel ausstellen
+          const twins = await invoiceTwinsOf(sql, id);
+          const [key] = await sql<{ k: string }[]>`
+            select concat_ws('|', customer_id, gross_cents, period_start, period_end) as k from app.invoices where id = ${id}`;
+          if (twins.length)
+            throw new BusinessError(
+              `mögliche Doppelrechnung zu ${twins.map((t) => t.number).join(', ')} – bitte einzeln prüfen und ausstellen`,
+            );
+          if (key && seen.has(key.k))
+            throw new BusinessError(
+              'gleicher Kunde, Betrag und Leistungszeitraum wie ein anderer Entwurf dieser Auswahl – bitte einzeln prüfen',
+            );
+          if (key) seen.add(key.k);
           await issueInvoice(deps, id, actor);
           const inv = (await getInvoice(sql, id))!.invoice;
           ok.push(inv.number ?? id);
@@ -966,6 +981,7 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
             await sql<{ t: string | null }[]>`
               select service_type_id::text as t from app.invoice_lines where invoice_id = ${id} order by position`
           ).map((r) => r.t)}
+          twins={await invoiceTwinsOf(sql, id)}
           timesheets={tsSites.length}
           timesheetUntil={tsSites.reduce<string | null>((m, t) => (!m || t.to > m ? t.to : m), null)}
           notice={<CustomerNotice c={customer!} />}
@@ -1121,6 +1137,12 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
 
   app.post(`/rechnungen/:id{${UUID}}/ausstellen`, async (c) => {
     const id = c.req.param('id');
+    const b = await c.req.parseBody();
+    const twins = await invoiceTwinsOf(sql, id);
+    if (twins.length && b.doppelt_ok !== '1')
+      throw new BusinessError(
+        `Mögliche Doppelrechnung: ${twins.map((t) => t.number).join(', ')} hat gleichen Kunden, Betrag und Leistungszeitraum. Bitte prüfen und auf der Rechnungsseite bestätigen.`,
+      );
     await issueInvoice(deps, id, c.get('actor'));
     // Meldung mit „Jetzt versenden“ direkt darin (Ahmed 08.11.) – zeigt die Rechnungsseite
     return back(c, `/rechnungen/${id}?ausgestellt=1`, {});

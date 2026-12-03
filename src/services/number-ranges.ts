@@ -81,3 +81,113 @@ export async function raiseRange(sql: Sql, key: string, next: bigint, actor: str
             values (${actor}, 'raise_number_range', 'number_ranges', null,
                     ${sql.json({ key, from: String(r.next_value), to: String(next) })})`;
 }
+
+export interface DuplicateInvoiceNumber {
+  number: string;
+  own: { id: string; date: string | null; customer: string | null; gross_cents: bigint; kind: string }[];
+  legacy: { id: string; date: string | null; customer: string | null; gross_cents: bigint }[];
+}
+
+/**
+ * Rechnungsnummern, die doppelt vorkommen: eine eigene (ausgestellte) Rechnung und eine Rechnung aus Fortytools mit
+ * derselben Nummer (innerhalb der eigenen Rechnungen verhindert die Datenbank Doppelte schon).
+ */
+export async function duplicateInvoiceNumbers(sql: Sql): Promise<DuplicateInvoiceNumber[]> {
+  const rows = await sql<
+    {
+      number: string;
+      src: 'own' | 'legacy';
+      id: string;
+      date: string | null;
+      customer: string | null;
+      gross_cents: bigint;
+      kind: string;
+    }[]
+  >`
+    with dup as (
+      select i.number from app.invoices i join app.legacy_invoices l on l.number = i.number where i.number is not null)
+    select i.number, 'own' as src, i.id, i.issue_date::text as date, c.name as customer, i.gross_cents, i.kind::text as kind
+      from app.invoices i left join app.customers c on c.id = i.customer_id where i.number in (select number from dup)
+    union all
+    select l.number, 'legacy', l.id, l.issue_date::text, coalesce(c.name, l.customer_no), l.gross_cents, 'legacy'
+      from app.legacy_invoices l left join app.customers c on c.id = l.customer_id where l.number in (select number from dup)
+    order by 1, 2 desc`;
+  const out = new Map<string, DuplicateInvoiceNumber>();
+  for (const r of rows) {
+    const d = out.get(r.number) ?? { number: r.number, own: [], legacy: [] };
+    if (r.src === 'own') d.own.push(r);
+    else d.legacy.push(r);
+    out.set(r.number, d);
+  }
+  return [...out.values()];
+}
+
+export interface InvoiceTwin {
+  customer: string;
+  period: string;
+  gross_cents: bigint;
+  invoices: { id: string; number: string; date: string }[];
+}
+
+/** Ausgestellte Rechnungen (nicht storniert/korrigiert) mit gleichem Kunden, Betrag und Leistungszeitraum. */
+export async function duplicateInvoiceContent(sql: Sql): Promise<InvoiceTwin[]> {
+  const rows = await sql<
+    {
+      customer: string;
+      ps: string | null;
+      pe: string | null;
+      gross_cents: bigint;
+      inv: { id: string; number: string; date: string }[];
+    }[]
+  >`
+    with live as (
+      select i.* from app.invoices i
+       where i.status <> 'draft' and i.number is not null and i.kind not in ('cancellation', 'correction')
+         and not exists (select 1 from app.invoices s where s.original_invoice_id = i.id and s.kind = 'cancellation'
+                          and s.status <> 'draft'))
+    select coalesce(c.name, '–') as customer, l.period_start::text as ps, l.period_end::text as pe, l.gross_cents,
+           jsonb_agg(jsonb_build_object('id', l.id, 'number', l.number, 'date', l.issue_date::text) order by l.number) as inv
+      from live l left join app.customers c on c.id = l.customer_id
+     where l.issue_date >= current_date - 400
+     group by c.name, l.customer_id, l.period_start, l.period_end, l.gross_cents
+    having count(*) > 1
+     order by max(l.issue_date) desc`;
+  return rows.map((r) => ({
+    customer: r.customer,
+    period: r.ps ? `${fmt(r.ps)}${r.pe && r.pe !== r.ps ? `–${fmt(r.pe)}` : ''}` : '–',
+    gross_cents: BigInt(r.gross_cents),
+    invoices: r.inv,
+  }));
+}
+
+const fmt = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
+
+/** Für einen Entwurf: schon ausgestellte, nicht stornierte Rechnungen mit gleichem Kunden, Betrag und Zeitraum. */
+export async function invoiceTwinsOf(
+  sql: Sql,
+  invoiceId: string,
+): Promise<{ id: string; number: string; date: string }[]> {
+  return sql<{ id: string; number: string; date: string }[]>`
+    select o.id, o.number, o.issue_date::text as date
+      from app.invoices d join app.invoices o
+        on o.customer_id = d.customer_id and o.gross_cents = d.gross_cents
+       and o.period_start is not distinct from d.period_start and o.period_end is not distinct from d.period_end
+     where d.id = ${invoiceId} and o.id <> d.id and o.status <> 'draft' and o.number is not null
+       and o.kind = d.kind and d.kind not in ('cancellation', 'correction') and d.gross_cents <> 0
+       and not exists (select 1 from app.invoices s where s.original_invoice_id = o.id and s.kind = 'cancellation'
+                        and s.status <> 'draft')
+     order by o.issue_date desc limit 5`;
+}
+
+/** Angebote desselben Kunden mit gleichem Nettobetrag in den letzten 180 Tagen (nicht abgelehnt/aufgehoben). */
+export async function offerTwinsOf(
+  sql: Sql,
+  offerId: string,
+): Promise<{ id: string; number: string; date: string }[]> {
+  return sql<{ id: string; number: string; date: string }[]>`
+    select o.id, o.number, o.offer_date::text as date
+      from app.offers d join app.offers o on o.customer_id = d.customer_id and o.net_cents = d.net_cents
+     where d.id = ${offerId} and o.id <> d.id and d.net_cents <> 0 and o.status::text not in ('abgelehnt', 'zurueckgezogen', 'aufgehoben')
+       and o.offer_date >= d.offer_date - 180 and o.id is distinct from d.predecessor_id and d.id is distinct from o.predecessor_id
+     order by o.offer_date desc limit 5`;
+}

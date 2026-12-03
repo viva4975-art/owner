@@ -102,6 +102,8 @@ export const DraftLetter: FC<{
   timesheets?: number;
   /** Letzter Tag der Leistungszeiträume mit Stundennachweis (für die Warnung „Zeitraum noch nicht vorbei“) */
   timesheetUntil?: string | null;
+  /** schon ausgestellte Rechnungen mit gleichem Kunden, Betrag und Leistungszeitraum (mögliche Doppelrechnung) */
+  twins?: { id: string; number: string; date: string }[];
 }> = ({
   inv,
   doc,
@@ -118,6 +120,7 @@ export const DraftLetter: FC<{
   lastIssued = null,
   today = '',
   timesheets = 0,
+  twins = [],
 }) => {
   // Storno/Rechnungskorrektur: Positionen kommen aus der Originalrechnung – gleiche Ansicht, aber nicht bearbeitbar
   const locked = !['invoice', 'partial', 'final'].includes(inv.kind);
@@ -127,7 +130,9 @@ export const DraftLetter: FC<{
     (lastIssued && issueDate < lastIssued
       ? `\n\nACHTUNG: Die zuletzt ausgestellte Rechnung hat das Datum ${formatDateDe(lastIssued)} – diese Rechnung wäre älter als ihre Vorgängerin (Nummern und Datum sollten aufsteigend sein). Wirklich zurückdatieren?`
       : '') +
-    '';
+    (twins.length
+      ? `\n\nACHTUNG – mögliche Doppelrechnung: Es gibt schon ${twins.map((t) => `Nr. ${t.number} vom ${formatDateDe(t.date)}`).join(', ')} mit gleichem Kunden, Betrag und Leistungszeitraum. Wirklich noch einmal ausstellen?`
+      : '');
   const wrs = workReports.filter((w) => !w.cancelled);
   const wrSigned = wrs.some((w) => w.status === 'unterschrieben');
   const s = doc.seller;
@@ -442,6 +447,7 @@ export const DraftLetter: FC<{
               action={`/rechnungen/${inv.id}/ausstellen`}
               onsubmit={`return confirm(${JSON.stringify(issueMsg)})`}
             >
+              {twins.length > 0 && <input type="hidden" name="doppelt_ok" value="1" />}
               <button>Fertigstellen (ausstellen)</button>
             </form>
             {!locked && <a href={`/rechnungen/${inv.id}/bearbeiten`}>✎ Bearbeiten</a>}

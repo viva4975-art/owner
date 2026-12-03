@@ -1,3 +1,5 @@
+import { formatDateDe } from '../domain/invoice/calc.js';
+import { offerTwinsOf } from '../services/number-ranges.js';
 import type { Cents, Quantity } from '../domain/money/money.js';
 import { inBranch } from '../services/branches.js';
 import { randomUUID } from 'node:crypto';
@@ -329,50 +331,74 @@ export function registerOfferRoutes({ app, deps, page, back }: Ctx) {
       : [];
     const [successor] = await sql<{ id: string; number: string }[]>`
       select id, number from app.offers where predecessor_id = ${id}`;
+    const twins = await offerTwinsOf(sql, id);
     return page(
       c,
       `Angebot ${o.number}`,
       'angebote',
-      <OfferDetail
-        o={o}
-        lines={lines}
-        lots={data.lots}
-        customer={customer!}
-        site={site ?? null}
-        sites={sites}
-        fileCount={files.length}
-        files={
-          <FileArea
-            link={{ type: 'offer', id }}
-            files={files}
-            category="Ausschreibungsunterlagen"
-            title="Ausschreibungsunterlagen hierher ziehen"
-            maxBytes={env.UPLOAD_MAX_BYTES}
-            action={(f) => (
-              <form method="post" action={`/angebote/${id}/dateien/${f.id}/loeschen`} style="display:inline">
-                <button class="btn sm danger" data-confirm={`„${f.original_name}“ aus dem Angebot löschen?`}>
-                  Löschen
-                </button>
-              </form>
-            )}
-          />
-        }
-        history={history}
-        invoices={invoices}
-        today={todayBerlin()}
-        contact={contact}
-        contactPhone={contactFull.phone}
-        contactEmail={contactFull.email}
-        split={offerSplitTotals(lines, (i) => ({
-          description: lines[i]!.description,
-          detail: null,
-          quantity: lines[i]!.quantity_milli as Quantity,
-          unitCode: lines[i]!.unit_code,
-          unitPrice: lines[i]!.unit_price_cents as Cents,
-          vatRate: lines[i]!.vat_rate_bp,
-        }))}
-        related={{ predecessor: predecessor ?? null, successor: successor ?? null }}
-      />,
+      <>
+        {twins.length > 0 && (
+          <div class="flash warn">
+            <span>
+              Mögliches Doppel: Für diesen Kunden gibt es schon{' '}
+              {twins.map((t, i) => (
+                <>
+                  {i > 0 && ', '}
+                  <a href={`/angebote/${t.id}`}>Angebot {t.number}</a> vom {formatDateDe(t.date)}
+                </>
+              ))}{' '}
+              mit gleichem Nettobetrag. Bitte prüfen, bevor es versendet wird.
+            </span>
+          </div>
+        )}
+        <OfferDetail
+          o={o}
+          lines={lines}
+          lots={data.lots}
+          customer={customer!}
+          site={site ?? null}
+          sites={sites}
+          fileCount={files.length}
+          files={
+            <FileArea
+              link={{ type: 'offer', id }}
+              files={files}
+              category="Ausschreibungsunterlagen"
+              title="Ausschreibungsunterlagen hierher ziehen"
+              maxBytes={env.UPLOAD_MAX_BYTES}
+              action={(f) => (
+                <form
+                  method="post"
+                  action={`/angebote/${id}/dateien/${f.id}/loeschen`}
+                  style="display:inline"
+                >
+                  <button
+                    class="btn sm danger"
+                    data-confirm={`„${f.original_name}“ aus dem Angebot löschen?`}
+                  >
+                    Löschen
+                  </button>
+                </form>
+              )}
+            />
+          }
+          history={history}
+          invoices={invoices}
+          today={todayBerlin()}
+          contact={contact}
+          contactPhone={contactFull.phone}
+          contactEmail={contactFull.email}
+          split={offerSplitTotals(lines, (i) => ({
+            description: lines[i]!.description,
+            detail: null,
+            quantity: lines[i]!.quantity_milli as Quantity,
+            unitCode: lines[i]!.unit_code,
+            unitPrice: lines[i]!.unit_price_cents as Cents,
+            vatRate: lines[i]!.vat_rate_bp,
+          }))}
+          related={{ predecessor: predecessor ?? null, successor: successor ?? null }}
+        />
+      </>,
     );
   });
 

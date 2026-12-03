@@ -1,3 +1,4 @@
+import { duplicateInvoiceContent, duplicateInvoiceNumbers } from './number-ranges.js';
 import type { Sql } from '../db/client.js';
 import { type BranchScope, MAIN_BRANCH_ID, tasksInBranch } from './branches.js';
 import { formatDateDe, hourBerlin, todayBerlin } from '../domain/invoice/calc.js';
@@ -273,6 +274,28 @@ export async function collectReminders(
       level: c.level,
       text: `${c.label}: ${c.detail}`,
       href: '/einstellungen/system',
+      days: -999,
+    });
+  // Doppelte Rechnungsnummern (App + Fortytools) und mögliche Doppelrechnungen
+  const dupNos = await duplicateInvoiceNumbers(sql);
+  if (dupNos.length)
+    out.push({
+      area: 'System',
+      level: 'rot',
+      text: `Rechnungsnummer doppelt vergeben: ${dupNos.map((d) => d.number).join(', ')}`,
+      href: '/einstellungen/nummernkreise',
+      days: -999,
+    });
+  const twins = await duplicateInvoiceContent(sql);
+  if (twins.length)
+    out.push({
+      area: 'System',
+      level: 'rot',
+      text: `Mögliche Doppelrechnung (gleicher Kunde, Betrag, Zeitraum): ${twins
+        .slice(0, 5)
+        .map((t) => t.invoices.map((i) => i.number).join(' / '))
+        .join('; ')}${twins.length > 5 ? ' …' : ''}`,
+      href: '/einstellungen/nummernkreise',
       days: -999,
     });
   // Firmenweites (Nachunternehmer, Fahrzeuge, Eigen-Compliance, Rechnungseingang, Firma) gehört zum Hauptsitz

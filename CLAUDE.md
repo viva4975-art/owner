@@ -6458,3 +6458,8 @@ Testadresse.
   Status-Schilder (offen, bezahlt, überfällig …) behalten ihre Farbe als Punkt + farbiger Text (waren durch den
   Minimalismus alle grau). Seitenköpfe mit 4 und mehr Knöpfen zeigen Hauptaktion + eine weitere, der Rest unter „⋯“
   (aktuell haben alle Seitenköpfe höchstens 2 Knöpfe, greift also nur bei künftigen).
+- 2026-12-03: **Menü nach Aufgaben wieder entfernt** (Ahmed: „das alte war besser“): alle sehen wieder das bisherige
+  Menü (Kunden & Aufträge, Personal, Rechnungen & Zahlungen …); `NUI2_TOP/NUI2_GROUPS` und der Umschalter
+  „Bisheriges Menü / Neues Menü“ im Benutzermenü sind gelöscht (Spalte `user_prefs.menu_style` bleibt ungenutzt).
+  **Noch ein Stück kleiner** (PC, neue Oberfläche, Block am Ende von `nui-css.ts`): Grundschrift 13 px, Titel 20 px,
+  Tabellen 12,5 px, Knöpfe/Felder 30 px, Menü 12,5 px.

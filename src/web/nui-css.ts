@@ -536,4 +536,22 @@ td:has(>a.pdf){white-space:nowrap}
 a.pdf:hover{border-color:var(--bordeaux,#811d40);color:var(--bordeaux,#811d40)}
 /* Seitenkopf: höchstens Hauptaktion + eine weitere sichtbar, Rest unter „⋯“ */
 html body.nui .pagehead details.kb.ph-more{display:inline-block}
+
+/* Noch ein Stück kleiner (Ahmed 03.12.) – nur PC */
+@media (min-width:761px){
+html.glas{--fs-h1:20px;--fs-h2:15px;--fs-h3:13.5px;--fs-kpi:18px;--fs-label:11.5px}
+html body.nui,html body.nui main{font-size:13px}
+html body.nui .pagehead h1,html body.nui main h1{font-size:20px!important}
+html body.nui main h2{font-size:15px!important}
+html body.nui main h3{font-size:13.5px!important}
+html body.nui main table td,html body.nui main table th{font-size:12.5px!important;padding-top:6px!important;padding-bottom:6px!important}
+html body.nui main .btn{min-height:30px!important;padding:4px 11px!important;font-size:12.5px!important}
+html body.nui main .btn.sm{min-height:26px!important;padding:2px 9px!important;font-size:12px!important}
+html body.nui main .tabs a{font-size:12.5px!important}
+html body.nui .nmenu a{font-size:12.5px;padding:5px 10px}
+html body.nui main form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=range]),html body.nui main form select,html body.nui main form textarea,html body.nui main form .cbx-btn{min-height:30px!important;font-size:12.5px!important}
+html body.nui main form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=range]),html body.nui main form select,html body.nui main form input[type=date],html body.nui main form input[type=time],html body.nui main form input[type=month],html body.nui main form input[type=datetime-local]{height:30px!important}
+html body.nui main form[method="post" i] label{font-size:12px!important}
+html body.nui main .card{padding:14px 16px}
+}
 `;

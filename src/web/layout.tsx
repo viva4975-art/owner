@@ -1890,70 +1890,6 @@ const NUI_GROUPS: NuiGroup[] = [
     ],
   },
 ];
-/**
- * Menü „aufgabenorientiert“ (Ahmed 02.12.): oben die tägliche Arbeit, Geld und Verkauf immer offen,
- * Stammdaten/Sonderdienste/Auswertungen/Verwaltung zugeklappt. Umschaltbar auf das bisherige Menü
- * (Benutzermenü → „Bisheriges Menü“, app.user_prefs.menu_style).
- */
-const NUI2_TOP: NuiItem[] = [
-  { label: 'Übersicht', href: '/', icon: 'home' },
-  { label: 'Eingang', href: '/eingang', icon: 'inbox', badge: 'eingang' },
-  { label: 'Planung', href: '/einsatzplanung', icon: 'calendar' },
-  { label: 'Zeiten & Freigabe', href: '/zeiterfassung', icon: 'clock' },
-  { label: 'Arbeitsscheine', href: '/arbeitsscheine', icon: 'clipboard' },
-  { label: 'Qualität', href: '/qualitaet', icon: 'check2' },
-  { label: 'Mitarbeiter', href: '/personal', icon: 'users' },
-];
-const NUI2_GROUPS: NuiGroup[] = [
-  {
-    label: 'Geld',
-    icon: 'euro',
-    flat: true,
-    items: [
-      { label: 'Rechnungen', href: '/rechnungen', icon: 'euro' },
-      { label: 'Entwürfe', href: '/rechnungen/entwuerfe', icon: 'file' },
-      { label: 'Offene Posten', href: '/offene-posten', icon: 'inbox' },
-      { label: 'Mahnwesen', href: '/mahnungen', icon: 'shield' },
-      { label: 'Abrechnung Einkauf', href: '/nachunternehmer/abrechnung', icon: 'cart' },
-    ],
-  },
-  {
-    label: 'Verkauf',
-    icon: 'file',
-    flat: true,
-    items: [
-      { label: 'Angebote & Ausschreibungen', href: '/angebote', icon: 'file' },
-      { label: 'Akquise', href: '/akquise', icon: 'users' },
-    ],
-  },
-  {
-    label: 'Stammdaten',
-    icon: 'building',
-    items: [
-      { label: 'Kunden', href: '/kunden' },
-      { label: 'Objekte', href: '/objekte' },
-      { label: 'Nachunternehmer', href: '/nachunternehmer' },
-      { label: 'Lieferanten', href: '/lieferanten' },
-      { label: 'Urlaub & Abwesenheiten', href: '/urlaub' },
-      { label: 'Bewerber & Stellen', href: '/bewerber' },
-      { label: 'Artikel & Materialausgabe', href: '/artikel' },
-      { label: 'Geräte', href: '/geraete' },
-      { label: 'Schlüsselbuch', href: '/schluessel' },
-      { label: 'Fahrzeuge', href: '/fahrzeuge' },
-      { label: 'Preisanpassung', href: '/preisanpassung' },
-    ],
-  },
-  {
-    label: 'Sonderdienste',
-    icon: 'tool',
-    items: [
-      { label: 'Glasreinigung', href: '/glasreinigung' },
-      { label: 'Tiefgaragenreinigung', href: '/tiefgarage' },
-      { label: 'Grundreinigung', href: '/grundreinigung' },
-    ],
-  },
-  ...NUI_GROUPS.filter((g) => g.label === 'Auswertungen' || g.label === 'Verwaltung'),
-];
 const NUI_OL_TOP: NuiItem[] = [
   { label: 'Übersicht', href: '/', icon: 'home' },
   { label: 'Eingang', href: '/eingang', icon: 'inbox', badge: 'eingang' },
@@ -2021,11 +1957,11 @@ const NuiSide: FC<{
   env: string;
   inbox?: number | undefined;
   oldMenu?: boolean | undefined;
-}> = ({ role, path, env, inbox, oldMenu }) => {
+}> = ({ role, path, env, inbox }) => {
   const ol = role === 'objektleitung';
   const ok = (i: NuiItem) => !NUI_SOON.has(i.href) && canOpen(role, i.href);
-  const top = (ol ? NUI_OL_TOP : oldMenu ? NUI_TOP : NUI2_TOP).filter(ok);
-  const groups = (ol ? NUI_OL_GROUPS : oldMenu ? NUI_GROUPS : NUI2_GROUPS)
+  const top = (ol ? NUI_OL_TOP : NUI_TOP).filter(ok);
+  const groups = (ol ? NUI_OL_GROUPS : NUI_GROUPS)
     .map((g) => ({ ...g, items: g.items.filter(ok) }))
     .filter((g) => g.items.length > 0);
   const act = nuiActive(
@@ -2533,15 +2469,6 @@ export const Layout: FC<{
                             <input type="hidden" name="zurueck" value="" data-here />
                             <button class="btn ghost" style="width:100%;justify-content:flex-start">
                               {menuTop ? 'Menü links anzeigen' : 'Menü oben anzeigen'}
-                            </button>
-                          </form>
-                        )}
-                        {nui && role !== 'objektleitung' && (
-                          <form method="post" action="/konto/menuestil" style="margin:0">
-                            <input type="hidden" name="stil" value={oldMenu ? 'neu' : 'bisher'} />
-                            <input type="hidden" name="zurueck" value="" data-here />
-                            <button class="btn ghost" style="width:100%;justify-content:flex-start">
-                              {oldMenu ? 'Neues Menü (nach Aufgaben)' : 'Bisheriges Menü'}
                             </button>
                           </form>
                         )}

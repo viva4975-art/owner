@@ -1046,7 +1046,7 @@ export async function subcontractPdf(sql: Sql, id: string, sig?: SubcontractSign
   if (sig) {
     const img = await d.embedPng(sig.png);
     d.signatures('Ort, Datum', `Unterschrift Auftragnehmer: ${sig.name}`, {
-      leftText: `München, den ${formatDateDe(sig.at.slice(0, 10))}`,
+      leftText: `${seller.city}, den ${formatDateDe(sig.at.slice(0, 10))}`,
       png: img,
     });
     d.para(
@@ -1055,7 +1055,7 @@ export async function subcontractPdf(sql: Sql, id: string, sig?: SubcontractSign
     );
   } else
     d.signatures('Ort, Datum', 'Unterschrift Auftragnehmer / Stempel', {
-      leftText: `München, den ${dateDe}`,
+      leftText: `${seller.city}, den ${dateDe}`,
     });
   return d.save();
 }

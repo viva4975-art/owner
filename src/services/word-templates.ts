@@ -11,6 +11,7 @@ import { plannedDaysPerWeek } from './employee-hours.js';
 import { BusinessError } from './errors.js';
 import { type FormField, applyFormFields, defaultBoxes, formFieldsOf } from './word-form.js';
 import { type FileRow, type UploadConfig, filePath, storeFile } from './uploads.js';
+import { companyCity } from './masterdata.js';
 
 /*
  * Word-Vorlagen mit Fortytools-Platzhaltern: ${Mitarbeiter.Vorname}, ${Kunde.Name}, ${Dokument.Datum} …
@@ -89,7 +90,7 @@ export const PLACEHOLDERS: Record<string, string[]> = {
 export const PLACEHOLDER_HINT: Record<string, string> = {
   'Dokument.Datum': 'Datum des Schreibens (Briefkopf) – Standard heute',
   'Dokument.Erstelldatum': 'Erstelldatum – Standard heute',
-  'Dokument.Unterschriftsdatum': '„München, den …“ über der Unterschrift – Standard heute',
+  'Dokument.Unterschriftsdatum': '„<Ort>, den …“ über der Unterschrift – Standard heute',
   'Dokument.Frist': 'Frist für die Rücksendung – Standard heute + 14 Tage',
   'Vertrag.Datum': 'Datum des bestehenden Arbeitsvertrags – Standard Eintrittsdatum',
   'Vertrag.Beginn': 'gilt ab / Beginn – Standard 1. des Folgemonats',
@@ -170,6 +171,84 @@ export function fillXml(xml: string, value: (key: string) => string | null, miss
   });
 }
 
+/** Ersetzt Treffer im Absatztext (auch über mehrere Word-Läufe verteilt); Formatierung des ersten Laufs bleibt. */
+export function replaceInParas(xml: string, re: RegExp, repl: (m: RegExpMatchArray) => string): string {
+  return xml.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (para) => {
+    const runs: { start: number; end: number; open: string; text: string }[] = [];
+    const rr = /(<w:t(?:\s[^>]*)?>)([\s\S]*?)<\/w:t>/g;
+    let m: RegExpExecArray | null;
+    while ((m = rr.exec(para)))
+      runs.push({ start: m.index, end: m.index + m[0].length, open: m[1]!, text: xmlUnesc(m[2]!) });
+    if (!runs.length) return para;
+    const full = runs.map((r) => r.text).join('');
+    const matches = [
+      ...full.matchAll(new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g')),
+    ];
+    if (!matches.length) return para;
+    const owner: number[] = [];
+    const startInRun: number[] = [];
+    let offset = 0;
+    runs.forEach((r, i) => {
+      startInRun[i] = offset;
+      offset += r.text.length;
+      for (let k = 0; k < r.text.length; k++) owner.push(i);
+    });
+    const newText = runs.map((r) => r.text.split(''));
+    for (const mm of matches.reverse()) {
+      const from = mm.index!;
+      const to = from + mm[0].length;
+      if (to <= from) continue;
+      const first = owner[from]!;
+      for (let i = owner[to - 1]!; i >= first; i--) {
+        const rs = startInRun[i]!;
+        const a = Math.max(from, rs) - rs;
+        const b = Math.min(to, rs + runs[i]!.text.length) - rs;
+        newText[i]!.splice(a, b - a, ...(i === first ? [repl(mm)] : []));
+      }
+    }
+    let out = '';
+    let last = 0;
+    runs.forEach((r, i) => {
+      const open = /xml:space=/.test(r.open) ? r.open : r.open.replace('<w:t', '<w:t xml:space="preserve"');
+      out += para.slice(last, r.start) + `${open}${xmlEsc(newText[i]!.join(''))}</w:t>`;
+      last = r.end;
+    });
+    return out + para.slice(last);
+  });
+}
+
+/** +49 8105 774383-0 → 08105 774383-0 (Vorlagen schreiben die Nummer national). */
+export function nationalPhone(p: string): string {
+  return p
+    .trim()
+    .replace(/^\+49\s*\(0\)\s*/, '0')
+    .replace(/^\+49\s*/, '0');
+}
+
+/**
+ * Alte Büroanschrift (Würmtalstr. 10, 81375 München, Tel. 089 63855496, Fax 089 99753096) steht in vielen hochgeladenen
+ * Word-Vorlagen als fester Text. Beim Erzeugen wird sie durch die Firmendaten ersetzt (Umzug nach Gilching, Ahmed 07.12.).
+ * Die Fax-Angabe entfällt.
+ */
+export function replaceOldAddress(
+  xml: string,
+  co: { street: string; postalCode: string; city: string; phone: string },
+): string {
+  if (!/W(ü|ue)rmtal|81375|63\s*85\s*54\s*96|99\s*75\s*30\s*96/.test(xml)) return xml;
+  let x = replaceInParas(xml, /W(?:ü|ue)rmtal(?:stra(?:ß|ss)e|str\.?)\s*10/g, () => co.street);
+  x = replaceInParas(x, /81375\s+M(?:ü|ue)nchen/g, () => `${co.postalCode} ${co.city}`);
+  x = replaceInParas(
+    x,
+    /\s*(?:[·|,;]\s*)?Fax\.?:?\s*(?:\+49\s*\(?0?\)?\s*89|089)[\s/-]*99\s*75\s*30\s*96/gi,
+    () => '',
+  );
+  if (co.phone)
+    x = replaceInParas(x, /(?:\+49\s*\(?0?\)?\s*89|089)[\s/-]*63\s*85\s*54\s*96/g, () =>
+      nationalPhone(co.phone),
+    );
+  return x;
+}
+
 const PART = /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
 
 /** Ausgefüllte .docx; `missing` = Platzhalter ohne Wert (werden als Linie ausgegeben). */
@@ -214,6 +293,14 @@ export function fillDocx(
     if (person?.salaried) xml = salaryClause(xml);
     if (person?.gender) xml = genderizeXml(xml, person.gender);
     if (person && name === 'word/document.xml') xml = markEmployeeSignature(xml);
+    const street = value('Firma.Straße');
+    if (street)
+      xml = replaceOldAddress(xml, {
+        street,
+        postalCode: value('Firma.PLZ') ?? '',
+        city: value('Firma.Ort') ?? '',
+        phone: value('Firma.Telefon') ?? '',
+      });
     files[name] = strToU8(fillXml(xml, value, missing));
   }
   return { data: zipSync(files, { level: 6 }), missing: [...missing] };
@@ -762,7 +849,7 @@ export async function templateValues(
     'Dokument.Unterschriftsdatum': de(today),
     'Unterweisung.Datum': de(today),
     'Dokument.Frist': de(isoAdd(today, 14)),
-    'Dokument.Ort': 'München',
+    'Dokument.Ort': (await companyCity(sql)) || 'Gilching',
     'Dokument.Signatur': p.actorName,
     'Dokument.Nummer': p.fileId.slice(0, 8).toUpperCase(),
     'Vertrag.Beginn': de(firstOfNextMonth(today)),
@@ -966,7 +1053,7 @@ export async function wordTemplatePdf(
     'Dokument.Erstelldatum': de(today),
     'Dokument.Unterschriftsdatum': de(today),
     'Unterweisung.Datum': de(today),
-    'Dokument.Ort': 'München',
+    'Dokument.Ort': (await companyCity(sql)) || 'Gilching',
   };
   const bytes = await readFile(filePath(cfg, { storage_path: t.storage_path } as FileRow));
   // Themen „für alle“ ankreuzen, Zusatzmodule nicht (Ahmed 21.10.)

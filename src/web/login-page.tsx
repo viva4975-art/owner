@@ -328,7 +328,7 @@ export function loginHtml(p: {
               />
             </div>
             <div class="lg-foot">
-              © Viva-Deluxe Gebäudereinigung GmbH · München
+              © Viva-Deluxe Gebäudereinigung GmbH · Gilching
               {p.env && p.env !== 'live' && <span class="lg-env">{p.env === 'dev' ? 'Lokal' : 'Test'}</span>}
             </div>
           </div>

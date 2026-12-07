@@ -6478,3 +6478,20 @@ Testadresse.
   Einstellungen → Nummernkreise zeigt „Doppelte Rechnungsnummern“ und „Möglicherweise doppelt abgerechnet“ (400 Tage),
   beides auch unter Erinnerungen (System, rot). **Rechtlich:** Doppelt ausgestellte Rechnung mit USt → Steuer nach § 14c
   UStG geschuldet, bis sie per Stornorechnung berichtigt und der Kunde informiert ist. Test `invoice-duplicates.db.test.ts`.
+- 2026-12-07: **Neue Anschrift Gilching überall** (Ahmed: „tausch alles in der App auf die neue Anschrift“): Büro ab jetzt
+  Landsberger Str. 18 · 82205 Gilching, Tel. 08105 774383-0, E-Mail unverändert. **Briefpapier** (`assets/briefpapier/
+  viva-deluxe-a4.jpg`, hinter Rechnungen, Angeboten, Mahnungen, Briefen, Word-Briefen): Fußzeile links neu gesetzt (Schrift
+  Libre Franklin wie das Original), **Fax entfernt** (alte Faxnummer gilt am neuen Standort nicht). Migration
+  `20270222000001`: Firmendaten (Straße, PLZ, Ort, Telefon; Fax geleert), Hauptsitz-Niederlassung und interner Kunde/
+  Objekte (Büro, Sonderreinigung) – nur wo noch die alte Anschrift steht. Damit automatisch neu: Absenderzeile aller
+  Briefe/Rechnungen, E-Rechnung (Verkäufer), Mail-Signatur „Zentrale Gilching“, Word-Platzhalter `${Firma.*}`.
+  Fest eingetragenes „München, den …“ jetzt Ort laut Firmendaten (NU-Bestellschein, Schlüsselprotokoll,
+  Empfangsbestätigung Kleidung/Schlüssel, Word-Vorlagen `Dokument.Ort`, „Ort, Datum“-Zellen), Arbeitsschein = Ort des
+  Objekts (`companyCity` in `masterdata.ts`). Objektordner/Aushänge: „Büro Viva-Deluxe“ = Telefon laut Firmendaten.
+  **Hochgeladene Word-Vorlagen und Objektordner-Paket** enthalten die alte Anschrift als festen Text – sie wird beim
+  Erzeugen ersetzt (`replaceOldAddress`: Würmtalstr. 10 → Straße, 81375 München → PLZ Ort, 089 63855496 → Telefon,
+  „Fax 089 99753096“ entfällt; auch über Word-Läufe verteilt). Bleibt bewusst: Sitz der Gesellschaft/Amtsgericht München,
+  Gerichtsstand München im NU-Rahmenvertrag, Name der Niederlassung „München“, bereits ausgestellte/archivierte PDFs
+  (write-once). **Ahmed: Sitz laut Handelsregister prüfen; falls der Satzungssitz nach Gilching geht, Firmendaten
+  (Registergericht) und Pflichtangaben ändern. Neue Faxnummer? Dann unter Einstellungen → Firmendaten eintragen – das
+  Briefpapier zeigt kein Fax mehr.**

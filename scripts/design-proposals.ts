@@ -13,16 +13,16 @@ const q = (n: number) => BigInt(Math.round(n * 1000)) as Quantity;
 const vat = 1900 as VatRate;
 const seller = {
   legalName: 'Viva-Deluxe Gebäudereinigung GmbH',
-  street: 'Würmtalstr. 10',
-  postalCode: '81375',
-  city: 'München',
+  street: 'Landsberger Str. 18',
+  postalCode: '82205',
+  city: 'Gilching',
   countryCode: 'DE',
   vatId: 'DE341586171',
   taxNumber: '143/190/63154',
   registerCourt: 'AG München',
   registerNumber: 'HRB 262 567',
   managingDirector: 'Ahmed Chomontek',
-  phone: '+49 89 63855496',
+  phone: '+49 8105 774383-0',
   email: 'buchhaltung@viva-deluxe-reinigung.de',
   website: 'www.viva-deluxe-reinigung.de',
   bankAccounts: [
@@ -145,7 +145,7 @@ const offerOpts = {
     'Wir würden uns über Ihren Auftrag sehr freuen. Für Rückfragen stehen wir Ihnen jederzeit gerne zur Verfügung.',
   qr: false,
   totalsSplit: [block('Monatlich', sum(offerLines.slice(0, 2))), block('Einmalig', sum(offerLines.slice(2)))],
-  contact: { name: 'Ahmed Chomontek', phone: '089 63855496', email: 'info@viva-deluxe-reinigung.de' },
+  contact: { name: 'Ahmed Chomontek', phone: '08105 774383-0', email: 'info@viva-deluxe-reinigung.de' },
   acceptance: true,
 };
 await mkdir(out, { recursive: true });
@@ -166,7 +166,7 @@ for (const [i, v] of (['edel', 'modern', 'gross'] as Design2[]).entries()) {
       variant: v,
       ...offerOpts,
       validUntil: '10.11.2026',
-      contact: { name: 'Ahmed Chomontek', phone: '089 63855496', email: 'info@viva-deluxe-reinigung.de' },
+      contact: { name: 'Ahmed Chomontek', phone: '08105 774383-0', email: 'info@viva-deluxe-reinigung.de' },
     }),
   );
 }

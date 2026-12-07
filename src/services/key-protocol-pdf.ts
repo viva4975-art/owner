@@ -3,6 +3,7 @@ import { formatDateDe, todayBerlin } from '../domain/invoice/calc.js';
 import { FormDoc } from '../pdf/form-doc.js';
 import { BusinessError } from './errors.js';
 import { keyActionTx } from './inventory.js';
+import { companyCity } from './masterdata.js';
 import { uuidFrom } from './photo-stamp.js';
 import { type UploadConfig, storeFile } from './uploads.js';
 
@@ -74,6 +75,7 @@ export async function renderKeyProtocolPdf(p: {
   employee: { name: string; personnel_no: string | null };
   items: KeyProtocolItem[];
   kind?: KeyProtocolKind;
+  city?: string;
 }): Promise<Uint8Array> {
   const ret = p.kind === 'rueckgabe';
   const head = ret ? 'Schlüsselrückgabeprotokoll' : 'Schlüsselübergabeprotokoll';
@@ -129,7 +131,7 @@ export async function renderKeyProtocolPdf(p: {
       size: 9,
     });
     d.signatures('Rücknahme durch Viva-Deluxe Gebäudereinigung GmbH', `Unterschrift ${p.employee.name}`, {
-      leftText: `München, den ${formatDateDe(p.date)}`,
+      leftText: `${p.city ?? 'Gilching'}, den ${formatDateDe(p.date)}`,
       mark: 'right',
     });
   } else {
@@ -140,7 +142,7 @@ export async function renderKeyProtocolPdf(p: {
       { size: 8.5 },
     );
     d.signatures('Viva-Deluxe Gebäudereinigung GmbH', `Unterschrift ${p.employee.name}`, {
-      leftText: `München, den ${formatDateDe(p.date)}`,
+      leftText: `${p.city ?? 'Gilching'}, den ${formatDateDe(p.date)}`,
       mark: 'right',
     });
   }
@@ -189,7 +191,14 @@ export async function createKeyProtocol(
       select coalesce(max(substring(protocol_no from 9)::int), 0) + 1 as n from app.key_protocols
        where protocol_no like ${`${prefix}-${year}-%`}`) as unknown as [{ n: number }];
     const no = `${prefix}-${year}-${String(n).padStart(4, '0')}`;
-    const pdf = await renderKeyProtocolPdf({ no, date, employee: e, items, kind });
+    const pdf = await renderKeyProtocolPdf({
+      no,
+      date,
+      employee: e,
+      items,
+      kind,
+      city: await companyCity(sql),
+    });
     const fileId = uuidFrom(`${p.id}:schluesselprotokoll-pdf`);
     await storeFile(
       sql,

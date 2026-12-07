@@ -1458,7 +1458,7 @@ export function registerMasterdataRoutes(ctx: Ctx) {
               </option>
             </select>
             <label for="pe-o">Ort</label>
-            <input id="pe-o" name="ort" value="München" />
+            <input id="pe-o" name="ort" value="" placeholder="leer = Firmensitz laut Firmendaten" />
             <label for="pe-d">Datum</label>
             <input id="pe-d" type="date" name="datum" value={todayBerlin()} />
           </div>

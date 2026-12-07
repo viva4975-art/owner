@@ -6,9 +6,9 @@ export async function seedCompany(sql: Sql) {
     insert into app.company (id, legal_name, street, postal_code, city, vat_id, tax_number, register_court,
                              register_number, managing_director, phone, fax, email, website, bank_accounts,
                              job_whatsapp)
-    values (1, 'Viva-Deluxe Gebäudereinigung GmbH', 'Würmtalstr. 10', '81375', 'München', 'DE341586171',
-            '143/190/63154', 'Amtsgericht München', 'HRB 262 567', 'Ahmed Chomontek', '+49 89 63855496',
-            '+49 89 99753096',
+    values (1, 'Viva-Deluxe Gebäudereinigung GmbH', 'Landsberger Str. 18', '82205', 'Gilching', 'DE341586171',
+            '143/190/63154', 'Amtsgericht München', 'HRB 262 567', 'Ahmed Chomontek', '+49 8105 774383-0',
+            null,
             'info@viva-deluxe-reinigung.de', 'www.viva-deluxe-reinigung.de',
             ${sql.json([
               {

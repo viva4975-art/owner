@@ -17,7 +17,7 @@ import { renderAttendancePdf } from '../pdf/attendance.js';
 import { renderTablePdf } from '../pdf/table.js';
 import { BusinessError } from './errors.js';
 import { filePath, listFiles } from './uploads.js';
-import { freezeDateFields } from './word-templates.js';
+import { freezeDateFields, nationalPhone, replaceOldAddress } from './word-templates.js';
 import { listSafetySheets, safeName } from './safety-sheets.js';
 import type { Deps } from './workflow.js';
 import type { FormDoc } from '../pdf/form-doc.js';
@@ -191,7 +191,13 @@ export interface FolderFacts {
   /** Frühester Beginn der aktiven Leistungen (Leistungsbeginn). */
   start: string | null;
   missing: { label: string; href: string | null; key?: keyof FolderInfo }[];
+  /** Büro laut Firmendaten (Anschrift, Telefon) */
+  office?: { street: string; postal_code: string; city: string; phone: string } | undefined;
 }
+
+/** Telefon des Büros für Aushänge (Firmendaten, national geschrieben). */
+export const officePhone = (f: { office?: { phone: string } | undefined }) =>
+  f.office?.phone ? nationalPhone(f.office.phone) : '08105 774383-0';
 
 export async function folderFacts(sql: Sql, siteId: string): Promise<FolderFacts> {
   const [s] = await sql<
@@ -279,6 +285,10 @@ export async function folderFacts(sql: Sql, siteId: string): Promise<FolderFacts
     keys: n!.keys,
     start: n!.start,
     missing,
+    office: await sql<{ street: string; postal_code: string; city: string; phone: string }[]>`
+      select street, postal_code, city, coalesce(phone, '') as phone from app.company where id = 1`.then(
+      (r) => r[0],
+    ),
   };
 }
 
@@ -623,7 +633,15 @@ export function cleanFolderXml(xml: string): string {
 
 /** Word-XML eines Ordner-Dokuments: Objektdaten einsetzen, Datumsfelder fest, Lücken und Unterschriften entfernen. */
 export function prepareFolderXml(xml: string, values: Record<string, string>, f: FolderFacts): string {
-  const filled = fillFolderXml(fillDosageTable(xml, f.defaults.dosierung ?? []), values).xml;
+  const base = f.office
+    ? replaceOldAddress(xml, {
+        street: f.office.street,
+        postalCode: f.office.postal_code,
+        city: f.office.city,
+        phone: f.office.phone,
+      })
+    : xml;
+  const filled = fillFolderXml(fillDosageTable(base, f.defaults.dosierung ?? []), values).xml;
   return cleanFolderXml(freezeDateFields(filled, formatDateDe(todayBerlin())));
 }
 
@@ -953,7 +971,7 @@ export async function buildFolderPdf(deps: Deps, siteId: string) {
       { label: 'NOTRUF / FEUERWEHR', value: '112', accent: true },
       { label: 'POLIZEI', value: '110' },
       { label: 'GIFTNOTRUF', value: '089 19240' },
-      { label: 'BÜRO VIVA-DELUXE', value: '089 63855496' },
+      { label: 'BÜRO VIVA-DELUXE', value: officePhone(f) },
     ]);
     d.muted(
       `Stand ${formatDateDe(today)} · Dieser Ordner bleibt im Objekt (Putzraum). Die aktuelle Fassung gibt es jederzeit in der App unter Objekt → Objektordner.`,
@@ -998,7 +1016,7 @@ export async function buildFolderPdf(deps: Deps, siteId: string) {
     { label: 'NOTRUF / FEUERWEHR', value: '112', accent: true },
     { label: 'POLIZEI', value: '110' },
     { label: 'GIFTNOTRUF MÜNCHEN', value: '089 19240' },
-    { label: 'BÜRO VIVA-DELUXE', value: '089 63855496' },
+    { label: 'BÜRO VIVA-DELUXE', value: officePhone(f) },
   ]);
 
   // 1b. Gefährdungsbeurteilung je Objekt, aus den Leistungsarten erzeugt (Ahmed 05.11.2026)
@@ -1305,7 +1323,7 @@ function posterContext(f: FolderFacts, values: Record<string, string>, date: str
       icon: 'phone',
     },
     { label: 'Betriebsarzt', value: f.defaults.betriebsarzt ?? '', icon: 'cross' },
-    { label: 'Büro Viva-Deluxe', value: '089 63855496', icon: 'phone' },
+    { label: 'Büro Viva-Deluxe', value: officePhone(f), icon: 'phone' },
   ];
   return {
     siteName: f.site.name,

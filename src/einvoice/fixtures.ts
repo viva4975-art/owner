@@ -5,17 +5,17 @@ import { type Cents, parseEuro, parseQuantity } from '../domain/money/money.js';
 /** Beispieldaten für Tests (keine echten Kundendaten). */
 export const SELLER: SellerSnapshot = {
   legalName: 'Viva-Deluxe Gebäudereinigung GmbH',
-  street: 'Würmtalstr. 10',
-  postalCode: '81375',
-  city: 'München',
+  street: 'Landsberger Str. 18',
+  postalCode: '82205',
+  city: 'Gilching',
   countryCode: 'DE',
   vatId: 'DE341586171',
   taxNumber: '143/190/63154',
   registerCourt: 'Amtsgericht München',
   registerNumber: 'HRB 262 567',
   managingDirector: 'Ahmed Chomontek',
-  phone: '+49 89 63855496',
-  fax: '+49 89 99753096',
+  phone: '+49 8105 774383-0',
+  fax: null,
   email: 'info@viva-deluxe-reinigung.de',
   website: 'www.viva-deluxe-reinigung.de',
   bankAccounts: [

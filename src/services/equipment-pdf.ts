@@ -5,6 +5,7 @@ import { FormDoc } from '../pdf/form-doc.js';
 import { BusinessError } from './errors.js';
 import { holdings } from './handovers.js';
 import { PFLICHTEN, heldKeys } from './key-protocol-pdf.js';
+import { companyCity } from './masterdata.js';
 
 /*
  * Bestätigungen zum Unterschreiben aus dem aktuellen Stand (Ahmed 01.12.: „Arbeitskleidung, Schlüssel und so als PDF
@@ -135,7 +136,7 @@ export async function equipmentPdf(
     { size: 8.5 },
   );
   d.signatures('Viva-Deluxe Gebäudereinigung GmbH', `Unterschrift ${e.name}`, {
-    leftText: `München, den ${formatDateDe(day)}`,
+    leftText: `${await companyCity(sql)}, den ${formatDateDe(day)}`,
     mark: 'right',
   });
   const file =

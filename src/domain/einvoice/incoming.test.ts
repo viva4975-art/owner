@@ -39,7 +39,7 @@ describe('Eingehende E-Rechnung lesen', () => {
       expect(e.seller.name).toBe('Viva-Deluxe Gebäudereinigung GmbH');
       expect(e.seller.vatId).toBe('DE341586171');
       expect(e.seller.taxNumber).toBe('143/190/63154');
-      expect(e.seller.postalCode).toBe('81375');
+      expect(e.seller.postalCode).toBe('82205');
       expect(e.iban).toBe('DE39701900000003297837');
       expect(e.netCents).toBe(d.netTotal);
       expect(e.vatCents).toBe(d.vatTotal);

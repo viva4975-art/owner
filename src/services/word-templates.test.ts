@@ -70,3 +70,19 @@ describe('docxText (Unterweisung aus Word-Vorlage als PDF)', () => {
     expect(t.at(-1)).toBe('Ende');
   });
 });
+
+describe('replaceOldAddress', () => {
+  it('ersetzt alte Anschrift auch über mehrere Läufe, Fax entfällt', async () => {
+    const { replaceOldAddress } = await import('./word-templates.js');
+    const xml =
+      '<w:p><w:r><w:t>Würmtal</w:t></w:r><w:r><w:t>str. 10 · 81375 München · Tel. 089 63855496 · Fax 089 99753096</w:t></w:r></w:p>';
+    const out = replaceOldAddress(xml, {
+      street: 'Landsberger Str. 18',
+      postalCode: '82205',
+      city: 'Gilching',
+      phone: '+49 8105 774383-0',
+    });
+    const text = [...out.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('');
+    expect(text).toBe('Landsberger Str. 18 · 82205 Gilching · Tel. 08105 774383-0');
+  });
+});

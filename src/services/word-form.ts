@@ -468,7 +468,7 @@ export function defaultCells(fields: FormField[], v: Record<string, string>): Re
     [/^(objekt|objekt objekt nr|objekt liegenschaft|leistung objekt|einsatzort objekt)$/, () => siteName],
     [/^objekt adresse$/, () => join(', ', siteName, siteAddr)],
     [/^objekt nr$/, () => g('Objekt.Nummer')],
-    [/^ort datum$/, () => join(', ', g('Dokument.Ort') || 'München', g('Dokument.Datum'))],
+    [/^ort datum$/, () => join(', ', g('Dokument.Ort') || g('Firma.Ort') || 'Gilching', g('Dokument.Datum'))],
     // Antrag auf Befreiung von der Rentenversicherungspflicht (Minijob, Anlage 10)
     [/^eingang beim arbeitgeber$/, () => signed],
     [/^beginn der befreiung$/, () => rvStart],

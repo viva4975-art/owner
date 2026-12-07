@@ -18,6 +18,12 @@ import { type Cents, type Quantity, parseEuro, parseQuantity } from '../domain/m
 // Firma
 // ---------------------------------------------------------------------------
 
+/** Ort des Firmensitzes für „<Ort>, den …“ in Formularen (Firmendaten, sonst Gilching). */
+export async function companyCity(sql: Sql): Promise<string> {
+  const [c] = await sql<{ city: string | null }[]>`select city from app.company where id = 1`;
+  return c?.city?.trim() || 'Gilching';
+}
+
 export async function getSeller(sql: Sql): Promise<SellerSnapshot> {
   const [c] = await sql`select * from app.company where id = 1`;
   if (!c) throw new Error('Firmenstamm fehlt (app.company) – bitte Seed ausführen');

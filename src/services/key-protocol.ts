@@ -85,7 +85,7 @@ export function parseKeyProtocol(data: Uint8Array): KeyProtocol {
     }
   }
   if (!out.date) {
-    const m = /München, den (\d{1,2}\.\d{1,2}\.\d{4})/.exec(cellText(xml));
+    const m = /(?:München|Gilching), den (\d{1,2}\.\d{1,2}\.\d{4})/.exec(cellText(xml));
     if (m) out.date = deDate(m[1]!);
   }
   if (!out.rows.length)

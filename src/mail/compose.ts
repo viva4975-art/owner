@@ -5,7 +5,7 @@ import type { OutgoingMail } from './mailer.js';
 
 /*
  * Kunden-E-Mails (Rechnung, Mahnung, Test) einheitlich: Text + HTML mit der Viva-Deluxe-Signatur (Ahmed 09.10.:
- * Person, Logo, Zentrale München, Niederlassung, Siegel, Pflichtangaben, Umwelt- und Vertraulichkeitshinweis).
+ * Person, Logo, Zentrale (Ort aus Firmendaten), Niederlassung, Siegel, Pflichtangaben, Umwelt- und Vertraulichkeitshinweis).
  * Felder unter Einstellungen → E-Mail-Versand änderbar (`company.mail_signature` als JSON). Geschäftsbriefe einer
  * GmbH – auch E-Mails – brauchen die Pflichtangaben nach § 35a GmbHG (Rechtsform, Sitz, Registergericht, HRB,
  * alle Geschäftsführer); die Fußzeile kommt deshalb immer aus den Firmendaten.

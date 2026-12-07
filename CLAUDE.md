@@ -6495,3 +6495,16 @@ Testadresse.
   (write-once). **Ahmed: Sitz laut Handelsregister prüfen; falls der Satzungssitz nach Gilching geht, Firmendaten
   (Registergericht) und Pflichtangaben ändern. Neue Faxnummer? Dann unter Einstellungen → Firmendaten eintragen – das
   Briefpapier zeigt kein Fax mehr.**
+- 2026-12-07: **NU-Nachweis „trifft nicht zu“ mit Erklärung** (Ahmed: „wenn er Knappschaft oder andere Versicherung
+  nicht hat, Pflichtfeld streichen, er unterschreibt, dass er solche Beschäftigten nicht hat“): Bei Unbedenklichkeit
+  Minijob-Zentrale (Knappschaft), Krankenkasse (SV) und Berufsgenossenschaft hat die Nachweis-Karte unten „Trifft nicht
+  zu? – Pflicht mit Erklärung streichen“: 1. Erklärung erstellen (PDF, Vorlage VD-NU-07, Art vorab angekreuzt: keine
+  Minijobber / keine SV-pflichtig Beschäftigten / keine Arbeitnehmer, Pflicht zur sofortigen Mitteilung vor dem ersten
+  Einsatz, Erneuerung nach 6 Monaten, Freistellung), 2. unterschriebene Erklärung hochladen. Sie wird als Nachweis-Version
+  mit Kennzeichen gespeichert (`supplier_documents.waiver`, Migration `20270223000001`), gilt wie die Bescheinigung
+  (6 Monate, danach wieder fällig) und zählt in Ampel/Vollständigkeit als erfüllt; Karte zeigt „~~PFLICHT~~ · trifft
+  nicht zu“, Nachweisübersicht-PDF „entfällt / trifft nicht zu (Erklärung)“. Andere Nachweise lassen sich so nicht
+  streichen. Auch unter Dokumente → Vorlagen. **Rechtlich:** Die Erklärung schützt nicht vor der Auftraggeberhaftung
+  (§ 13 MiLoG, § 28e Abs. 3a SGB IV), wenn er doch Beschäftigte einsetzt – bei Zweifeln (mehrere Leute vor Ort)
+  nachfragen. Solo-Selbständige ohne Beschäftigte: Scheinselbständigkeit prüfen (fester Einsatz, nur ein Auftraggeber).
+  BG BAU stellt auch Unternehmen ohne Beschäftigte eine Bescheinigung aus – dort lieber die Bescheinigung verlangen.

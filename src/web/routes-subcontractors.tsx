@@ -66,6 +66,7 @@ import {
   TERMINATION_REASONS,
   terminationPdf,
   uploadDocument,
+  WAIVABLE,
   uploadSignedSubcontract,
   removeSignedSubcontract,
   signSubcontract,
@@ -866,9 +867,19 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
             return (
               <section class="card doc-card">
                 <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-                  <span class={`tag ${r.required ? 'err' : ''}`} style="font-weight:700">
-                    {r.required ? 'PFLICHT' : 'OPTIONAL'}
-                  </span>
+                  {r.current?.waiver ? (
+                    <span
+                      class="tag"
+                      style="font-weight:700"
+                      title="Pflicht gestrichen – Erklärung des Nachunternehmers liegt vor"
+                    >
+                      <s>PFLICHT</s> · trifft nicht zu
+                    </span>
+                  ) : (
+                    <span class={`tag ${r.required ? 'err' : ''}`} style="font-weight:700">
+                      {r.required ? 'PFLICHT' : 'OPTIONAL'}
+                    </span>
+                  )}
                   <b style="font-size:15px">{r.type.label}</b>
                   <span class={`tag ${STATE_TAG[r.state]}`} style="margin-left:auto">
                     {r.state === 'gueltig' ? 'Gültig' : DOC_STATE_LABEL[r.state]}
@@ -901,6 +912,12 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
                 )}
                 {r.current && (
                   <div style="margin-top:8px">
+                    {r.current.waiver && (
+                      <div class="small" style="margin-bottom:4px">
+                        <b>Trifft nicht zu:</b> {WAIVABLE[r.type.id]?.short} – unterschriebene Erklärung des
+                        Nachunternehmers:
+                      </div>
+                    )}
                     <a href={`/nachweise/${r.current.id}/datei`} target="_blank">
                       <i>{r.current.file_name}</i>
                     </a>{' '}
@@ -959,6 +976,47 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
                   </div>
                   <button class="btn sm">{r.current ? 'Neue Version hochladen' : 'Datei hochladen'}</button>
                 </form>
+                {WAIVABLE[r.type.id] && (
+                  <details class="doc-waiver" style="margin-top:10px" open={!!r.current?.waiver}>
+                    <summary class="small">
+                      Trifft nicht zu ({WAIVABLE[r.type.id]!.short})? – Pflicht mit Erklärung streichen
+                    </summary>
+                    <div class="small mut" style="margin:6px 0">
+                      Hat der Nachunternehmer keine solchen Beschäftigten, bekommt er diese Bescheinigung
+                      nicht. Dann unterschreibt er stattdessen die Erklärung. Sie gilt {r.type.valid_months}{' '}
+                      Monate wie die Bescheinigung und muss danach erneuert werden.
+                    </div>
+                    <form
+                      method="get"
+                      action={`/lieferanten/${id}/vorlage/keine_beschaeftigten`}
+                      target="_blank"
+                      class="small"
+                      style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"
+                    >
+                      <input type="hidden" name="art" value={r.type.id} />
+                      <label class="small" style="display:inline-flex;gap:5px;align-items:center;margin:0">
+                        Datum <input type="date" name="datum" value={today} style="width:auto" />
+                      </label>
+                      <button class="btn sec sm">1. Erklärung erstellen (PDF)</button>
+                    </form>
+                    <form
+                      method="post"
+                      action={`/lieferanten/${id}/nachweise`}
+                      enctype="multipart/form-data"
+                      style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:end"
+                    >
+                      <input type="hidden" name="id" value={randomUUID()} />
+                      <input type="hidden" name="doc_type" value={r.type.id} />
+                      <input type="hidden" name="back" value={slug} />
+                      <input type="hidden" name="waiver" value="1" />
+                      <div>
+                        <label class="small">Unterschriebene Erklärung (PDF, JPG, PNG)</label>
+                        <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required />
+                      </div>
+                      <button class="btn sm">2. Unterschriebene Erklärung hochladen</button>
+                    </form>
+                  </details>
+                )}
                 {older.length > 0 && (
                   <details style="margin-top:8px">
                     <summary class="small">
@@ -1539,12 +1597,18 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
         validUntil: str(b, 'valid_until'),
         source: 'buero',
         actor: c.get('actor'),
+        waiver: str(b, 'waiver') === '1',
       });
     } catch (e) {
       if (e instanceof BusinessError) return back(c, nwBack(id, b), { fehler: e.message });
       throw e;
     }
-    return back(c, nwBack(id, b), { ok: 'Nachweis gespeichert – frühere Version bleibt archiviert.' });
+    return back(c, nwBack(id, b), {
+      ok:
+        str(b, 'waiver') === '1'
+          ? 'Erklärung gespeichert – Pflicht für diesen Nachweis ist gestrichen, solange die Erklärung gilt.'
+          : 'Nachweis gespeichert – frühere Version bleibt archiviert.',
+    });
   });
 
   app.get(`/nachweise/:id{${UUID}}/datei`, async (c) => {
@@ -1577,6 +1641,7 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
       checked: true,
       date: c.req.query('datum') ?? null,
       actorName: c.get('user').name,
+      art: c.req.queries('art') ?? [],
     });
     return pdfResponse(doc.pdf, doc.name);
   });

@@ -84,7 +84,31 @@ export interface SupplierDocument {
   reviewed_at: Date | null;
   uploaded_by: string;
   created_at: Date;
+  /** Erklärung „keine solchen Beschäftigten“ statt der Bescheinigung (Ahmed 07.12.2026) */
+  waiver: boolean;
 }
+
+/**
+ * Nachweise, die ein Nachunternehmer ohne entsprechende Beschäftigte nicht bekommen kann (Ahmed 07.12.2026:
+ * „Knappschaft oder andere Versicherung nicht hat – Pflicht streichen, er unterschreibt, dass er solche Beschäftigten
+ * nicht hat“). Statt der Bescheinigung gilt dann seine unterschriebene Erklärung.
+ */
+export const WAIVABLE: Record<string, { short: string; text: string }> = {
+  ub_kk_min: {
+    short: 'keine Minijobber',
+    text: 'Wir beschäftigen derzeit keine geringfügig Beschäftigten (Minijob, § 8 SGB IV) und sind deshalb bei der Minijob-Zentrale (Knappschaft-Bahn-See) nicht als Arbeitgeber gemeldet. Eine Unbedenklichkeitsbescheinigung der Minijob-Zentrale können wir daher nicht vorlegen.',
+  },
+  ub_kk_sv: {
+    short: 'keine sozialversicherungspflichtig Beschäftigten',
+    text: 'Wir beschäftigen derzeit keine sozialversicherungspflichtig Beschäftigten und führen keine Gesamtsozialversicherungsbeiträge an eine Krankenkasse ab. Eine Unbedenklichkeitsbescheinigung einer Krankenkasse können wir daher nicht vorlegen.',
+  },
+  ub_bg: {
+    short: 'keine Beschäftigten (keine BG-Beiträge)',
+    text: 'Wir beschäftigen derzeit keine Arbeitnehmer und zahlen deshalb keine Beiträge an die Berufsgenossenschaft. Eine Unbedenklichkeitsbescheinigung der Berufsgenossenschaft können wir daher nicht vorlegen.',
+  },
+};
+export const isWaivable = (docType: string) => docType in WAIVABLE;
+
 export type DocState = 'fehlt' | 'abgelaufen' | 'laeuft_ab' | 'gueltig' | 'zu_pruefen';
 export const DOC_STATE: Record<DocState, string> = {
   fehlt: 'fehlt',
@@ -261,6 +285,8 @@ export async function uploadDocument(
     validUntil: string | null;
     source: 'buero' | 'portal';
     actor: string;
+    /** unterschriebene Erklärung „keine solchen Beschäftigten“ statt der Bescheinigung */
+    waiver?: boolean;
   },
 ) {
   const { sql } = deps;
@@ -270,6 +296,10 @@ export async function uploadDocument(
   if (p.data.byteLength > MAX_DOC_BYTES) throw new BusinessError('Datei ist größer als 10 MB');
   const [t] = await sql<DocType[]>`select * from app.supplier_doc_types where id = ${p.docType}`;
   if (!t) throw new BusinessError('Unbekannte Nachweisart');
+  if (p.waiver && !isWaivable(t.id))
+    throw new BusinessError(`${t.label}: Eine Erklärung „trifft nicht zu“ ist hier nicht möglich.`);
+  // Erklärung gilt so lange wie die Bescheinigung (danach neu bestätigen lassen)
+  if (p.waiver && !p.validUntil) p.validUntil = suggestValidUntil(t);
   const s = await getSupplier(sql, p.supplierId);
   if (!s || s.kind !== 'nachunternehmer') throw new BusinessError('Nachunternehmer nicht gefunden');
   if (p.validUntil && !/^\d{4}-\d{2}-\d{2}$/.test(p.validUntil))
@@ -283,14 +313,14 @@ export async function uploadDocument(
   await deps.archive.put(path, p.data);
   await sql`
     insert into app.supplier_documents (id, supplier_id, doc_type, file_name, content_type, path, sha256, size_bytes,
-                                        valid_until, source, status, uploaded_by, reviewed_by, reviewed_at)
+                                        valid_until, source, status, uploaded_by, reviewed_by, reviewed_at, waiver)
     values (${p.id}, ${p.supplierId}, ${p.docType}, ${p.fileName.slice(0, 200) || `${p.docType}.${kind.ext}`},
             ${kind.type}, ${path}, ${sha}, ${p.data.byteLength}, ${t.valid_months === 0 ? null : p.validUntil},
             ${p.source}, ${p.source === 'buero' ? 'gueltig' : 'zu_pruefen'}, ${p.actor},
-            ${p.source === 'buero' ? p.actor : null}, ${p.source === 'buero' ? new Date() : null})
+            ${p.source === 'buero' ? p.actor : null}, ${p.source === 'buero' ? new Date() : null}, ${!!p.waiver})
     on conflict (id) do nothing`;
   await sql`insert into app.audit_log (actor, action, entity, entity_id, details)
-            values (${p.actor}, 'upload', 'supplier_document', ${p.id}, ${sql.json({ supplier: p.supplierId, type: p.docType, sha256: sha })})`;
+            values (${p.actor}, ${p.waiver ? 'waiver' : 'upload'}, 'supplier_document', ${p.id}, ${sql.json({ supplier: p.supplierId, type: p.docType, sha256: sha })})`;
   await syncSupplierDates(sql, p.supplierId);
 }
 
@@ -1240,8 +1270,8 @@ export async function compliancePdf(sql: Sql, supplierId: string) {
     ],
     rows: data.rows.map((r) => [
       r.type.label.slice(0, 46),
-      r.required ? 'ja' : 'nein',
-      DOC_STATE[r.state],
+      r.current?.waiver ? 'entfällt' : r.required ? 'ja' : 'nein',
+      r.current?.waiver ? 'trifft nicht zu (Erklärung)' : DOC_STATE[r.state],
       r.current?.valid_until
         ? formatDateDe(r.current.valid_until)
         : r.type.valid_months === 0 && r.current

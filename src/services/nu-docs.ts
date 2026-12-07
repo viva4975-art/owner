@@ -23,7 +23,7 @@ import { FORM_COLORS, FORM_X, FormDoc } from '../pdf/form-doc.js';
 import { BusinessError } from './errors.js';
 import { getSupplier } from './inventory.js';
 import { getSeller } from './masterdata.js';
-import { LEGAL_FORMS } from './subcontractors.js';
+import { LEGAL_FORMS, WAIVABLE } from './subcontractors.js';
 import { storeFile, type UploadConfig } from './uploads.js';
 
 export const NU_DOCS = {
@@ -46,6 +46,12 @@ export const NU_DOCS = {
     nachweis: 'milog',
   },
   tarif: { label: 'Tariftreue-Erklärung', ref: 'VD-NU-05 Tariftreue', file: 'Tariftreue', nachweis: 'tarif' },
+  keine_beschaeftigten: {
+    label: 'Erklärung: keine Beschäftigten (statt Unbedenklichkeit)',
+    ref: 'VD-NU-07 Erklärung Beschäftigte',
+    file: 'Erklaerung_keine_Beschaeftigten',
+    nachweis: null,
+  },
   bewertung: {
     label: 'Bewertungsbogen (ISO 9001)',
     ref: 'VD-NU-06 Bewertungsbogen',
@@ -160,7 +166,14 @@ export async function nuDocPdf(
   sql: Sql,
   supplierId: string,
   kind: NuDocKind,
-  o: { start?: string | null; checked?: boolean; actorName?: string; date?: string | null } = {},
+  o: {
+    start?: string | null;
+    checked?: boolean;
+    actorName?: string;
+    date?: string | null;
+    /** Erklärung „keine Beschäftigten“: vorab angekreuzte Nachweisarten (ub_kk_min, ub_kk_sv, ub_bg) */
+    art?: string[];
+  } = {},
 ): Promise<{ pdf: Uint8Array; name: string }> {
   const c = await context(sql, supplierId);
   const meta = NU_DOCS[kind];
@@ -267,6 +280,45 @@ export async function nuDocPdf(
       'Die Beträge zeigen den Stand laut Lohntabelle des Auftraggebers; maßgeblich ist der jeweils geltende Tarifvertrag.',
     );
     d.signatures('Ort, Datum', 'Unterschrift / Stempel Nachunternehmer', ortDatum);
+  } else if (kind === 'keine_beschaeftigten') {
+    const pick = new Set((o.art ?? []).filter((a) => a in WAIVABLE));
+    header(
+      d,
+      'Erklärung des Nachunternehmers',
+      'über nicht vorhandene Beschäftigte – statt Unbedenklichkeitsbescheinigung',
+    );
+    d.para(`gegenüber ${c.seller.legalName}, ${c.sellerAddr}`, { size: 8.8 });
+    d.y += 4;
+    field(d, 'Firma', c.s.name);
+    field(
+      d,
+      'Anschrift',
+      [c.s.street, `${c.s.postal_code ?? ''} ${c.s.city ?? ''}`.trim()].filter(Boolean).join(', '),
+    );
+    field(d, 'Inhaber / Geschäftsführer', c.contact);
+    field(d, 'Steuernummer / USt-IdNr.', c.s.vat_id ?? '');
+    d.y += 4;
+    d.para('Wir erklären verbindlich (Zutreffendes ist angekreuzt):', { bold: true, size: 9 });
+    for (const [id, w] of Object.entries(WAIVABLE)) check(d, w.text, pick.has(id));
+    d.y += 2;
+    d.para('Wir verpflichten uns,', { bold: true, size: 9 });
+    [
+      'Leistungen für den Auftraggeber nur selbst bzw. mit Personen zu erbringen, für die die angekreuzten Erklärungen zutreffen,',
+      'den Auftraggeber unverzüglich und vor dem ersten Einsatz in Textform zu informieren, sobald wir entsprechende Beschäftigte einstellen, und dann die jeweilige Unbedenklichkeitsbescheinigung vorzulegen,',
+      'diese Erklärung spätestens nach sechs Monaten oder auf Anforderung zu erneuern.',
+    ].forEach((t, i) => {
+      d.ensure(14);
+      d.text(`${i + 1}.`, FORM_X.L + 2, d.y + 8.8, { size: 8.8 });
+      d.para(t, { indent: 16, size: 8.8 });
+    });
+    d.para(
+      fillAg(
+        'Uns ist bekannt, dass {ag} als Auftraggeber für Mindestlohn und Sozialversicherungsbeiträge unserer Beschäftigten haftet (§ 13 MiLoG, § 14 AEntG, § 28e Abs. 3a SGB IV) und sich auf diese Erklärung verlässt. Ist sie unrichtig oder unterbleibt die Mitteilung, stellen wir {ag} von allen daraus entstehenden Ansprüchen frei; {ag} kann die Zusammenarbeit dann fristlos beenden.',
+        c.vars,
+      ),
+      { size: 8.8 },
+    );
+    d.signatures('Ort, Datum', 'Unterschrift Inhaber / Geschäftsführer, Stempel', ortDatum);
   } else {
     header(d, 'Bewertungsbogen Nachunternehmer', 'Lieferantenbewertung nach ISO 9001 (Abschnitt 8.4)');
     d.kvBox([

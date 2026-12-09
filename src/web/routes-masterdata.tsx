@@ -122,9 +122,16 @@ import {
 import { saveRiskCheckForCustomer } from '../services/site-folder.js';
 import { Icon } from './icons.js';
 import { OpenItemsTable } from './pages-hr-finance.js';
-import { ServiceForm, ServiceMultiForm, ServicesPanel, type SvcStep } from './pages-services.js';
+import {
+  DeductionPanel,
+  ServiceForm,
+  ServiceMultiForm,
+  ServicesPanel,
+  type SvcStep,
+} from './pages-services.js';
 import { uuidFrom } from '../services/photo-stamp.js';
 import { ExecutePanel } from './pages-drafts.js';
+import { addDeduction, deleteDeduction, listDeductions } from '../services/service-deductions.js';
 import {
   deleteExecution,
   executableServices,
@@ -2506,10 +2513,73 @@ export function registerMasterdataRoutes(ctx: Ctx) {
             token={randomUUID()}
             today={todayBerlin()}
           />
+          <DeductionPanel
+            siteId={s.id}
+            services={services}
+            deductions={await listDeductions(sql, s.id)}
+            token={randomUUID()}
+            month={month}
+          />
         </>
       );
     }),
   );
+
+  // Monatsabzüge an regelmäßigen Leistungen (Ahmed 09.12.)
+  app.post(`/objekte/:id{${UUID}}/abzuege`, async (c) => {
+    const id = c.req.param('id');
+    if (!['admin', 'buchhaltung'].includes(c.get('user').role))
+      throw new HTTPException(403, { message: 'Abzüge darf nur das Büro eintragen' });
+    const b = await c.req.parseBody({ all: true });
+    const ziel = `/objekte/${id}/leistungen#abzuege`;
+    try {
+      const amt = str(b, 'amount') ?? '';
+      let cents: bigint;
+      try {
+        cents = parseEuro(amt);
+      } catch {
+        throw new BusinessError(`Betrag „${amt}“ ist keine gültige Zahl`);
+      }
+      const r = await addDeduction(
+        sql,
+        {
+          id: str(b, 'id') ?? randomUUID(),
+          siteId: id,
+          serviceId: str(b, 'service') ?? '',
+          month: str(b, 'month') ?? '',
+          amountCents: cents,
+          reason: str(b, 'reason') ?? '',
+          mode: str(b, 'mode') === 'korrektur' ? 'korrektur' : 'naechste',
+        },
+        c.get('actor'),
+      );
+      const ok =
+        r.state === 'entwurf'
+          ? 'Abzug gespeichert und in den Rechnungsentwurf des Monats übernommen.'
+          : r.state === 'korrektur'
+            ? 'Abzug gespeichert – Rechnungskorrektur als Entwurf erstellt (prüfen und fertigstellen).'
+            : r.state === 'naechste'
+              ? 'Abzug gespeichert. Der Monat ist schon ausgestellt – der Abzug kommt auf die nächste Rechnung dieser Leistung.'
+              : 'Abzug gespeichert – kommt automatisch auf die Rechnung des Monats.';
+      return back(c, ziel, { ok });
+    } catch (e) {
+      if (e instanceof BusinessError) return back(c, ziel, { fehler: e.message });
+      throw e;
+    }
+  });
+  app.post(`/objekte/:id{${UUID}}/abzuege/:did{${UUID}}/loeschen`, async (c) => {
+    const id = c.req.param('id');
+    if (!['admin', 'buchhaltung'].includes(c.get('user').role))
+      throw new HTTPException(403, { message: 'Abzüge darf nur das Büro eintragen' });
+    const ziel = `/objekte/${id}/leistungen#abzuege`;
+    try {
+      await deleteDeduction(sql, c.req.param('did'), id, c.get('actor'));
+      return back(c, ziel, { ok: 'Abzug gelöscht.' });
+    } catch (e) {
+      if (e instanceof BusinessError) return back(c, ziel, { fehler: e.message });
+      throw e;
+    }
+  });
 
   // Leistungen „je Ausführung“ / „einmalig“ verrichten → vorgemerkt
   app.post(`/objekte/:id{${UUID}}/verrichten`, async (c) => {

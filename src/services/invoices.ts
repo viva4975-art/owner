@@ -9,6 +9,7 @@ import {
   monthBounds,
   monthLabelDe,
   billingPeriod,
+  deductionLine,
   monthlyRunLines,
   skontoTerms,
   todayBerlin,
@@ -604,11 +605,24 @@ export async function runMonthly(
         // Bestellnummer: haben alle Leistungen dieselbe → Rechnungskopf (BT-13); verschiedene → je Position im Text
         const refs = [...new Set(todo.map((i) => i.service.order_reference?.trim() || ''))];
         const svcRef = refs.length === 1 && refs[0] ? refs[0] : null;
-        const lines = todo.map((i) => {
+        // offene Monatsabzüge (Ahmed 09.12.): alle bis zum Ende des Abrechnungszeitraums, auch nachgeholte
+        const openDed = await tx<
+          { id: string; service_id: string; month: string; amount_cents: bigint; reason: string }[]
+        >`
+          select id, service_id, month, amount_cents, reason from app.service_deductions
+           where invoice_id is null and service_id in ${tx(todo.map((i) => i.service.id))}
+           order by month, created_at`;
+        const dedIds: string[] = [];
+        const lines = todo.flatMap((i) => {
           const r = i.service.order_reference?.trim();
-          return !svcRef && r
-            ? { ...i.line, detail: [i.line.detail, `Bestellnummer: ${r}`].filter(Boolean).join('\n') }
-            : i.line;
+          const main =
+            !svcRef && r
+              ? { ...i.line, detail: [i.line.detail, `Bestellnummer: ${r}`].filter(Boolean).join('\n') }
+              : i.line;
+          const pe = billingPeriod(i.service.billing_cycle, i.service.valid_from, month)!.end.slice(0, 7);
+          const ded = openDed.filter((d) => d.service_id === i.service.id && d.month <= pe);
+          dedIds.push(...ded.map((d) => d.id));
+          return [main, ...ded.map((d) => deductionLine(d, i.service))];
         });
         const [row] = await tx`
           insert into app.invoices (id, kind, customer_id, site_id, invoice_group_id, period_start, period_end,
@@ -686,11 +700,14 @@ export async function runMonthly(
           }
           await writeLines(tx, id, lines, 0n as Cents, rc);
         }
+        if (dedIds.length)
+          await tx`update app.service_deductions set invoice_id = ${target} where id in ${tx(dedIds)}`;
         await audit(tx, actor, appended ? 'monthly_run_append' : 'monthly_run', target, {
           month,
           ...(u.group ? { invoice_group_id: u.group.id, combined: u.combined } : {}),
           site_ids: [...new Set(todo.map((i) => i.site.id))],
           service_ids: todo.map((i) => i.service.id),
+          ...(dedIds.length ? { deduction_ids: dedIds } : {}),
         });
         return { created: true, appended, target };
       });

@@ -6508,3 +6508,18 @@ Testadresse.
   (§ 13 MiLoG, § 28e Abs. 3a SGB IV), wenn er doch Beschäftigte einsetzt – bei Zweifeln (mehrere Leute vor Ort)
   nachfragen. Solo-Selbständige ohne Beschäftigte: Scheinselbständigkeit prüfen (fester Einsatz, nur ein Auftraggeber).
   BG BAU stellt auch Unternehmen ohne Beschäftigte eine Bescheinigung aus – dort lieber die Bescheinigung verlangen.
+- 2026-12-09: **Monatsabzüge an Leistungen** (Ahmed: „Abzüge für den Monat bei der Unterhaltsreinigung hinterlegen, sonst
+  vergesse ich es – z. B. im Dezember einmal nicht gereinigt“): Objekt → Leistungen & Preise → Kasten **„Abzüge je
+  Monat“** (nur Admin/Buchhaltung): regelmäßige Leistung (Pauschale), Monat, optional „x von y Reinigungen ausgefallen“
+  (rechnet den Betrag aus dem Betrag je Abrechnung, kaufmännisch auf Cent), Betrag netto, Grund (steht auf der
+  Rechnung). Tabelle `app.service_deductions` (Migration `20270224000001`, feste ID je Formular, Protokoll
+  `service_deduction`), `src/services/service-deductions.ts`. Der Abzug kommt als Minus-Position „Abzug: <Grund>“
+  (Menge −1, positiver Preis wegen BR-27, Leistungszeitraum = Monat, Steuersatz der Leistung) direkt hinter die
+  Leistung: Monat noch nicht abgerechnet → automatisch im Monatslauf (`runMonthly`; offene Abzüge bis zum Ende des
+  Abrechnungszeitraums, nachgeholte also auf der nächsten Rechnung); Entwurf schon da → sofort in den Entwurf; Monat
+  schon ausgestellt → wahlweise mit der nächsten Rechnung der Leistung oder sofort als Rechnungskorrektur (Entwurf,
+  brutto = netto + USt). Liste mit Stand (offen / Rechnung bzw. Korrektur Nr.); löschen solange offen oder im Entwurf
+  (Position wird entfernt, Korrektur-Entwurf wird gelöscht); Entwurf gelöscht → Abzug wieder offen. **Steuerlich:** Ein
+  Abzug für einen schon ausgestellten Monat mindert eigentlich das Entgelt dieses Monats (§ 17 UStG) – Verrechnung auf
+  der nächsten Rechnung ist üblich und bei gleichem Steuersatz unproblematisch; bei öffentlichen Auftraggebern/XRechnung
+  im Zweifel die Rechnungskorrektur nehmen. Test `service-deductions.db.test.ts`.

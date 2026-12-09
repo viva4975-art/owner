@@ -471,3 +471,25 @@ export function serviceTitle(
   const isSite = !!siteName && !!t && norm(t) === norm(siteName);
   return (!t || isSite ? typeName?.trim() || fallback : t).slice(0, 200);
 }
+
+/**
+ * Minus-Position für einen Monatsabzug an einer Leistung (Ahmed 09.12.: Reinigung ausgefallen). Positiver Preis,
+ * Menge −1 (E-Rechnung BR-27: kein negativer Preis), Leistungszeitraum = Monat des Abzugs.
+ */
+export function deductionLine(
+  d: { month: string; amount_cents: bigint; reason: string },
+  sv: { id: string; description: string; vat_rate_bp: number },
+): DraftLineInput {
+  const { start, end } = monthBounds(d.month);
+  return {
+    description: `Abzug: ${d.reason.trim()}`,
+    detail: `${sv.description} · ${monthLabelDe(d.month)}`,
+    quantity: -1000n as Quantity,
+    unitCode: 'LS',
+    unitPrice: d.amount_cents as Cents,
+    vatRate: sv.vat_rate_bp as VatRate,
+    sourceServiceId: sv.id,
+    periodStart: start,
+    periodEnd: end,
+  };
+}

@@ -11,7 +11,8 @@ import {
   serviceQuantity,
   todayBerlin,
 } from '../domain/invoice/calc.js';
-import type { Cents, Quantity, VatRate } from '../domain/money/money.js';
+import { type Cents, type Quantity, type VatRate, lineNet } from '../domain/money/money.js';
+import type { DeductionRow } from '../services/service-deductions.js';
 import { workDaysLabel } from '../services/subcontract-days.js';
 import { UNIT_LABELS, unitLabel } from '../domain/invoice/types.js';
 import type { InvoiceGroupRow } from '../services/invoice-groups.js';
@@ -1047,3 +1048,162 @@ if(!t.value)bad=t;else if(!isFinite(num(p.value)))bad=p;else if(!l.value.trim()&
 if(bad){e.preventDefault();bad.focus();bad.classList.add('bad');alert('Bitte in jeder Zeile Leistungsart, Preis und Lohnanteil angeben.');return;}
 if(ss)try{ss.setItem(KEY,JSON.stringify(Array.prototype.map.call(box.children,function(r){var d={};r.querySelectorAll('[name]').forEach(function(el){d[el.name]=el.value});return d;})))}catch(x){}});
 })();`;
+
+/**
+ * Monatsabzüge (Ahmed 09.12.): z. B. Reinigung an einem Tag ausgefallen → Minus-Position auf der Rechnung des Monats.
+ */
+export const DeductionPanel: FC<{
+  siteId: string;
+  services: SiteServiceRow[];
+  deductions: DeductionRow[];
+  token: string;
+  month: string;
+}> = ({ siteId, services, deductions, token, month }) => {
+  const svcs = services.filter((s) => s.active && s.kind === 'monthly_flat');
+  const open = deductions.filter((d) => !d.invoice_id);
+  return (
+    <div class="card" style="margin-top:14px" id="abzuege">
+      <h3>
+        Abzüge je Monat
+        {open.length > 0 && (
+          <span class="tag warn" style="margin-left:8px">
+            {open.length} offen
+          </span>
+        )}
+      </h3>
+      <p class="small mut">
+        Wurde eine Leistung in einem Monat nicht (vollständig) erbracht, hier den Abzug eintragen. Er kommt
+        automatisch als Minus-Position auf die Rechnung dieser Leistung – Monat noch offen: im Monatslauf;
+        Entwurf schon da: sofort in den Entwurf; schon ausgestellt: mit der nächsten Rechnung oder als
+        Rechnungskorrektur.
+      </p>
+      {svcs.length === 0 ? (
+        <p class="mut">Keine regelmäßigen Leistungen (Pauschalen) an diesem Objekt.</p>
+      ) : (
+        <details>
+          <summary class="btn btn-ghost">+ Abzug eintragen</summary>
+          <form method="post" action={`/objekte/${siteId}/abzuege`} data-ded style="margin-top:10px">
+            <input type="hidden" name="id" value={token} />
+            <div class="grid">
+              <label>
+                Leistung
+                <select name="service" required>
+                  {svcs.map((s) => {
+                    const per = lineNet(qtyNow(s) as Quantity, s.unit_price_cents as Cents);
+                    return (
+                      <option value={s.id} data-price={String(per)}>
+                        {s.description} – {euro(per)} /{' '}
+                        {CYCLE_LABEL[s.billing_cycle as BillingCycle] ?? 'Monat'}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+              <label>
+                Monat
+                <input type="month" name="month" value={month} required />
+              </label>
+              <label>
+                Ausgefallene Reinigungen (optional)
+                <span style="display:flex;gap:6px;align-items:center">
+                  <input name="x" inputmode="numeric" style="width:70px" aria-label="ausgefallen" /> von
+                  <input name="y" inputmode="numeric" style="width:70px" aria-label="Reinigungen im Monat" />
+                </span>
+              </label>
+              <label>
+                Betrag netto €
+                <input name="amount" required inputmode="decimal" placeholder="z. B. 120,00" />
+              </label>
+              <label class="full">
+                Grund (steht auf der Rechnung)
+                <input
+                  name="reason"
+                  required
+                  maxlength={300}
+                  placeholder="z. B. Reinigung am 24.12. nicht ausgeführt"
+                />
+              </label>
+              <label class="full">
+                Falls der Monat schon ausgestellt ist
+                <select name="mode">
+                  <option value="naechste">mit der nächsten Rechnung der Leistung verrechnen</option>
+                  <option value="korrektur">sofort als Rechnungskorrektur (Entwurf) erstellen</option>
+                </select>
+              </label>
+            </div>
+            <div class="actions">
+              <button class="btn">Abzug speichern</button>
+            </div>
+          </form>
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `(function(){var f=document.querySelector('form[data-ded]');if(!f)return;
+function calc(){var o=f.service.selectedOptions[0];var p=Number(o&&o.dataset.price||0);var x=parseFloat((f.x.value||'').replace(',','.'));var y=parseFloat((f.y.value||'').replace(',','.'));
+if(p&&x>0&&y>0){var c=Math.round(p*x/y);f.amount.value=(c/100).toFixed(2).replace('.',',');}}
+['input','change'].forEach(function(e){f.x.addEventListener(e,calc);f.y.addEventListener(e,calc);f.service.addEventListener('change',calc);});})();`,
+            }}
+          />
+        </details>
+      )}
+      {deductions.length > 0 && (
+        <div class="tbl" style="margin-top:10px">
+          <table>
+            <thead>
+              <tr>
+                <th>Monat</th>
+                <th>Leistung</th>
+                <th>Grund</th>
+                <th class="r">netto</th>
+                <th>Stand</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {deductions.map((d) => {
+                const deletable = !d.invoice_id || d.invoice_status === 'draft';
+                return (
+                  <tr>
+                    <td>{monthLabelDe(d.month)}</td>
+                    <td>{d.service_description}</td>
+                    <td>{d.reason}</td>
+                    <td class="r">−{euro(d.amount_cents)}</td>
+                    <td class="small">
+                      {!d.invoice_id ? (
+                        <span class="tag warn">offen – kommt auf die nächste Rechnung</span>
+                      ) : (
+                        <a href={`/rechnungen/${d.invoice_id}`}>
+                          {d.correction ? 'Rechnungskorrektur ' : 'Rechnung '}
+                          {d.invoice_number ?? '(Entwurf)'}
+                        </a>
+                      )}
+                    </td>
+                    <td class="r">
+                      {deletable && (
+                        <form
+                          method="post"
+                          action={`/objekte/${siteId}/abzuege/${d.id}/loeschen`}
+                          style="display:inline"
+                        >
+                          <button
+                            class="btn btn-ghost btn-sm"
+                            data-confirm={
+                              d.invoice_id
+                                ? 'Abzug löschen? Die Position wird aus dem Entwurf entfernt.'
+                                : 'Abzug löschen?'
+                            }
+                          >
+                            Löschen
+                          </button>
+                        </form>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};

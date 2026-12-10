@@ -1,5 +1,6 @@
 import { NUI_CSS } from './nui-css.js';
 import { SMOOTH_CSS } from './smooth-css.js';
+import { PEEK_CSS, PEEK_JS } from './peek-assets.js';
 import type { Child, FC } from 'hono/jsx';
 import { GLASS_CSS, GLASS_HEAD_JS } from './glass-css.js';
 import { formatEuro, type Cents } from '../domain/money/money.js';
@@ -2252,7 +2253,9 @@ export const Layout: FC<{
         />
         <script dangerouslySetInnerHTML={{ __html: GLASS_HEAD_JS }} />
         <script dangerouslySetInnerHTML={{ __html: NSIDE_HEAD_JS }} />
-        <style dangerouslySetInnerHTML={{ __html: CSS + GLASS_CSS + NUI_CSS + DLG_CSS + SMOOTH_CSS }} />
+        <style
+          dangerouslySetInnerHTML={{ __html: CSS + GLASS_CSS + NUI_CSS + DLG_CSS + SMOOTH_CSS + PEEK_CSS }}
+        />
         <script dangerouslySetInnerHTML={{ __html: PREFETCH_JS }} />
       </head>
       {app ? (
@@ -2559,6 +2562,7 @@ export const Layout: FC<{
           <script dangerouslySetInnerHTML={{ __html: CLIENT_JS }} />
           <script dangerouslySetInnerHTML={{ __html: SCROLL_JS }} />
           {!bare && <script dangerouslySetInnerHTML={{ __html: DLG_JS }} />}
+          {!bare && <script dangerouslySetInnerHTML={{ __html: PEEK_JS }} />}
         </body>
       )}
     </html>

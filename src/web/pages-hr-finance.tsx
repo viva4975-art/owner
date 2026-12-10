@@ -55,115 +55,57 @@ export const TagChips: FC<{ tags: string[] }> = ({ tags }) => (
 
 const PER_PAGE = 25;
 
-/** Alter bzw. Jahre seit einem Datum (JJJJ-MM-TT), Stichtag heute (Berlin). */
-function yearsSince(d: string): number {
-  const t = todayBerlin();
-  let y = Number(t.slice(0, 4)) - Number(d.slice(0, 4));
-  if (t.slice(5) < d.slice(5, 10)) y--;
-  return Math.max(0, y);
-}
+const CHEV = (
+  <svg
+    class="chev"
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.2"
+    stroke-linecap="round"
+    aria-hidden="true"
+  >
+    <path d="M9 6l6 6-6 6" />
+  </svg>
+);
 
-/** Mitarbeiter-Karte in der Liste (wie Fortytools: Foto/Initialen, Name, Tags, Kontakt, Eckdaten). */
-const EmployeeCard: FC<{ e: EmployeeRow }> = ({ e }) => {
-  const soon = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
-  const today = todayBerlin();
-  const permit = (label: string, d: string | null | undefined) =>
-    d ? (
-      <div class={d < today ? 'err' : d <= soon ? 'warn' : ''}>
-        {label} bis {dateDe(d)}
-        {d < today ? ' – abgelaufen' : ''}
-      </div>
-    ) : null;
-  const addr = [e.street, [e.postal_code, e.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+/** Zeile in der Mitarbeiterliste: Klick öffnet das Seitenfenster (Ahmed 10.12.) */
+const EmployeeRowLine: FC<{ e: EmployeeRow }> = ({ e }) => {
   const phone = e.mobile || e.phone;
-  const sites = e.site_names ?? [];
+  const href = `/personal/${e.id}`;
   return (
-    <article class={`emp-card${e.status === 'ausgetreten' ? ' out' : ''}`}>
-      <a class="emp-av" href={`/personal/${e.id}`} aria-hidden="true">
+    <div
+      class={`pk-row${e.status === 'ausgetreten' ? ' out' : ''}`}
+      data-peek={`${href}/kurz`}
+      data-href={href}
+      tabindex={0}
+      role="button"
+    >
+      <a class="av" href={href} data-peek-main aria-hidden="true" tabindex={-1}>
         {initials(`${e.first_name} ${e.last_name}`)}
       </a>
-      <div class="emp-body">
-        <div class="emp-head">
-          <a class="emp-name" href={`/personal/${e.id}`}>
-            {e.last_name}, {e.first_name}
-          </a>
-          <span class="emp-no">{e.personnel_no}</span>
-        </div>
-        <div class="emp-tags">
-          {(e.tags.length ? e.tags : [EMPLOYMENT_TYPES[e.employment_type]]).map((t) => (
-            <span class="badge tag">{t}</span>
-          ))}
-          {e.status === 'ausgetreten' && (
-            <span class="badge">ausgetreten{e.exit_date ? ` ${dateDe(e.exit_date)}` : ''}</span>
-          )}
-          {e.status !== 'ausgetreten' && stageOf(e) !== 'aktiv' && <StagePill stage={stageOf(e)} />}
-          {e.status === 'aktiv' && e.has_shift === false && (
-            <a class="badge warn" href={`/personal/${e.id}/einsaetze`}>
-              kein Einsatz
-            </a>
-          )}
-          {e.status === 'aktiv' && !e.pay_model && <span class="badge warn">Vergütung fehlt</span>}
-          {e.status === 'aktiv' && ['teilzeit', 'minijob'].includes(e.employment_type) && !e.weekly_hours && (
-            <span class="badge warn">Std./Woche fehlt</span>
-          )}
-        </div>
-        {e.warning_note && <div class="emp-warn">{e.warning_note}</div>}
-        <ul class="emp-contact">
-          {addr && (
-            <li>
-              <Icon name="home" size={15} />
-              <span>
-                {addr}{' '}
-                <a
-                  class="emp-map"
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`}
-                  target="_blank"
-                  rel="noopener"
-                >
-                  Karte
-                </a>
-              </span>
-            </li>
-          )}
-          {phone && (
-            <li>
-              <Icon name="phone" size={15} />
-              <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone}</a>
-            </li>
-          )}
-          {e.email && (
-            <li>
-              <Icon name="mail" size={15} />
-              <a href={`mailto:${e.email}`}>{e.email}</a>
-            </li>
-          )}
-          {sites.length > 0 && (
-            <li>
-              <Icon name="building" size={15} />
-              <span>
-                {sites.slice(0, 3).join(', ')}
-                {sites.length > 3 ? ` und ${sites.length - 3} weitere` : ''}
-              </span>
-            </li>
-          )}
-        </ul>
-        <div class="emp-meta">
-          {e.birth_date && (
-            <div>
-              Geboren: {dateDe(e.birth_date)} ({yearsSince(e.birth_date)} Jahre)
-            </div>
-          )}
-          <div>
-            Betriebszugehörigkeit: seit {dateDe(e.entry_date)}
-            {yearsSince(e.entry_date) > 0 ? ` (${yearsSince(e.entry_date)} J.)` : ''}
-            {e.weekly_hours ? ` · ${String(Number(e.weekly_hours)).replace('.', ',')} Wochenstunden` : ''}
-          </div>
-          {e.nationality && <div>Staatsangehörigkeit: {e.nationality}</div>}
-          {permitNeeded(e.nationality) && permit('Aufenthaltstitel', e.residence_permit_until)}
-          {permitNeeded(e.nationality) && permit('Arbeitserlaubnis', e.work_permit_until)}
-        </div>
+      <div class="nm">
+        <a href={href} data-peek-main>
+          {e.last_name}, {e.first_name}
+        </a>
+        <span class="s">
+          {e.personnel_no} · {EMPLOYMENT_TYPES[e.employment_type]}
+          {e.weekly_hours ? ` · ${String(Number(e.weekly_hours)).replace('.', ',')} Std.` : ''}
+        </span>
       </div>
-    </article>
+      <div class="c">{phone ?? <span class="faint">–</span>}</div>
+      <div class="c">
+        {e.status === 'ausgetreten' && e.exit_date
+          ? `bis ${dateDe(e.exit_date)}`
+          : `seit ${dateDe(e.entry_date)}`}
+      </div>
+      <div class="r">
+        <StagePill stage={stageOf(e)} />
+      </div>
+      {CHEV}
+    </div>
   );
 };
 
@@ -305,9 +247,9 @@ export const EmployeeList: FC<{
             </form>
           </div>
           {total === 0 && <div class="empty">Keine Mitarbeiter.</div>}
-          <div class="emp-cards">
+          <div class="pk-rows">
             {shown.map((e) => (
-              <EmployeeCard e={e} />
+              <EmployeeRowLine e={e} />
             ))}
           </div>
           {pages > 1 && (

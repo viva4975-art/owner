@@ -45,9 +45,6 @@ export const Field: FC<{
 // Kundenliste (wie Fortytools: Status, Nummer, Kurzname/Adresse, A–Z)
 // ---------------------------------------------------------------------------
 
-const mapsUrl = (c: Pick<Customer, 'street' | 'postal_code' | 'city'>) =>
-  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${c.street}, ${c.postal_code} ${c.city}`)}`;
-
 export const CustomerList: FC<{
   rows: CustomerListRow[];
   filtered: number;
@@ -132,97 +129,64 @@ export const CustomerList: FC<{
             #
           </a>
         </div>
-        <div class="list" style="margin-top:12px">
+        <div class="pk-rows" style="margin-top:12px">
           {rows.map((c) => {
-            const ss = sites.get(c.id) ?? [];
+            const ss = (sites.get(c.id) ?? []).filter((x) => x.active);
+            const href = `/kunden/${c.id}`;
             return (
-              <div class="row ent-row">
-                <a class="ent-av" href={`/kunden/${c.id}`} aria-hidden="true">
+              <div class="pk-row" data-peek={`${href}/kurz`} data-href={href} tabindex={0} role="button">
+                <a class="av" href={href} data-peek-main aria-hidden="true" tabindex={-1}>
                   {initials(c.name.replace(/\b(GmbH|AG|KG|e\.?V\.?|mbH|&|Co\.?)\b/g, ''))}
                 </a>
-                <div class="main">
-                  <div class="ent-head">
-                    <a class="ent-name" href={`/kunden/${c.id}`}>
-                      {c.name}
-                    </a>
-                    <span class="ent-no">{c.customer_no}</span>
-                    {c.is_internal && (
-                      <span
-                        class="badge info"
-                        title="Interner Bereich: Einsatzort und Kostenstelle, keine Rechnungen"
-                      >
-                        intern
-                      </span>
-                    )}
-                  </div>
-                  {(c.street || c.city) && (
-                    <div class="ent-line">
-                      <Icon name="pin" size={14} />
-                      <span>
-                        {[c.street, [c.postal_code, c.city].filter(Boolean).join(' ')]
-                          .filter(Boolean)
-                          .join(', ')}
-                      </span>
-                    </div>
-                  )}
-                  <div class="ent-tags">
-                    <span class={`badge ${STATUS_BADGE[c.list_status]}`}>
-                      {CUSTOMER_STATUS[c.list_status]}
-                    </span>
-
-                    {c.dunning_block && <span class="badge warn">Mahnsperre</span>}
-                  </div>
-                </div>
-                <div class="side">
-                  {c.open_cents !== 0n && (
-                    <span class="ent-open">
-                      offen <b>{euro(c.open_cents)}</b>
-                    </span>
-                  )}
-                  <a
-                    class="btn ghost sm"
-                    href={mapsUrl(c)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Auf der Karte zeigen"
-                  >
-                    Karte
+                <div class="nm">
+                  <a href={href} data-peek-main>
+                    {c.name}
                   </a>
-                  {ss.length > 0 ? (
-                    <details class="pop">
-                      <summary class="btn sec sm">Objekte ({ss.filter((x) => x.active).length}) ▾</summary>
-                      <div class="panel" style="padding:6px;max-height:340px;overflow:auto">
-                        {ss
-                          .filter((x) => x.active)
-                          .map((x) => (
-                            <a href={`/objekte/${x.id}`} class="menuitem">
-                              {x.name} <span class="small faint">{x.site_no}</span>
-                            </a>
-                          ))}
-                        {ss.some((x) => !x.active) && (
-                          <a href={`/kunden/${c.id}/objekte?status=inaktiv`} class="menuitem small mut">
-                            + {ss.filter((x) => !x.active).length} inaktive anzeigen
-                          </a>
-                        )}
-                        <a href={`/objekte/neu?kunde=${c.id}`} class="menuitem" style="color:var(--brand)">
-                          + Objekt anlegen
-                        </a>
-                      </div>
-                    </details>
+                  <span class="s">
+                    {c.customer_no}
+                    {c.is_internal ? ' · intern' : ''}
+                    {c.list_status !== 'kunde' ? ` · ${CUSTOMER_STATUS[c.list_status]}` : ''}
+                  </span>
+                </div>
+                <div class="c">
+                  {[c.street, [c.postal_code, c.city].filter(Boolean).join(' ')]
+                    .filter(Boolean)
+                    .join(', ') || <span class="faint">–</span>}
+                </div>
+                <div class="c">
+                  {ss.length ? (
+                    `${ss.length} ${ss.length === 1 ? 'Objekt' : 'Objekte'}`
                   ) : (
-                    <a class="btn ghost sm" href={`/objekte/neu?kunde=${c.id}`}>
-                      + Objekt
-                    </a>
+                    <span class="faint">kein Objekt</span>
                   )}
                 </div>
+                <div class="r">
+                  {c.open_cents !== 0n ? (
+                    <span>
+                      <span class="faint small">offen </span>
+                      <b>{euro(c.open_cents)}</b>
+                    </span>
+                  ) : (
+                    <span class="faint">–</span>
+                  )}
+                </div>
+                <svg
+                  class="chev"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
               </div>
             );
           })}
-          {!rows.length && (
-            <div class="row">
-              <div class="main mut">Keine Kunden gefunden.</div>
-            </div>
-          )}
+          {!rows.length && <div class="empty">Keine Kunden gefunden.</div>}
         </div>
         {pages > 1 && (
           <div class="pager">
@@ -803,72 +767,74 @@ export const SiteList: FC<{
             </span>
           </form>
         )}
-        <div class="list sites" style="margin-top:12px">
-          {rows.map((s) => (
-            <div class="row" style={s.active ? '' : 'opacity:.6'}>
-              {showManagerFilter && (
-                <input
-                  type="checkbox"
-                  name="ids"
-                  value={s.id}
-                  form="sitebulk"
-                  autocomplete="off"
-                  aria-label={`${s.name} markieren`}
-                  style="width:auto;margin:4px 4px 0 0"
-                />
-              )}
-              <span class="no">{s.site_no}</span>
-              <div class="main">
-                <div class="ent-head">
-                  <a class="ent-name" href={`/objekte/${s.id}`}>
+        <div class="pk-rows" style="margin-top:12px">
+          {rows.map((s) => {
+            const href = `/objekte/${s.id}`;
+            return (
+              <div
+                class={`pk-row${showManagerFilter ? ' sel' : ''}${s.active ? '' : ' out'}`}
+                data-peek={`${href}/kurz`}
+                data-href={href}
+                tabindex={0}
+                role="button"
+              >
+                {showManagerFilter && (
+                  <input
+                    type="checkbox"
+                    name="ids"
+                    value={s.id}
+                    form="sitebulk"
+                    autocomplete="off"
+                    aria-label={`${s.name} markieren`}
+                  />
+                )}
+                <a class="av" href={href} data-peek-main aria-hidden="true" tabindex={-1}>
+                  {initials(s.name)}
+                </a>
+                <div class="nm">
+                  <a href={href} data-peek-main>
                     {s.name}
+                    {!s.active && (
+                      <span class="badge" style="margin-left:6px">
+                        inaktiv
+                      </span>
+                    )}
                   </a>
-                  {!s.active && <span class="badge">inaktiv</span>}
+                  <span class="s">
+                    {s.site_no}
+                    {s.street || s.city
+                      ? ` · ${[s.street, [s.postal_code, s.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')}`
+                      : ''}
+                  </span>
                 </div>
-                {(s.street || s.city) && (
-                  <div class="ent-line">
-                    <Icon name="pin" size={14} />
-                    <span>
-                      {[s.street, [s.postal_code, s.city].filter(Boolean).join(' ')]
-                        .filter(Boolean)
-                        .join(', ')}
-                    </span>
-                  </div>
-                )}
-              </div>
-              <div class="cust">
-                <div class="lbl">Kunde</div>
-                {showManagerFilter ? (
-                  <a href={`/kunden/${s.customer_id}`}>{s.customer_name}</a>
-                ) : (
-                  s.customer_name
-                )}
-                <span class="small faint"> · {s.customer_no}</span>
-              </div>
-              <div class="ol">
-                <div class="lbl">Objektleitung</div>
-                {s.manager_name ? (
-                  <>
-                    <span class="person-chip">
-                      <span class="av">{initials(s.manager_name)}</span>
-                      {s.manager_name}
-                    </span>
-                    <ManagerContact phone={s.manager_phone} email={s.manager_email} />
-                  </>
-                ) : (
-                  <span class="small faint">keine Objektleitung</span>
-                )}
-                <div class="small faint">
-                  {s.employees} {s.employees === 1 ? 'Reinigungskraft' : 'Reinigungskräfte'}
+                <div class="c">
+                  {s.customer_name}
+                  <span class="s">{s.customer_no}</span>
                 </div>
+                <div class="c">
+                  {s.manager_name ?? <span class="faint">keine Objektleitung</span>}
+                  <span class="s">
+                    {s.employees} {s.employees === 1 ? 'Reinigungskraft' : 'Reinigungskräfte'}
+                  </span>
+                </div>
+                <div class="r" />
+                <svg
+                  class="chev"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
               </div>
-            </div>
-          ))}
-          {!rows.length && (
-            <div class="row">
-              <div class="main mut">Keine Objekte gefunden.</div>
-            </div>
-          )}
+            );
+          })}
+          {!rows.length && <div class="empty">Keine Objekte gefunden.</div>}
         </div>
         {pages > 1 && (
           <div class="pager">

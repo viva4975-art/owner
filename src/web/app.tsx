@@ -65,6 +65,7 @@ import { registerFirstAidRoutes } from './routes-first-aid.js';
 import { registerTeamRoutes } from './routes-team.js';
 import { registerAppPosterRoutes } from './routes-app-poster.js';
 import { inboxCount, registerInboxRoutes } from './routes-inbox.js';
+import { registerPeekRoutes } from './routes-peek.js';
 import { registerHrRequiredRoutes } from './routes-hr-required.js';
 import { registerSubcontractorRoutes } from './routes-subcontractors.js';
 import { registerNuBillingRoutes } from './routes-nu-billing.js';
@@ -780,6 +781,7 @@ export function createApp(deps: Deps) {
   registerTeamRoutes(ctx);
   registerAppPosterRoutes(ctx);
   registerInboxRoutes(ctx);
+  registerPeekRoutes(ctx);
   registerNuBillingRoutes(ctx);
   registerBudgetRoutes(ctx);
   registerSubcontractorRoutes(ctx);

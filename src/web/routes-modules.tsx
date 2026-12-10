@@ -1780,15 +1780,10 @@ export function registerModuleRoutes(ctx: Ctx) {
             <StagePill stage={stage} />
             {c.get('uiNew') && (
               <div class="emp-head-r">
-                {canHr && (
-                  <a class="btn sec" href={`/personal/${id}/bearbeiten`}>
-                    Bearbeiten
-                  </a>
-                )}
                 <EmployeeActions
                   id={id}
-                  stage={stage}
                   canHr={canHr}
+                  exitDate={data.employee.exit_date ?? null}
                   notStarted={
                     canHr &&
                     !data.employee.exit_date &&
@@ -1969,7 +1964,12 @@ export function registerModuleRoutes(ctx: Ctx) {
             </div>
             {e.exit_date ? (
               <>
-                <form method="post" action={`/personal/${e.id}/wiedereintritt`} class="actions">
+                <form
+                  method="post"
+                  action={`/personal/${e.id}/wiedereintritt`}
+                  class="actions"
+                  id="wiedereintritt"
+                >
                   <label for="re" style="margin:0">
                     Wiedereintritt am
                   </label>

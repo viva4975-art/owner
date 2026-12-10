@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FC } from 'hono/jsx';
-import { HR_STAGE, HR_STAGE_SELECTABLE, type CheckItem, type HrStage } from '../services/hr-stage.js';
+import { HR_STAGE, type CheckItem, type HrStage } from '../services/hr-stage.js';
 import { Icon } from './icons.js';
 
 /** Status-Schild wie Blink (Kopf und Liste) */
@@ -8,78 +8,48 @@ export const StagePill: FC<{ stage: HrStage }> = ({ stage }) => (
   <span class={`stage-pill st-${HR_STAGE[stage].tone}`}>{HR_STAGE[stage].label}</span>
 );
 
-/** „Aktionen ▾“ im Kopf des Mitarbeiters (neue Oberfläche) */
+/** Knöpfe im Kopf des Mitarbeiters (neue Oberfläche): Stammdaten, Ruhen, Austritt/Wiedereintritt */
 export const EmployeeActions: FC<{
   id: string;
-  stage: HrStage;
   canHr: boolean;
+  exitDate: string | null;
   /** „Nicht angetreten“ anbieten (frisch eingestellt, noch kein Austritt) */
   notStarted?: string | undefined;
-}> = ({ id, stage, canHr, notStarted }) => {
+}> = ({ id, canHr, exitDate, notStarted }) => {
   const base = `/personal/${id}`;
+  if (!canHr) return null;
   return (
-    <details class="dd emp-actions">
-      <summary class="btn">
-        Aktionen <Icon name="chevron" size={14} />
-      </summary>
-      <div class="drop right">
-        <a href={`/zeiterfassung/${randomUUID()}?mitarbeiter=${id}`}>
-          <Icon name="clock" size={15} /> Zeit erfassen
+    <>
+      <a class="btn sec" href={`${base}/bearbeiten`}>
+        <Icon name="pencil" size={15} /> Stammdaten bearbeiten
+      </a>
+      {!exitDate && (
+        <a class="btn sec" href={`${base}/ruhend`}>
+          <Icon name="pause" size={15} /> Ruhen
         </a>
-        <a href={`${base}/abwesenheiten#erfassen`}>
-          <Icon name="sun" size={15} /> Abwesenheit erfassen
+      )}
+      {exitDate ? (
+        <a class="btn sec" href={`${base}#wiedereintritt`}>
+          {exitDate < new Date().toISOString().slice(0, 10)
+            ? 'Wiedereintritt'
+            : 'Austritt ändern / zurücknehmen'}
         </a>
-        <a href={`/einsatzplanung/${randomUUID()}?mitarbeiter=${id}&zurueck=${encodeURIComponent(base)}`}>
-          <Icon name="calendar" size={15} /> Einsatz planen
+      ) : (
+        <a class="btn sec danger-t" href={`${base}#austritt`}>
+          Austritt
         </a>
-        <a href={`${base}/dokumente`}>
-          <Icon name="file" size={15} /> Dokument erstellen …
-        </a>
-        <a href={`/uebergaben/${randomUUID()}?art=kleidung&an=ma&mitarbeiter=${id}`}>
-          <Icon name="clipboard" size={15} /> Übergabe (Kleidung, Gerät …)
-        </a>
-        <a href={`${base}/uebergaben/schluessel`}>
-          <Icon name="key" size={15} /> Schlüssel ausgeben
-        </a>
-        <a href={`${base}/bearbeiten`}>
-          <Icon name="pencil" size={15} /> Stammdaten bearbeiten
-        </a>
-        {canHr && stage !== 'ausgeschieden' && (
-          <>
-            <div class="sep" />
-            <form method="post" action={`${base}/status`} class="stage-form">
-              <label for="hrst">Status ändern</label>
-              <select id="hrst" name="stage" data-autosubmit>
-                {HR_STAGE_SELECTABLE.map((s) => (
-                  <option value={s} selected={s === stage}>
-                    {HR_STAGE[s].label}
-                  </option>
-                ))}
-              </select>
-            </form>
-            <a href={`${base}/abmahnung`}>
-              <Icon name="alert" size={15} /> Abmahnung erstellen
-            </a>
-            <a href={`${base}/ruhend`}>
-              <Icon name="pause" size={15} /> Ruhen eintragen (von–bis)
-            </a>
-            <a href={`${base}#austritt`} class="danger">
-              <Icon name="alert" size={15} /> Austritt erfassen
-            </a>
-            {notStarted && (
-              <form method="post" action={`${base}/nicht-angetreten`}>
-                <button
-                  class="danger"
-                  data-confirm={`${notStarted} ist nicht zur Arbeit erschienen?\n\nAustritt wird zum Eintrittstag erfasst, die Einsätze werden wieder offen. Nur möglich, solange keine Arbeitszeit erfasst ist.`}
-                >
-                  <Icon name="x" size={15} /> Nicht angetreten
-                </button>
-              </form>
-            )}
-          </>
-        )}
-      </div>
-    </details>
+      )}
+      {notStarted && (
+        <form method="post" action={`${base}/nicht-angetreten`} style="display:inline">
+          <button
+            class="btn sec"
+            data-confirm={`${notStarted} ist nicht zur Arbeit erschienen?\n\nAustritt wird zum Eintrittstag erfasst, die Einsätze werden wieder offen. Nur möglich, solange keine Arbeitszeit erfasst ist.`}
+          >
+            Nicht angetreten
+          </button>
+        </form>
+      )}
+    </>
   );
 };
 

@@ -6554,3 +6554,8 @@ Testadresse.
     erstellen“** (speichert und öffnet gleich ein leeres Formular mit demselben Objekt und Datum); Feld „Dauer“ so hoch
     wie die Zeitfelder. Mitarbeiter-Auswahl mit Bildern und „Mitarbeiter benachrichtigen“ aus Blink nicht übernommen
     (Benachrichtigung bei Planänderung läuft schon automatisch per Push).
+- 2026-12-10: **Mitarbeiter-Kopf ohne „Aktionen“** (Ahmed: „unübersichtlich“): Menü „Aktionen ▾“ und die Auswahl „Status ändern“
+  entfernt. Im Kopf nur noch Knöpfe (Admin/Personal): **Stammdaten bearbeiten**, **Ruhen**, **Austritt** (rot, klappt
+  „Austritt erfassen“ auf) bzw. bei eingetragenem Austritt **Wiedereintritt** (in der Zukunft: „Austritt ändern /
+  zurücknehmen“), „Nicht angetreten“ nur in den ersten 60 Tagen. Zeit/Abwesenheit/Einsatz/Dokumente/Übergaben/Schlüssel
+  über die Reiter, Abmahnung unter Dokumente. Status ergibt sich weiter automatisch (Checkliste, Ruhen, Austritt).

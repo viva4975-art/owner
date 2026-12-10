@@ -415,6 +415,7 @@ html body.nui main form[method="post" i] div.chk>label{margin:0!important;paddin
 
 /* Prüfdurchgang Personal (Ahmed 02.12.) */
 .emp-head-r{flex-wrap:wrap}
+html body .emp-head-r a.btn.danger-t{color:#b42318!important}
 @media (max-width:760px){html body.nui .ent-name h1{font-size:21px}
 html body.nui .ent-acts,html body.nui .emp-head-r{flex-wrap:wrap;max-width:100%}
 html body.nui main table.ts,html body.nui main table.ts-sum{display:block;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}}

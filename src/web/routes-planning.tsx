@@ -1,4 +1,5 @@
 import { EmployeePlanList, type PlanRowLite, type SiteLite } from './pages-employee-calendar.js';
+import { AbsenceKindPicker } from './absence-kind-picker.js';
 import { safeReturn } from './routes-planning-board.js';
 import { canAccess } from './permissions.js';
 import { randomUUID } from 'node:crypto';
@@ -484,14 +485,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
             </select>
           </div>
         )}
-        <div>
-          <label for="kind">Art</label>
-          <select id="kind" name="kind">
-            {(Object.keys(ABSENCE_LABEL) as AbsenceKind[]).map((k) => (
-              <option value={k}>{ABSENCE_LABEL[k]}</option>
-            ))}
-          </select>
-        </div>
+        <AbsenceKindPicker />
         <div>
           <label for="start">von</label>
           <input id="start" type="date" name="start" required />
@@ -1402,16 +1396,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
           <input type="hidden" name="version" value={String(a.version)} />
           <input type="hidden" name="zurueck" value={ret} />
           <div class="grid">
-            <div>
-              <label for="kind">Art</label>
-              <select id="kind" name="kind" disabled={!editable}>
-                {(Object.keys(ABSENCE_LABEL) as AbsenceKind[]).map((k) => (
-                  <option value={k} selected={k === a.kind}>
-                    {ABSENCE_LABEL[k]}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <AbsenceKindPicker value={a.kind} disabled={!editable} />
             <div>
               <label for="start">von</label>
               <input id="start" type="date" name="start" value={a.start_date} required disabled={!editable} />

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { AbsenceKindPicker } from './absence-kind-picker.js';
 import type { Context } from 'hono';
 import type { Child } from 'hono/jsx';
 import { todayBerlin } from '../domain/invoice/calc.js';
@@ -397,14 +398,7 @@ export function registerQmTeamRoutes({ app, deps }: Ctx) {
               </option>
             ))}
           </select>
-          <label>Art</label>
-          <div class="tm-kinds">
-            {(Object.keys(ABSENCE_LABEL) as AbsenceKind[]).map((k) => (
-              <label>
-                <input type="radio" name="kind" value={k} required /> {ABSENCE_LABEL[k]}
-              </label>
-            ))}
-          </div>
+          <AbsenceKindPicker />
           <label for="von">von</label>
           <input id="von" name="start" type="date" value={today} required />
           <label for="bis">bis</label>

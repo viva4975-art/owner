@@ -1,3 +1,5 @@
+import { AKP_CSS } from './absence-kind-picker.js';
+
 /**
  * Flüssige Bedienung (Ahmed 10.12.: „so schön und smooth, alles öffnet sich viel flüssiger“).
  * Nur Übergänge und Feinheiten – keine Änderung an Aufbau, Rechten oder Daten. Gilt nach allen anderen Stilen.
@@ -68,6 +70,7 @@ tbody tr{transition:background-color .12s ease}
 .pb-ev.absent{background:#fdf1f1!important;color:#8f2a2a!important;box-shadow:inset 3px 0 0 #d64545,inset 0 0 0 1px #f2d2d2!important}
 .pb-legend .pb-ev:hover{transform:none}
 
+${AKP_CSS}
 @media (prefers-reduced-motion:reduce){
   @view-transition{navigation:none}
   *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}

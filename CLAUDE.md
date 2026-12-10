@@ -6541,3 +6541,16 @@ Testadresse.
   Aufklapper und Meldungen blenden weich ein; Knöpfe/Felder mit sanften Übergängen. **Planungstafel**: Einsätze als
   Kärtchen – Zeit „05:00 → 07:30“ und Stunden oben, Objekt fett, farbige Kante links (geplant grau, Zeit erfasst
   Bordeaux, Vertretung gestrichelt, abwesend rot). „Bewegung reduzieren“ schaltet alles ab. Nur Darstellung.
+- 2026-12-10: **Knöpfe statt Auswahllisten, Urlaubskalender und „Einsatz erstellen“ wie Blink** (Ahmed, Bilder):
+  - **Abwesenheit:** Art als Knöpfe mit Farbpunkt (Urlaub, Krank, Kind krank, Unbezahlt frei, Sonstiges;
+    `AbsenceKindPicker`, echte Radio-Felder) – Erfassen, Ändern, App der Objektleitung.
+  - **Überall:** In Eingabeformularen (POST) werden Auswahllisten mit 2–5 kurzen Einträgen automatisch zu einer
+    Knopfgruppe (`chipSel` in `client.ts`, z. B. Anrede, Beschäftigungsart, Kundenstatus, Wiederholung). Das echte Feld
+    bleibt unsichtbar darunter (Pflichtfeld-Prüfung, abhängige Felder, Speichern unverändert). Nicht in Tabellen, nicht in
+    Filterleisten; ausnehmen mit `data-nochips`.
+  - **Urlaubskalender:** Kopfzeile mit Kalenderwochen, Namenskreis + Beschäftigungsart/Personalnr., farbige runde
+    Balken mit Art und Zeitraum („Urlaub 14.12. → 18.12.“), beantragt hell mit gestricheltem Rand, Wochenende heller.
+  - **Einsatz erstellen** (bisher „Termin oder Terminserie planen“): Knopf „Erstellen“ und neu **„Weiteren Einsatz
+    erstellen“** (speichert und öffnet gleich ein leeres Formular mit demselben Objekt und Datum); Feld „Dauer“ so hoch
+    wie die Zeitfelder. Mitarbeiter-Auswahl mit Bildern und „Mitarbeiter benachrichtigen“ aus Blink nicht übernommen
+    (Benachrichtigung bei Planänderung läuft schon automatisch per Push).

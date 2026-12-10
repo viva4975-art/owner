@@ -1,4 +1,6 @@
 import { EmployeePlanList, type PlanRowLite, type SiteLite } from './pages-employee-calendar.js';
+import { EMPLOYMENT_TYPES } from '../services/employees.js';
+import { isoWeekOf } from '../domain/invoice/calc.js';
 import { AbsenceKindPicker } from './absence-kind-picker.js';
 import { safeReturn } from './routes-planning-board.js';
 import { canAccess } from './permissions.js';
@@ -99,9 +101,67 @@ ${absenceCss(
   (k) => `.uk-${k}`,
   (c) => `background:${c.solid}`,
 )}
+/* Darstellung wie Blink (Ahmed 10.12.): Wochen-Kopfzeile, Namenskreise, Balken mit Art und Zeitraum. */
+table.uk{width:auto;font-size:12.5px}
+table.uk th,table.uk td{height:46px;min-width:40px;width:40px;max-width:40px;border-bottom:1px solid #ececf0}
+table.uk td+td,table.uk th+th{border-left:1px solid #f1f1f4}
+table.uk thead tr.uk-kw th{height:26px;font-size:12.5px;font-weight:600;color:#7d1435;background:#fff!important;border-bottom:0;border-left:1px solid #e4e4e8}
+table.uk thead tr.uk-days th{top:26px;height:36px;background:#fff;font-size:13px;color:#1d1d1f}
+table.uk thead tr.uk-days th span{font-size:10.5px;color:#8a8a90}
+table.uk thead tr.uk-days th.off{background:#f4f4f6}
+table.uk thead .uk-name{vertical-align:middle;font-size:12.5px;color:#55555a;font-weight:600;width:auto;max-width:none}
+table.uk .uk-name{min-width:220px;width:220px;max-width:220px;padding:0 12px!important}
+.uk-nc{display:flex;align-items:center;gap:10px;min-width:0}
+table.uk td.off{background:#f6f6f8}
+table.uk td.r,table.uk th.r{width:auto;max-width:none}
+.uk-av{width:30px;height:30px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:#f3e6eb;color:#7d1435;font-size:11.5px;font-weight:700;text-transform:uppercase}
+.uk-nm{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.uk-nm a{font-weight:600;color:#1d1d1f;overflow:hidden;text-overflow:ellipsis}
+.uk-sub{font-size:11.5px;color:#8a8a90;overflow:hidden;text-overflow:ellipsis}
+table.uk td:not(.uk-name){position:relative;overflow:visible}
+.uk-b{height:36px;margin:0 0 0 -1px;border-radius:0}
+.uk-b.s{margin-left:4px;border-top-left-radius:7px;border-bottom-left-radius:7px}
+.uk-b.e{margin-right:4px;border-top-right-radius:7px;border-bottom-right-radius:7px}
+.uk-b.o{opacity:1;background-image:linear-gradient(rgba(255,255,255,.42),rgba(255,255,255,.42))}
+.uk-b.req{opacity:1;background-image:none;border-top:1.5px dashed currentColor;border-bottom:1.5px dashed currentColor;box-sizing:border-box}
+.uk-b.req.s{border-left:1.5px dashed currentColor}.uk-b.req.e{border-right:1.5px dashed currentColor}
+.uk-lbl{position:absolute;z-index:1;left:7px;text-overflow:ellipsis;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;text-align:left;white-space:nowrap;overflow:hidden;pointer-events:none;color:#fff;font-weight:400}
+.uk-lbl b,.uk-lbl span{max-width:100%;overflow:hidden;text-overflow:ellipsis}.uk-lbl b{font-size:11.5px;font-weight:600}.uk-lbl span{font-size:10.5px;opacity:.95}
+${absenceCss(
+  (k) => `.uk-b.req.uk-${k}`,
+  (c) => `color:${c.ink};background:${c.tint}!important`,
+)}
+.uk-b.req .uk-lbl{color:inherit}
+html body main .uk-wrap table.uk tbody tr td.uk-name{z-index:6!important;background:#fff!important;background-color:#fff!important}table.uk thead th{z-index:4}table.uk thead .uk-name{z-index:5}
 @media (max-width:760px){.uk-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.uk-legend{margin-left:0}
 table.uk .uk-name{min-width:130px;max-width:130px;overflow:hidden;text-overflow:ellipsis}}
 `;
+
+/** Beschriftung im Balken: ab 3 Tagen Art + Zeitraum, sonst nur die Art (gekürzt). */
+const BarLabel = (p: { n: number; kind: string; req: boolean; from: string; to: string }) => {
+  const short = (d: string) => `${d.slice(8)}.${d.slice(5, 7)}.`;
+  return (
+    <span class="uk-lbl" style={`width:${p.n * 40 - 12}px`}>
+      <b>
+        {p.kind}
+        {p.req && p.n >= 4 ? ' · beantragt' : ''}
+      </b>
+      {p.n >= 3 && <span>{p.from === p.to ? short(p.from) : `${short(p.from)} → ${short(p.to)}`}</span>}
+    </span>
+  );
+};
+
+/** Kalenderwochen über den Tagen (Kopfzeile des Urlaubskalenders). */
+function kwGroups(days: string[]): { week: number; n: number }[] {
+  const out: { week: number; n: number }[] = [];
+  for (const d of days) {
+    const w = isoWeekOf(d).week;
+    const last = out[out.length - 1];
+    if (last && last.week === w) last.n++;
+    else out.push({ week: w, n: 1 });
+  }
+  return out;
+}
 
 const ABS_CODE: Record<AbsenceKind, string> = {
   urlaub: 'U',
@@ -1113,8 +1173,16 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
             <div class="uk-wrap">
               <table class="uk" data-nostick>
                 <thead>
-                  <tr>
-                    <th class="uk-name">Mitarbeiter</th>
+                  <tr class="uk-kw">
+                    <th class="uk-name" rowspan={2}>
+                      Mitarbeiter
+                    </th>
+                    {kwGroups(viewDays).map((g) => (
+                      <th colspan={g.n}>KW {g.week}</th>
+                    ))}
+                    <th class="r" colspan={2} />
+                  </tr>
+                  <tr class="uk-days">
                     {viewDays.map((x) => (
                       <th
                         class={`${off(x) ? 'off' : ''}${x === today ? ' today' : ''}`}
@@ -1170,10 +1238,19 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
                     return (
                       <tr>
                         <td class="uk-name">
-                          <a href={`/urlaub/person/${e.id}`}>
-                            {e.last_name}, {e.first_name}
-                          </a>
-                          <span class="mut small"> {e.personnel_no}</span>
+                          <div class="uk-nc">
+                            <span class="uk-av" aria-hidden="true">
+                              {(e.first_name[0] ?? '') + (e.last_name[0] ?? '')}
+                            </span>
+                            <span class="uk-nm">
+                              <a href={`/urlaub/person/${e.id}`}>
+                                {e.first_name} {e.last_name}
+                              </a>
+                              <span class="uk-sub">
+                                {EMPLOYMENT_TYPES[e.employment_type] ?? ''} · {e.personnel_no}
+                              </span>
+                            </span>
+                          </div>
                         </td>
                         {viewDays.map((x) => {
                           const a = cell(e.id, x);
@@ -1194,7 +1271,15 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
                                   href={`/urlaub/${a.id}/bearbeiten?zurueck=${encodeURIComponent(`/urlaub/kalender?${qsOf(d)}`)}`}
                                   class={`uk-b uk-${a.kind}${a.status === 'beantragt' ? ' req' : ''}${startBar ? ' s' : ''}${endBar ? ' e' : ''}${o ? ' o' : ''}`}
                                 >
-                                  {startBar && !o ? ABS_CODE[a.kind] : ''}
+                                  {startBar && (
+                                    <BarLabel
+                                      n={viewDays.filter((v) => v >= x && v <= a.end_date).length}
+                                      kind={ABSENCE_LABEL[a.kind]}
+                                      req={a.status === 'beantragt'}
+                                      from={a.start_date}
+                                      to={a.end_date}
+                                    />
+                                  )}
                                 </a>
                               )}
                             </td>

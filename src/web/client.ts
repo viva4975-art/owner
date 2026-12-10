@@ -492,7 +492,66 @@ export const CLIENT_JS = String.raw`
   window.addEventListener('scroll', function (e) { if (openBox && openBox.place && !(e.target && e.target.closest && e.target.closest('.cbx-pop'))) openBox.place(); }, true);
   window.addEventListener('resize', function () { if (openBox && openBox.place) openBox.place(); });
   document.addEventListener('mousedown', function (e) { if (openBox && !openBox.wrap.contains(e.target)) closeOpen(); });
+  /*
+   * Kleine Auswahllisten als Knöpfe (Ahmed 10.12.: „möglichst vieles mit solchen Knöpfen“): in Eingabeformularen (POST)
+   * werden Listen mit 2–5 kurzen Einträgen zu einer Knopfgruppe. Das echte Feld bleibt (unsichtbar) und bekommt den Wert –
+   * Formulare, Pflichtfeld-Prüfung und abhängige Felder (change) bleiben gleich. Ausnehmen mit data-nochips.
+   */
+  function chipSel(sel) {
+    if (sel.dataset.chips || sel.multiple || sel.size > 1 || sel.closest('template,table,[data-nochips]') || sel.hasAttribute('data-nochips') || sel.hasAttribute('data-combo')) return;
+    var f = sel.form;
+    if (!f || (f.getAttribute('method') || '').toLowerCase() !== 'post') return;
+    if (sel.querySelector('optgroup')) return;
+    var opts = Array.prototype.filter.call(sel.options, function (o) { return o.value !== '' || !/^\s*[–-]/.test(o.text); });
+    if (opts.length < 2 || opts.length > 5) return;
+    var total = 0;
+    for (var i = 0; i < opts.length; i++) { var t = opts[i].text.trim(); if (t.length > 24) return; total += t.length; }
+    if (total > 80) return;
+    sel.dataset.chips = '1';
+    var box = document.createElement('div');
+    box.className = 'chipsel';
+    box.setAttribute('role', 'radiogroup');
+    var lab = sel.id && document.querySelector('label[for="' + sel.id + '"]');
+    if (lab) box.setAttribute('aria-label', lab.textContent.trim());
+    var btns = opts.map(function (o) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip-b';
+      b.textContent = o.text.trim();
+      b.setAttribute('role', 'radio');
+      b.addEventListener('click', function () {
+        if (sel.options[sel.selectedIndex] === o) return;
+        o.selected = true;
+        sel.dispatchEvent(new Event('input', { bubbles: true }));
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        sync();
+      });
+      box.appendChild(b);
+      return b;
+    });
+    function sync() {
+      var cur = sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+      btns.forEach(function (b, i) {
+        var on = !!cur && cur === opts[i];
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.classList.toggle('on', on);
+        b.disabled = sel.disabled || opts[i].disabled;
+      });
+    }
+    sel.addEventListener('change', sync);
+    sel._chipSync = sync;
+    sel.classList.add('chipsel-native');
+    sel.tabIndex = -1;
+    sel.parentNode.insertBefore(box, sel.nextSibling);
+    sync();
+  }
+  function chipsAll(root) { Array.prototype.forEach.call((root || document).querySelectorAll('select'), chipSel); }
+  chipsAll();
+  window.addEventListener('pageshow', function () { Array.prototype.forEach.call(document.querySelectorAll('select[data-chips]'), function (s) { if (s._chipSync) s._chipSync(); }); });
+  setTimeout(function () { Array.prototype.forEach.call(document.querySelectorAll('select[data-chips]'), function (s) { if (s._chipSync) s._chipSync(); }); }, 0);
+
   function combo(sel) {
+    if (sel.dataset.chips) return;
     if (sel.multiple || sel.dataset.combo === 'done' || sel.hasAttribute('data-nosearch') || sel.closest('[data-nosearch]') || sel.closest('template')) return;
     if (sel.options.length < 8 && !sel.hasAttribute('data-combo')) return;
     sel.dataset.combo = 'done';
@@ -737,7 +796,7 @@ export const CLIENT_JS = String.raw`
   window.addEventListener('pageshow', function () { Array.prototype.forEach.call(document.querySelectorAll('select.cbx-native'), function (s) { if (s._cbLabel) s._cbLabel(); }); });
   // nachträglich eingefügte Auswahlfelder (z. B. „Weiteren Mitarbeiter hinzufügen“)
   new MutationObserver(function (ms) {
-    ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) { if (n.tagName === 'SELECT') combo(n); else { monthAll(n); comboAll(n); } } }); });
+    ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) { if (n.tagName === 'SELECT') { chipSel(n); combo(n); } else { monthAll(n); chipsAll(n); comboAll(n); } } }); });
   }).observe(document.body, { childList: true, subtree: true });
 
   // ---- Tabellen sortieren: Klick auf die Spaltenüberschrift (auf/ab), wie Fortytools (Ahmed 07.10.) ----

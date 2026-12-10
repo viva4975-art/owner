@@ -71,6 +71,17 @@ tbody tr{transition:background-color .12s ease}
 .pb-legend .pb-ev:hover{transform:none}
 
 ${AKP_CSS}
+/* Einsatz erstellen: Feld „Dauer“ so hoch wie die Zeitfelder daneben. */
+body.nui .tp-grid .tp-dur{height:30px;font-size:13px}
+/* Kleine Auswahllisten als Knöpfe (client.ts chipSel) – gleiche Optik wie die Abwesenheitsarten. */
+select.chipsel-native{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;margin:0!important}
+.chipsel{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.chipsel .chip-b{display:inline-flex;align-items:center;min-height:32px;padding:5px 13px;border:1px solid #dcdce1;border-radius:9px;background:#fff;color:#1d1d1f;font:inherit;font-size:13px;font-weight:500;cursor:pointer;box-shadow:none;transition:border-color .15s,box-shadow .15s,background-color .15s}
+.chipsel .chip-b:hover:not(:disabled){border-color:#b9b9c0;background:#fff}
+.chipsel .chip-b.on{border-color:#7d1435;background:#fbf4f6;color:#5a1229;box-shadow:0 0 0 3px rgba(125,20,53,.12)}
+.chipsel .chip-b:disabled{opacity:.5;cursor:default}
+.chipsel .chip-b:focus-visible{outline:2px solid #7d1435;outline-offset:2px}
+.chipsel .chip-b:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){
   @view-transition{navigation:none}
   *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}

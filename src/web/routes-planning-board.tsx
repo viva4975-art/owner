@@ -677,7 +677,7 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
     const hours = (Number(v.breakMinutes) / 60).toLocaleString('de-DE', { maximumFractionDigits: 2 });
     return page(
       c,
-      series ? 'Terminserie ändern' : 'Termin oder Terminserie planen',
+      series ? 'Terminserie ändern' : 'Einsatz erstellen',
       'disposition',
       <div class="portal">
         <div class="page-head">
@@ -689,7 +689,7 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
               <a href={ret} class="x" aria-label="schließen">
                 ✕
               </a>{' '}
-              {series ? 'Terminserie ändern' : 'Termin oder Terminserie planen'}
+              {series ? 'Terminserie ändern' : 'Einsatz erstellen'}
             </h1>
           </div>
         </div>
@@ -986,7 +986,12 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
                 </span>
               </span>
             )}
-            <button class="btn">{series ? 'Speichern' : 'Planung erstellen'}</button>
+            <button class="btn">{series ? 'Speichern' : 'Erstellen'}</button>
+            {!series && (
+              <button class="btn sec" name="weiter" value="1" data-noback>
+                Weiteren Einsatz erstellen
+              </button>
+            )}
             <a class="btn sec" href={ret} style="margin-left:auto">
               Abbrechen
             </a>
@@ -1120,8 +1125,14 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
       for (const e of early)
         notes.push(`Achtung: ${e.name} tritt erst am ${dateDe(e.entry_date)} ein – vorher keine Einsätze.`);
     }
+    const msg = [old ? 'Terminserie gespeichert.' : 'Einsatz erstellt.', ...notes].join(' ');
+    // „Weiteren Einsatz erstellen“: gleich ein neues, leeres Formular mit demselben Objekt und Datum
+    if (!old && one('weiter') === '1') {
+      const qs = new URLSearchParams({ objekt: one('site_id'), datum: one('valid_from'), zurueck: ret });
+      return back(c, `/einsatzplanung/${randomUUID()}?${qs}`, { ok: msg });
+    }
     return back(c, ret !== '/einsatzplanung' ? ret : `/einsatzplanung?datum=${one('valid_from')}`, {
-      ok: [old ? 'Terminserie gespeichert.' : 'Planung erstellt.', ...notes].join(' '),
+      ok: msg,
     });
   });
 }

@@ -20,9 +20,6 @@ export const EmployeeActions: FC<{
   if (!canHr) return null;
   return (
     <>
-      <a class="btn sec" href={`${base}/bearbeiten`}>
-        <Icon name="pencil" size={15} /> Stammdaten bearbeiten
-      </a>
       {!exitDate && (
         <a class="btn sec" href={`${base}/ruhend`}>
           <Icon name="pause" size={15} /> Ruhen
@@ -49,6 +46,9 @@ export const EmployeeActions: FC<{
           </button>
         </form>
       )}
+      <a class="btn" href={`${base}/bearbeiten`}>
+        <Icon name="pencil" size={15} /> Stammdaten bearbeiten
+      </a>
     </>
   );
 };

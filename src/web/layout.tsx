@@ -1,4 +1,5 @@
 import { NUI_CSS } from './nui-css.js';
+import { SMOOTH_CSS } from './smooth-css.js';
 import type { Child, FC } from 'hono/jsx';
 import { GLASS_CSS, GLASS_HEAD_JS } from './glass-css.js';
 import { formatEuro, type Cents } from '../domain/money/money.js';
@@ -2042,17 +2043,17 @@ function want(u){return RE.test(u.pathname+u.search)&&!/^\\/(qm|m|app)(\\/|$)/.t
 var ov=null,fr=null,loads=0,start='';
 function close(go){if(!ov)return;var cw=null;try{cw=fr.contentWindow}catch(e){}
 if(go!=='force'&&cw&&cw.vdDirty&&cw.vdDirty()&&!confirm('Ungespeicherte Änderungen verwerfen?'))return;
-var sub=loads>1;ov.remove();ov=null;fr=null;document.documentElement.classList.remove('dlg-open');
+var sub=loads>1;var o=ov;ov=null;fr=null;document.documentElement.classList.remove('dlg-open');var nav=(typeof go==='string'&&go!=='force')||sub;if(nav)o.remove();else{o.classList.add('closing');setTimeout(function(){o.remove()},170)}
 if(typeof go==='string'&&go!=='force'){var u=new URL(go,location.href);var pp=location.pathname.replace(/\\/+$/,'');var deep=pp.split('/').length>=3&&(u.pathname===pp||u.pathname.indexOf(pp+'/')===0);if(deep||u.pathname+u.search===location.pathname+location.search)location.reload();else location.href=u.href}
 else if(sub)location.reload()}
 window.vdDlgClose=close;
 function open(href){if(ov)return;loads=0;start=new URL(href,location.href).pathname;
-ov=document.createElement('div');ov.className='vdlg-ov';var su=new URL(href,location.href);var big=BIG.test(start)||(start==='/neu'&&/typ=(rechnung|angebot|arbeitsschein|auftrag|einzelauftrag|bestellung)/.test(su.search));ov.innerHTML='<div class="vdlg'+(big?' big':'')+'" role="dialog" aria-modal="true"><button type="button" class="vdlg-x" aria-label="Schließen">×</button><iframe data-vd-dlg="'+(big?'breit':'schmal')+'" title="Eingabe"></iframe></div>';
+ov=document.createElement('div');ov.className='vdlg-ov';var su=new URL(href,location.href);var big=BIG.test(start)||(start==='/neu'&&/typ=(rechnung|angebot|arbeitsschein|auftrag|einzelauftrag|bestellung)/.test(su.search));ov.innerHTML='<div class="vdlg loading'+(big?' big':'')+'" role="dialog" aria-modal="true"><button type="button" class="vdlg-x" aria-label="Schließen">×</button><div class="vdlg-sk" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><iframe data-vd-dlg="'+(big?'breit':'schmal')+'" title="Eingabe"></iframe></div>';
 fr=ov.querySelector('iframe');ov.querySelector('.vdlg-x').onclick=function(){close()};
 ov.addEventListener('mousedown',function(e){if(e.target===ov)close()});
 fr.addEventListener('load',function(){loads++;var w,u;try{w=fr.contentWindow;u=new URL(w.location.href)}catch(e){return}
 if(!want(u)){close(u.href);return}
-try{var d=w.document;var h=d.querySelector('.pagehead h1,h1');if(h)ov.querySelector('.vdlg').setAttribute('aria-label',h.textContent);
+try{var d=w.document;ov.querySelector('.vdlg').classList.remove('loading');var h=d.querySelector('.pagehead h1,h1');if(h)ov.querySelector('.vdlg').setAttribute('aria-label',h.textContent);
 d.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
 d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a');if(!a)return;
 if(a.matches('.crumb-back,[data-dlg-close]')||/^\\s*(Abbrechen|Zurück)\\s*$/.test(a.textContent||'')){e.preventDefault();close()}},true);
@@ -2063,6 +2064,36 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ov)close()}
 document.addEventListener('click',function(e){if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
 var a=e.target.closest&&e.target.closest('a[href]');if(!a||a.target||a.hasAttribute('download')||a.closest('[data-nodlg]')||a.origin!==location.origin)return;
 var u=new URL(a.href);if(!want(u))return;e.preventDefault();var dd=a.closest('details[open]');if(dd)dd.open=false;open(a.href)});})();`;
+
+/**
+ * Seiten vorab laden, sobald der Mauszeiger kurz auf einem Link ruht bzw. der Finger ihn berührt (Chrome/Edge):
+ * Klick öffnet die Seite dann fast ohne Wartezeit. Nur eigene Seiten, keine Downloads, keine Links mit Wirkung beim
+ * Aufruf (Darstellung umschalten, Abmelden, Dateien, Prüfungen).
+ */
+const PREFETCH_RULES = JSON.stringify({
+  prefetch: [
+    {
+      where: {
+        and: [
+          { href_matches: '/*' },
+          { not: { href_matches: '/*\\.:ext' } },
+          { not: { href_matches: '/(dateien|design|static|app|m|qm|kalender)/*' } },
+          {
+            not: {
+              selector_matches:
+                'a[href*="kosit"],a[href*="pruefen"],a[href*="download"],a[href*="export"],a[href*="abrufen"],a[href*="?pc="],a[href*="wahl="]',
+            },
+          },
+          { not: { selector_matches: '[download],[target],[data-noprefetch],[data-confirm],.nodlg' } },
+        ],
+      },
+      eagerness: 'moderate',
+    },
+  ],
+});
+
+/** Nicht in automatischen Browser-Tests (die melden sich per Kopfzeile an, die beim Vorabladen fehlt) und nicht im Fenster. */
+const PREFETCH_JS = `(function(){try{if(navigator.webdriver||window.frameElement||!HTMLScriptElement.supports||!HTMLScriptElement.supports('speculationrules'))return;var s=document.createElement('script');s.type='speculationrules';s.textContent=${JSON.stringify(PREFETCH_RULES)};document.head.appendChild(s)}catch(e){}})();`;
 
 /** Eingabe-Fenster (DLG_JS): Hülle auf der Seite und schlanke Seite im iframe. */
 const DLG_CSS = `
@@ -2221,7 +2252,8 @@ export const Layout: FC<{
         />
         <script dangerouslySetInnerHTML={{ __html: GLASS_HEAD_JS }} />
         <script dangerouslySetInnerHTML={{ __html: NSIDE_HEAD_JS }} />
-        <style dangerouslySetInnerHTML={{ __html: CSS + GLASS_CSS + NUI_CSS + DLG_CSS }} />
+        <style dangerouslySetInnerHTML={{ __html: CSS + GLASS_CSS + NUI_CSS + DLG_CSS + SMOOTH_CSS }} />
+        <script dangerouslySetInnerHTML={{ __html: PREFETCH_JS }} />
       </head>
       {app ? (
         <body class="appmode shellbar">

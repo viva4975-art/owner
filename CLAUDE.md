@@ -6531,3 +6531,13 @@ Testadresse.
   (aktuelle Fassung) mit Anlagen (PDF/JPG/PNG, nur neuester Stundennachweis), nach Rechnungsdatum, Prüfsumme je Datei;
   Rechnungen vor der Umstellung aus den Daten gesetzt; nicht einfügbare Anlagen (z. B. Word) werden übersprungen.
   Filter (Kunde, Objekt, Suche) gelten auch für beide ZIP-Knöpfe; Dateiname mit „Kunde-<Nr.>“ bzw. „Objekt-<Nr.>“.
+- 2026-12-10: **Flüssigere Bedienung** (Ahmed, Bilder Blink: „so schön und smooth, alles öffnet sich viel flüssiger“),
+  `src/web/smooth-css.ts` (gilt nach allen Stilen): **Eingabefenster** gleitet mit Hintergrund-Blende auf, zeigt bis zum
+  Laden graue Platzhalter-Balken, Inhalt blendet fertig ein, Höhe passt sich weich an, Schließen blendet aus; im Fenster
+  Titelzeile oben fest mit Linie und × (wie Blink), Knopfleiste unten weiß. **Seitenwechsel** mit kurzem Überblenden
+  (View Transitions, Chrome/Edge, Safari ab 18.2), Kopfzeile und Menü bleiben stehen. **Vorabladen**: ruht der Zeiger kurz
+  auf einem Link, lädt Chrome/Edge die Seite schon (Speculation Rules, `PREFETCH_JS` in `layout.tsx`; ohne Downloads,
+  Dateien, Prüfungen, Darstellung umschalten, Apps; nicht in automatischen Browser-Tests). Menüs, Auswahllisten,
+  Aufklapper und Meldungen blenden weich ein; Knöpfe/Felder mit sanften Übergängen. **Planungstafel**: Einsätze als
+  Kärtchen – Zeit „05:00 → 07:30“ und Stunden oben, Objekt fett, farbige Kante links (geplant grau, Zeit erfasst
+  Bordeaux, Vertretung gestrichelt, abwesend rot). „Bewegung reduzieren“ schaltet alles ab. Nur Darstellung.

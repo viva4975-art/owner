@@ -118,11 +118,14 @@ const Block: FC<{
         : { draggable: 'true', 'data-dnd': `${s.plan.id}|${s.date}|${s.plan.employee_id ?? ''}` })}
       title={`${data.site} · ${data.time} · ${status}${s.plan.note ? ` · ${s.plan.note}` : ''}`}
     >
-      <span class="t">{s.plan.site_name}</span>
-      <span class="m">
-        {s.plan.start_time}
-        {compact ? '' : `–${s.plan.end_time} · ${hm(s.minutes)}h`}
+      <span class="pb-tp">
+        <span>
+          {s.plan.start_time}
+          {compact ? '' : ` → ${s.plan.end_time}`}
+        </span>
+        {!compact && <span class="h">{hm(s.minutes)}h</span>}
       </span>
+      <span class="t">{s.plan.site_name}</span>
       {!compact && (site?.city || site?.street) && <span class="m a">{site.street ?? site.city}</span>}
       {!compact && open && s.plan.note && <span class="m a">{s.plan.note}</span>}
     </a>

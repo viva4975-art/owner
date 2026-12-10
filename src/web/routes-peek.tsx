@@ -117,7 +117,7 @@ export function registerPeekRoutes(ctx: Ctx) {
           >
             Einsatz planen
           </a>
-          <a class="btn sec" href={`${base}/abwesenheiten#erfassen`}>
+          <a class="btn sec" href={`/urlaub/neu?mitarbeiter=${e.id}&zurueck=${encodeURIComponent(base)}`}>
             Abwesenheit
           </a>
           {canHr && (

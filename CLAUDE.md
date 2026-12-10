@@ -6565,3 +6565,16 @@ Testadresse.
   Tätigkeit oben, große Fläche, Linie, darunter Name des Kunden; Android dreht ins Querformat (Vollbild), iPhone zeigt
   „Handy quer halten“. Nach dem Unterschreiben dieselbe Ansicht mit unterschriebenem PDF, Schild „Erledigt“ und
   Unterschrift + Name + Zeitpunkt unten (`/m/arbeitsscheine/:id/unterschrift.png`). Speichern unverändert (`signWorkReport`).
+- 2026-12-10: **Listen mit Seitenfenster** (Ahmed: Variante B): Mitarbeiter, Kunden, Objekte als schlanke Zeilen
+  (Initialen, Name + Nummer, zwei Spalten, rechts Status bzw. offener Betrag). Mitarbeiter: Status nur Aktiv/In
+  Einstellung/Ausgeschieden …, keine Abwesenheiten/Objekte. Kunden: ohne Rechnungsformat, Status nur wenn nicht „Kunde“.
+  Klick auf eine Zeile öffnet rechts ein Fenster mit Kurzansicht (`/personal|kunden|objekte/:id/kurz`,
+  `routes-peek.tsx`, Stil/Skript `peek-assets.ts`): Kontakt, Eckdaten, Hinweise, Ansprechpartner/Objekte, Knöpfe
+  (Öffnen, Anrufen, Einsatz planen, Abwesenheit …). Strg/Cmd-Klick öffnet die volle Seite, Esc/Klick daneben schließt.
+  Rechte wie die Seiten (Objektleitung nur eigene Objekte, Geburtsdatum/Anschrift nur Admin/Personal).
+- 2026-12-10: **Abwesenheit erstellen im Fenster wie Blink**: Knopf „+ Abwesenheit erstellen“ (Urlaub & Abwesenheiten,
+  Mitarbeiter → Urlaub & Krank, Seitenfenster) öffnet `/urlaub/neu` im Eingabefenster: Abschnitte Wer / Art (Knöpfe) /
+  Zeitraum / Stunden / Kommentar mit Erklärung links. **Zeitraum als Kalender** („Erster Tag → Letzter Tag“, erster Klick
+  Beginn, zweiter Klick Ende, Übernehmen; `DateRangePicker` in `absence-kind-picker.tsx`). Speichern über `/urlaub`
+  (Prüfungen unverändert), danach zurück zur Herkunftsseite. Die bisherigen eingebetteten Formulare entfallen.
+  Knöpfe: „Geister“-Knöpfe sind jetzt weiß mit Rahmen (Hauptaktion Bordeaux, alles andere weiß).

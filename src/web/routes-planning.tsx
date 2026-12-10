@@ -1,7 +1,7 @@
 import { EmployeePlanList, type PlanRowLite, type SiteLite } from './pages-employee-calendar.js';
 import { EMPLOYMENT_TYPES } from '../services/employees.js';
 import { isoWeekOf } from '../domain/invoice/calc.js';
-import { AbsenceKindPicker } from './absence-kind-picker.js';
+import { AbsenceKindPicker, DateRangePicker } from './absence-kind-picker.js';
 import { safeReturn } from './routes-planning-board.js';
 import { canAccess } from './permissions.js';
 import { randomUUID } from 'node:crypto';
@@ -56,7 +56,7 @@ import {
   SiteCalendar,
   calRange,
 } from './pages-site-calendar.js';
-import { PageHead, type Tab, Tabs, dateDe, anz } from './layout.js';
+import { PageHead, type Tab, Tabs, dateDe, anz, initials } from './layout.js';
 import { renderTablePdf } from '../pdf/table.js';
 import { ABSENCE_COLORS, ABSENCE_KINDS, absenceCss, rgb01 } from '../domain/time/absence-colors.js';
 
@@ -519,74 +519,124 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
 
   const HOURS_PREFILL_JS = `(function(){var sel=document.getElementById('employee_id');var w=document.getElementById('hours_weekly'),d=document.getElementById('hours_days');if(!sel||!w||!d)return;sel.addEventListener('change',function(){var o=sel.options[sel.selectedIndex];if(!o)return;var wh=o.getAttribute('data-wh'),dp=o.getAttribute('data-dpw');if(wh)w.value=wh;if(dp){var best=null;for(var i=0;i<d.options.length;i++){if(Number(d.options[i].value)===Number(dp))best=d.options[i].value;}if(best)d.value=best;}});})();`;
 
+  // Abwesenheit erstellen wie Blink (Ahmed 10.12.): Abschnitte mit Erklärung links, Eingabe rechts; öffnet im Fenster
   const AbsenceForm: FC<{
     employees?: { id: string; name: string; weekly?: string | null; days?: string | null }[];
     employeeId?: string;
+    employeeName?: string;
     action: string;
     sites: Awaited<ReturnType<typeof absenceSites>>;
     weekly?: string | null;
     days?: string | null;
-  }> = ({ employees, employeeId, action, sites, weekly, days }) => (
-    <form method="post" action={action} class="card">
-      <h3>Abwesenheit erfassen</h3>
+    cancel?: string;
+  }> = ({ employees, employeeId, employeeName, action, sites, weekly, days, cancel }) => (
+    <form method="post" action={action} class="bkf">
       <input type="hidden" name="id" value={randomUUID()} />
       {employeeId && <input type="hidden" name="employee_id" value={employeeId} />}
-      <div class="grid">
-        {employees && (
-          <div>
-            <label for="employee_id">Mitarbeiter</label>
-            <select id="employee_id" name="employee_id" required>
+      <section>
+        <div class="bkf-l">
+          <h4>Wer ist abwesend?</h4>
+          <p>Mitarbeiter auswählen.</p>
+        </div>
+        <div class="bkf-r">
+          {employees ? (
+            <select id="employee_id" name="employee_id" required aria-label="Mitarbeiter">
               <option value="">– bitte wählen –</option>
               {employees.map((e) => (
-                <option value={e.id} data-wh={e.weekly ?? ''} data-dpw={e.days ?? ''}>
+                <option
+                  value={e.id}
+                  data-wh={e.weekly ?? ''}
+                  data-dpw={e.days ?? ''}
+                  selected={e.id === employeeId}
+                >
                   {e.name}
                 </option>
               ))}
             </select>
-          </div>
-        )}
-        <AbsenceKindPicker />
-        <div>
-          <label for="start">von</label>
-          <input id="start" type="date" name="start" required />
+          ) : (
+            <div class="bkf-who">
+              <span class="bkf-av">{initials(employeeName ?? '')}</span>
+              {employeeName}
+            </div>
+          )}
         </div>
-        <div>
-          <label for="end">bis</label>
-          <input id="end" type="date" name="end" required />
+      </section>
+      <section>
+        <div class="bkf-l">
+          <h4>Was für eine Abwesenheit?</h4>
+          <p>Bestimmt, ob vom Urlaub abgezogen wird und wie bezahlt wird.</p>
         </div>
-        <div class="chk" style="align-self:end;height:38px">
-          <input type="checkbox" id="half_day" name="half_day" value="1" />
-          <label for="half_day">halber Tag</label>
+        <div class="bkf-r">
+          <AbsenceKindPicker label=" " />
+          <label class="chk" style="margin-top:10px">
+            <input type="checkbox" id="replace_vacation" name="replace_vacation" value="1" /> Bei Krankheit:
+            eingetragenen Urlaub an diesen Tagen durch Krank ersetzen (§ 9 BUrlG)
+          </label>
         </div>
-        <div>
-          <label for="applied_on">Antragsdatum</label>
-          <input id="applied_on" type="date" name="applied_on" value={todayBerlin()} max={todayBerlin()} />
-          <div class="small mut">
-            Tag, an dem der Antrag gestellt bzw. unterschrieben wurde – steht auf dem gedruckten Antrag.
-          </div>
+      </section>
+      <section>
+        <div class="bkf-l">
+          <h4>Zeitraum</h4>
+          <p>Nur Arbeitstage laut Einsatzplanung werden gezählt.</p>
         </div>
-      </div>
-      <div class="chk" style="margin-top:8px">
-        <input type="checkbox" id="replace_vacation" name="replace_vacation" value="1" />
-        <label for="replace_vacation">
-          Bei Krankheit: eingetragenen Urlaub an diesen Tagen durch Krank ersetzen (§ 9 BUrlG)
-        </label>
-      </div>
-      <HoursFields sites={sites} weekly={weekly ?? null} days={days ?? null} />
-      <div style="margin-top:10px">
-        <label for="note">Notiz (z. B. AU liegt vor)</label>
-        <input id="note" name="note" />
-      </div>
-      <p class="small mut">
-        Vom Büro erfasste Abwesenheiten gelten sofort als genehmigt und automatisch für die geplanten Einsätze
-        (geplante Stunden; unbezahlt frei = unbezahlt). Ohne Einsatz (z. B. Urlaubsausgleich nach Ende der
-        Einsätze): „Stunden ohne Einsatz“ ankreuzen. Abweichende Stunden danach unter „Stunden je Einsatz“.
-      </p>
+        <div class="bkf-r">
+          <DateRangePicker />
+          <label class="chk" style="margin-top:10px">
+            <input type="checkbox" id="half_day" name="half_day" value="1" /> halber Tag
+          </label>
+        </div>
+      </section>
+      <section>
+        <div class="bkf-l">
+          <h4>Stunden</h4>
+          <p>Standard: geplante Stunden der Einsätze. Ohne Einsatz hier Wochenstunden angeben.</p>
+        </div>
+        <div class="bkf-r">
+          <HoursFields sites={sites} weekly={weekly ?? null} days={days ?? null} />
+        </div>
+      </section>
+      <section>
+        <div class="bkf-l">
+          <h4>Kommentar</h4>
+          <p>Freiwillig, z. B. „AU liegt vor“.</p>
+        </div>
+        <div class="bkf-r">
+          <textarea id="note" name="note" rows={2} aria-label="Kommentar" placeholder="Kommentar" />
+          <label for="applied_on" style="margin-top:10px">
+            Antragsdatum (steht auf dem gedruckten Antrag)
+          </label>
+          <input
+            id="applied_on"
+            type="date"
+            name="applied_on"
+            value={todayBerlin()}
+            max={todayBerlin()}
+            style="max-width:200px"
+          />
+        </div>
+      </section>
       {employees && <script dangerouslySetInnerHTML={{ __html: HOURS_PREFILL_JS }} />}
-      <div class="formfoot">
-        <button class="btn">Erfassen</button>
+      <div class="formfoot bkf-foot" data-noback>
+        <span class="small mut">Vom Büro erfasst = sofort genehmigt.</span>
+        <span style="flex:1" />
+        {cancel && (
+          <a class="btn sec" href={cancel}>
+            Abbrechen
+          </a>
+        )}
+        <button class="btn">Abwesenheit erstellen</button>
       </div>
     </form>
+  );
+
+  /** Knopf, der „Abwesenheit erstellen“ im Fenster öffnet */
+  const NewAbsenceBtn: FC<{ employeeId?: string; back: string }> = ({ employeeId, back }) => (
+    <a
+      class="btn"
+      href={`/urlaub/neu?${new URLSearchParams({ ...(employeeId ? { mitarbeiter: employeeId } : {}), zurueck: back })}`}
+    >
+      + Abwesenheit erstellen
+    </a>
   );
 
   const AbsenceTable: FC<{ rows: AbsenceRow[]; showEmployee?: boolean; decide?: boolean }> = ({
@@ -745,7 +795,9 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
       'Urlaub & Abwesenheiten',
       'disposition',
       <>
-        <PageHead title="Urlaub & Abwesenheiten" />
+        <PageHead title="Urlaub & Abwesenheiten">
+          <NewAbsenceBtn back={c.req.path} />
+        </PageHead>
         <Tabs tabs={tabs} active={active} />
         {body}
       </>,
@@ -755,30 +807,13 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
   app.get('/urlaub', async (c) => {
     const t0 = todayBerlin();
     const sc = await olScope(c, addDays(t0, -30), addDays(t0, 365));
-    const [open0, emps0] = await Promise.all([
-      listAbsences(sql, { status: ['beantragt'] }),
-      listEmployees(sql, { status: 'aktiv' }),
-    ]);
+    const open0 = await listAbsences(sql, { status: ['beantragt'] });
     const open = open0.filter((a) => inOl(sc, a.employee_id));
-    const emps = emps0.filter((e) => inOl(sc, e.id));
-    const absSites = await absenceSites(c);
     return urlaubShell(
       c,
       'offen',
       <>
         <AbsenceTable rows={open} />
-        <div style="max-width:640px;margin-top:16px">
-          <AbsenceForm
-            employees={emps.map((e) => ({
-              id: e.id,
-              name: `${e.last_name}, ${e.first_name}`,
-              weekly: e.weekly_hours ? String(Number(e.weekly_hours)).replace('.', ',') : null,
-              days: e.days_per_week ?? null,
-            }))}
-            action="/urlaub"
-            sites={absSites}
-          />
-        </div>
       </>,
     );
   });
@@ -1443,6 +1478,47 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
     });
   };
 
+  app.get('/urlaub/neu', async (c) => {
+    const t0 = todayBerlin();
+    const sc = await olScope(c, addDays(t0, -30), addDays(t0, 365));
+    const emps = (await listEmployees(sql, { status: 'aktiv' })).filter((e) => inOl(sc, e.id));
+    const want = c.req.query('mitarbeiter');
+    const fixed = want ? emps.find((e) => e.id === want) : undefined;
+    const raw = c.req.query('zurueck') ?? '';
+    const back =
+      raw.startsWith('/') && !raw.startsWith('//')
+        ? raw
+        : fixed
+          ? `/personal/${fixed.id}/abwesenheiten`
+          : '/urlaub/kalender';
+    const num = (v: unknown) => (v ? String(Number(v)).replace('.', ',') : null);
+    return page(
+      c,
+      'Abwesenheit erstellen',
+      'urlaub',
+      <>
+        <PageHead title="Abwesenheit erstellen" />
+        <AbsenceForm
+          {...(fixed
+            ? { employeeId: fixed.id, employeeName: `${fixed.first_name} ${fixed.last_name}` }
+            : {
+                employees: emps.map((e) => ({
+                  id: e.id,
+                  name: `${e.last_name}, ${e.first_name}`,
+                  weekly: num(e.weekly_hours),
+                  days: e.days_per_week ?? null,
+                })),
+              })}
+          weekly={fixed ? num(fixed.weekly_hours) : null}
+          days={fixed?.days_per_week ?? null}
+          action={`/urlaub?${new URLSearchParams({ _zurueck: back })}`}
+          sites={await absenceSites(c)}
+          cancel={back}
+        />
+      </>,
+    );
+  });
+
   app.post('/urlaub', (c) => createAbsence(c, () => '/urlaub/kalender'));
   // Name anklicken: Büro → Personalakte (Urlaub & Krank), Objektleitung → Kalender (keine Personalakte)
   app.get(`/urlaub/person/:id{${UUID}}`, (c) =>
@@ -1811,13 +1887,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
           <div class="cols">
             <AbsenceTable rows={list} showEmployee={false} />
             <div id="erfassen">
-              <AbsenceForm
-                employeeId={e.id}
-                action={`/personal/${e.id}/abwesenheiten`}
-                sites={absSites}
-                weekly={stamm?.weekly ? String(Number(stamm.weekly)).replace('.', ',') : null}
-                days={stamm?.days ?? null}
-              />
+              <NewAbsenceBtn employeeId={e.id} back={`/personal/${e.id}/abwesenheiten`} />
             </div>
           </div>
           {(canExtra || payouts.length > 0) && (

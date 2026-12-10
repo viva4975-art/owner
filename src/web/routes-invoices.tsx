@@ -78,7 +78,14 @@ import {
   resolveExecutionIds,
 } from '../services/executions.js';
 import { NEW_OPTIONS, PageHead, dateDe, euro, anz } from './layout.js';
-import { archiveMonthZip, archiveTaxZip, archiveYear } from '../services/invoice-archive.js';
+import {
+  archiveMonthZip,
+  archivePrintPdf,
+  archiveTaxZip,
+  archiveYear,
+  type ArchiveSelection,
+} from '../services/invoice-archive.js';
+import { SiteOptions, type SiteOpt } from './site-options.js';
 import { KIND_TITLES } from '../domain/invoice/types.js';
 import { FileArea } from './files.js';
 import { legacyInvoicePage, legacyInvoicePdf } from './routes-legacy-invoices.js';
@@ -130,15 +137,52 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
     return c.redirect(`/rechnungen${u.search}`, 301);
   });
 
+  /** Auswahl aus der Adresse (Jahr, Monat, Basis, Suche, Kunde, Objekt) – für Liste, ZIP und Druck-PDF gleich. */
+  const ID_RE = new RegExp(`^${UUID}$`, 'i');
+  const archiveSel = (c: Context<AppEnv>): ArchiveSelection => {
+    const month = /^\d{4}-\d{2}$/.test(c.req.query('monat') ?? '') ? c.req.query('monat')! : null;
+    const kunde = c.req.query('kunde') ?? '';
+    const objekt = c.req.query('objekt') ?? '';
+    return {
+      year: month ? Number(month.slice(0, 4)) : Number(c.req.query('jahr') ?? todayBerlin().slice(0, 4)),
+      month,
+      by: c.req.query('nach') === 'datum' ? 'datum' : 'leistung',
+      q: c.req.query('q')?.trim() || null,
+      customerId: ID_RE.test(kunde) ? kunde : null,
+      siteId: ID_RE.test(objekt) ? objekt : null,
+      custIds: c.get('scope')?.cust ?? null,
+    };
+  };
+  /** Zusatz für Export-Links: Suche, Kunde, Objekt */
+  const selQs = (o: ArchiveSelection) =>
+    [
+      o.q ? `&q=${encodeURIComponent(o.q)}` : '',
+      o.customerId ? `&kunde=${o.customerId}` : '',
+      o.siteId ? `&objekt=${o.siteId}` : '',
+    ].join('');
+
   const allInvoices = async (c: Context<AppEnv>) => {
-    const year = Number(c.req.query('jahr') ?? todayBerlin().slice(0, 4));
-    const q = c.req.query('q')?.trim() || null;
-    const by = c.req.query('nach') === 'datum' ? 'datum' : 'leistung';
-    const { months, years } = await archiveYear(sql, year, q, by, c.get('scope')?.cust ?? null);
+    const sel = archiveSel(c);
+    const { year, q, by } = sel;
+    const { months, years } = await archiveYear(sql, year, q ?? null, by, sel.custIds ?? null, sel);
     const [range] = await sql<{ prefix: string; next_value: bigint }[]>`
       select prefix, next_value from app.number_ranges where key = 'invoice'`;
+    const custIds = sel.custIds ? [...sel.custIds] : null;
+    const customers = await sql<{ id: string; customer_no: string; name: string }[]>`
+      select c.id, c.customer_no, c.name from app.customers c
+       where not c.is_internal and (${custIds}::uuid[] is null or c.id = any(${custIds}::uuid[]))
+         and (exists (select 1 from app.invoices i where i.customer_id = c.id and i.status = 'issued')
+              or exists (select 1 from app.legacy_invoices l where l.customer_id = c.id))
+       order by c.name`;
+    const sites = await sql<SiteOpt[]>`
+      select s.id, s.site_no, s.name, s.street, s.city, c.name as customer_name
+        from app.sites s join app.customers c on c.id = s.customer_id
+       where not c.is_internal and (${sel.customerId}::uuid is null or s.customer_id = ${sel.customerId})
+         and (${custIds}::uuid[] is null or c.id = any(${custIds}::uuid[]))
+       order by c.name, s.site_no`;
     const qs = (over: Record<string, string>) =>
-      `/rechnungen?${new URLSearchParams({ jahr: String(year), ...(by === 'datum' ? { nach: 'datum' } : {}), ...(q ? { q } : {}), ...over }).toString()}`;
+      `/rechnungen?${new URLSearchParams({ jahr: String(year), ...(by === 'datum' ? { nach: 'datum' } : {}), ...(q ? { q } : {}), ...(sel.customerId ? { kunde: sel.customerId } : {}), ...(sel.siteId ? { objekt: sel.siteId } : {}), ...over }).toString()}`;
+    const ex = selQs(sel);
     if (!years.includes(year)) years.unshift(year);
     return page(
       c,
@@ -166,6 +210,18 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
           </div>
           <input type="hidden" name="jahr" value={String(year)} />
           {by === 'datum' && <input type="hidden" name="nach" value="datum" />}
+          <select name="kunde" data-autosubmit aria-label="Kunde" style="max-width:240px">
+            <option value="">Alle Kunden</option>
+            {customers.map((k) => (
+              <option value={k.id} selected={k.id === sel.customerId}>
+                {k.customer_no} · {k.name}
+              </option>
+            ))}
+          </select>
+          <select name="objekt" data-autosubmit aria-label="Objekt" style="max-width:260px">
+            <option value="">{sel.customerId ? 'Alle Objekte des Kunden' : 'Alle Objekte'}</option>
+            <SiteOptions sites={sites} selected={sel.siteId} />
+          </select>
           <input
             name="q"
             value={q ?? ''}
@@ -179,17 +235,26 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
               <a href={qs({ q: '' }).replace(/&?q=(&|$)/, '$1')}>Suche aufheben</a>
             </span>
           )}
-          {!q && months.length > 0 && (
-            <a
-              class="btn sec sm"
-              style="margin-left:auto"
-              href={`/rechnungen/archiv/steuerberater.zip?jahr=${year}&nach=${by}`}
-              title="Eine PDF mit allen Rechnungen des Jahres (verkleinert) + Excel-Liste – kann bei vielen Rechnungen etwas dauern"
-            >
-              ZIP für Steuerberater ({year})
-            </a>
+          {months.length > 0 && (
+            <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+              <a
+                class="btn sec sm"
+                href={`/rechnungen/archiv/belege.pdf?jahr=${year}&nach=${by}${ex}`}
+                target="_blank"
+                title="Alle angezeigten Monate: Original-Rechnungen mit Anlagen in einer PDF zum Drucken – kann bei vielen Rechnungen etwas dauern"
+              >
+                PDF drucken (alle {months.length} Monate)
+              </a>
+              <a
+                class="btn sec sm"
+                href={`/rechnungen/archiv/steuerberater.zip?jahr=${year}&nach=${by}${ex}`}
+                title="Alle angezeigten Monate: eine PDF (verkleinert) + Excel-Liste – kann bei vielen Rechnungen etwas dauern"
+              >
+                ZIP für Steuerberater ({q ? 'alle Treffer' : year})
+              </a>
+            </span>
           )}
-          <span class="small mut" style={q || !months.length ? 'margin-left:auto' : ''}>
+          <span class="small mut" style={!months.length ? 'margin-left:auto' : ''}>
             Belege unveränderbar, 10 Jahre aufbewahrt
           </span>
         </form>
@@ -247,7 +312,16 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
               <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
                 <a
                   class="btn sec sm"
-                  href={`/rechnungen/archiv/steuerberater.zip?monat=${m.month}&nach=${by}`}
+                  href={`/rechnungen/archiv/belege.pdf?monat=${m.month}&nach=${by}${ex}`}
+                  target="_blank"
+                  onclick="event.stopPropagation()"
+                  title="Original-Rechnungen mit Anlagen in einer PDF zum Drucken"
+                >
+                  PDF drucken
+                </a>
+                <a
+                  class="btn sec sm"
+                  href={`/rechnungen/archiv/steuerberater.zip?monat=${m.month}&nach=${by}${ex}`}
                   onclick="event.stopPropagation()"
                   title="Eine PDF mit allen Rechnungen (verkleinert) + Excel-Liste"
                 >
@@ -352,16 +426,29 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
             </div>
           </details>
         ))}
-        {!months.length && <div class="card empty">Keine Rechnungen in {year}.</div>}
+        {!months.length && (
+          <div class="card empty">
+            Keine Rechnungen in {year}
+            {sel.customerId || sel.siteId ? ' für diese Auswahl' : ''}.
+          </div>
+        )}
       </>,
     );
   };
 
+  app.get('/rechnungen/archiv/belege.pdf', async (c) => {
+    const { pdf, name, skipped } = await archivePrintPdf(deps, archiveSel(c));
+    return c.body(pdf as Uint8Array<ArrayBuffer>, 200, {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="${name}"`,
+      'Cache-Control': 'private, no-store',
+      ...(skipped.length
+        ? { 'X-Nicht-Eingefuegt': encodeURIComponent(skipped.join('; ')).slice(0, 2000) }
+        : {}),
+    });
+  });
   app.get('/rechnungen/archiv/steuerberater.zip', async (c) => {
-    const month = /^\d{4}-\d{2}$/.test(c.req.query('monat') ?? '') ? c.req.query('monat')! : null;
-    const year = month ? Number(month.slice(0, 4)) : Number(c.req.query('jahr') ?? todayBerlin().slice(0, 4));
-    const by = c.req.query('nach') === 'datum' ? 'datum' : 'leistung';
-    const { zip, name } = await archiveTaxZip(deps, { year, month, by });
+    const { zip, name } = await archiveTaxZip(deps, archiveSel(c));
     return c.body(zip as Uint8Array<ArrayBuffer>, 200, {
       'Content-Type': 'application/zip',
       'Content-Disposition': `attachment; filename="${name}"`,

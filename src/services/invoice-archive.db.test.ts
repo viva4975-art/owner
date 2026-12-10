@@ -4,7 +4,7 @@ import type { Sql } from '../db/client.js';
 import { parseEuro, parseQuantity } from '../domain/money/money.js';
 import { unzipSync } from 'fflate';
 import { PDFDocument } from '@cantoo/pdf-lib';
-import { archiveMonthZip, archiveTaxZip, archiveYear } from './invoice-archive.js';
+import { archiveMonthZip, archivePrintPdf, archiveTaxZip, archiveYear } from './invoice-archive.js';
 import { issue, saveDraft } from './invoices.js';
 import { search } from './search.js';
 import { DEMO } from './seed.js';
@@ -73,6 +73,24 @@ describe.skipIf(!available)('Rechnungsarchiv nach Leistungszeitraum', () => {
     expect(sheet).toContain(sep);
     expect(sheet).toContain(noPeriod);
     await expect(archiveTaxZip(deps, { year: 2026, month: '2026-01', by: 'datum' })).rejects.toThrow(/Keine/);
+    // Filter Kunde/Objekt + PDF zum Drucken (Ahmed 10.12.)
+    const bySite = await archiveYear(sql, 2026, null, 'leistung', null, { siteId: DEMO.siteSchool });
+    expect(bySite.months.flatMap((m) => m.rows).map((r) => r.number)).toEqual(
+      expect.arrayContaining([sep, noPeriod]),
+    );
+    const other = await archiveYear(sql, 2026, null, 'leistung', null, { customerId: randomUUID() });
+    expect(other.months).toEqual([]);
+    const print = await archivePrintPdf(deps, {
+      year: 2026,
+      month: null,
+      by: 'leistung',
+      customerId: DEMO.authority,
+    });
+    expect((await PDFDocument.load(print.pdf)).getPageCount()).toBeGreaterThanOrEqual(2);
+    expect(print.name).toMatch(/^Belege_2026_Kunde-.+_Leistungszeitraum\.pdf$/);
+    await expect(
+      archivePrintPdf(deps, { year: 2026, month: null, by: 'leistung', siteId: randomUUID() }),
+    ).rejects.toThrow(/Keine/);
   });
 
   it('Suche nach Rechnungsnummer über alle Jahre, auch Rechnungen von vor der Umstellung (Ahmed 09.10.)', async () => {

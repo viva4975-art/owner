@@ -34,6 +34,125 @@ export interface ArchiveRow {
   cancelled: boolean;
 }
 
+export interface ArchiveFilter {
+  customerId?: string | null;
+  siteId?: string | null;
+}
+
+export interface ArchiveSelection extends ArchiveFilter {
+  year: number;
+  /** nur dieser Monat (JJJJ-MM), sonst alle angezeigten Monate des Jahres */
+  month: string | null;
+  by: 'leistung' | 'datum';
+  q?: string | null;
+  custIds?: Set<string> | null;
+}
+
+/** Rechnungen einer Auswahl wie auf der Seite angezeigt, nach Rechnungsdatum sortiert. */
+async function selectedRows(sql: Sql, o: ArchiveSelection) {
+  const { months } = await archiveYear(sql, o.year, o.q ?? null, o.by, o.custIds ?? null, o);
+  const rows = months
+    .filter((m) => !o.month || m.month === o.month)
+    .flatMap((m) => m.rows)
+    .sort(
+      (a, b) =>
+        a.issue_date.localeCompare(b.issue_date) || a.number.localeCompare(b.number, 'de', { numeric: true }),
+    );
+  if (!rows.length) throw new BusinessError('Keine Rechnungen in diesem Zeitraum');
+  return rows;
+}
+
+/** Teil des Dateinamens für die Auswahl (Zeitraum, Kunde/Objekt). */
+async function selectionLabel(sql: Sql, o: ArchiveSelection) {
+  let label = o.month ?? String(o.year);
+  if (o.siteId) {
+    const [s] = await sql<{ site_no: string }[]>`select site_no from app.sites where id = ${o.siteId}`;
+    if (s) label += `_Objekt-${s.site_no}`;
+  } else if (o.customerId) {
+    const [k] = await sql<
+      { customer_no: string }[]
+    >`select customer_no from app.customers where id = ${o.customerId}`;
+    if (k) label += `_Kunde-${k.customer_no}`;
+  }
+  return label.replace(/[^\w.-]+/g, '_');
+}
+
+/**
+ * PDF zum Drucken (Ahmed 10.12.): alle Belege der Auswahl in einer Datei, nach Rechnungsdatum – je Rechnung die
+ * archivierte Original-PDF (aktuelle Fassung) mit ihren Anlagen (Arbeitsscheine, Stundennachweise, PDF/JPG/PNG);
+ * Rechnungen von vor der Umstellung aus den Rechnungsdaten gesetzt. Jede Archivdatei wird gegen ihre SHA-256 geprüft.
+ */
+export async function archivePrintPdf(
+  deps: Deps,
+  o: ArchiveSelection,
+): Promise<{ pdf: Uint8Array; name: string; skipped: string[] }> {
+  const rows = await selectedRows(deps.sql, o);
+  const { PDFDocument } = await import('@cantoo/pdf-lib');
+  const { mergePdf } = await import('./mail-bundle.js');
+  const { currentAttachments } = await import('./workflow.js');
+  const { renderLegacyInvoicePdf } = await import('./fortytools-xml-import.js');
+  const { renderInvoicePdf } = await import('../pdf/invoice-pdf.js');
+  const { loadDocument } = await import('./invoices.js');
+  const out = await PDFDocument.create();
+  const skipped: string[] = [];
+  const load = async (path: string, hash: string, name: string) => {
+    const bytes = await deps.archive.get(path);
+    if (sha256(bytes) !== hash) throw new Error(`Integritätsfehler: ${name} wurde verändert`);
+    return bytes;
+  };
+  const append = async (bytes: Uint8Array) => {
+    const src = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    for (const p of await out.copyPages(src, src.getPageIndices())) out.addPage(p);
+  };
+  for (const r of rows) {
+    if (r.legacy) {
+      const res = await renderLegacyInvoicePdf(deps.sql, r.id);
+      await append(res!.pdf);
+      continue;
+    }
+    const docs = await deps.sql<
+      {
+        kind: string;
+        filename: string;
+        content_type: string;
+        storage_path: string;
+        sha256: string;
+        revision: number;
+      }[]
+    >`select kind::text, filename, content_type, storage_path, sha256, revision
+        from app.invoice_documents where invoice_id = ${r.id} and kind in ('pdf', 'attachment')
+       order by created_at`;
+    const latest = docs.reduce((m, d) => (d.kind === 'pdf' && d.revision > m ? d.revision : m), 0);
+    const main = docs.find((d) => d.kind === 'pdf' && d.revision === latest);
+    const base = main
+      ? await load(main.storage_path, main.sha256, main.filename)
+      : await renderInvoicePdf(await loadDocument(deps.sql, r.id));
+    const extras: { filename: string; mime: string; bytes: Uint8Array }[] = [];
+    for (const a of currentAttachments(docs.filter((d) => d.kind === 'attachment'))) {
+      let mime = a.content_type.toLowerCase().split(';')[0]!.trim();
+      if (mime === 'image/jpg') mime = 'image/jpeg';
+      if (/\.pdf$/i.test(a.filename)) mime = 'application/pdf';
+      if (!['application/pdf', 'image/png', 'image/jpeg'].includes(mime)) {
+        skipped.push(`${r.number}: ${a.filename}`);
+        continue;
+      }
+      extras.push({ filename: a.filename, mime, bytes: await load(a.storage_path, a.sha256, a.filename) });
+    }
+    try {
+      await append(extras.length ? await mergePdf(base, extras) : base);
+    } catch {
+      // eine nicht lesbare Anlage hält den Druck nicht auf
+      await append(base);
+      skipped.push(...extras.map((x) => `${r.number}: ${x.filename}`));
+    }
+  }
+  const basis = o.by === 'datum' ? 'Rechnungsdatum' : 'Leistungszeitraum';
+  const label = await selectionLabel(deps.sql, o);
+  out.setTitle(`Rechnungen ${label} (${basis})`);
+  const pdf = await out.save({ useObjectStreams: true });
+  return { pdf, name: `Belege_${label}_${basis}.pdf`, skipped };
+}
+
 export async function archiveYear(
   sql: Sql,
   year: number,
@@ -41,7 +160,11 @@ export async function archiveYear(
   by: 'leistung' | 'datum' = 'leistung',
   /** nur Kunden dieser Niederlassung (null = alle) */
   custIds: Set<string> | null = null,
+  /** Filter Kunde / Objekt (Ahmed 10.12.) */
+  f: ArchiveFilter = {},
 ) {
+  const cust = f.customerId ?? null;
+  const site = f.siteId ?? null;
   if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new BusinessError('Jahr ungültig');
   // Mit Suchbegriff über alle Jahre suchen (Ahmed: „man findet die Rechnungen nach Rechnungsnummer nicht“ –
   // die Suche war auf das gewählte Jahr beschränkt). Leerzeichen in Nummern werden ignoriert.
@@ -67,6 +190,10 @@ export async function archiveYear(
             or coalesce(s.name, '') ilike ${like} or coalesce(s.site_no, '') ilike ${like}
             or coalesce(i.order_reference, '') ilike ${like} or coalesce(i.buyer_reference, '') ilike ${like}
             or coalesce(i.buyer_snapshot ->> 'name', '') ilike ${like})
+       and (${cust}::uuid is null or i.customer_id = ${cust})
+       and (${site}::uuid is null or i.site_id = ${site}
+            or exists (select 1 from app.invoice_lines il join app.site_services ss on ss.id = il.source_service_id
+                        where il.invoice_id = i.id and ss.site_id = ${site}))
      order by month desc, i.number desc`;
   // Rechnungen aus Fortytools (Import) gehören in dieselbe Liste
   const legacy = await sql<ArchiveRow[]>`
@@ -88,7 +215,10 @@ export async function archiveYear(
      where ${inYear(by === 'datum' ? sql`issue_date` : sql`coalesce(ps, issue_date)`)}
        and (${q}::text is null or coalesce(cname, '') ilike ${like} or number ilike ${numLike}
             or coalesce(cno, customer_no, '') ilike ${like} or coalesce(sites, '') ilike ${like}
-            or coalesce(customer_reference, '') ilike ${like})`;
+            or coalesce(customer_reference, '') ilike ${like})
+       and (${cust}::uuid is null or customer_id = ${cust})
+       and (${site}::uuid is null or exists (select 1 from app.legacy_invoice_lines x
+                                               where x.invoice_id = l.id and x.site_id = ${site}))`;
   rows.push(...legacy);
   if (custIds) {
     const keep = rows.filter((r) => r.customer_id && custIds.has(r.customer_id));
@@ -147,17 +277,9 @@ export async function archiveMonthZip(deps: Deps, month: string): Promise<Uint8A
  */
 export async function archiveTaxZip(
   deps: Deps,
-  o: { year: number; month: string | null; by: 'leistung' | 'datum' },
+  o: ArchiveSelection,
 ): Promise<{ zip: Uint8Array; name: string }> {
-  const { months } = await archiveYear(deps.sql, o.year, null, o.by);
-  const rows = months
-    .filter((m) => !o.month || m.month === o.month)
-    .flatMap((m) => m.rows)
-    .sort(
-      (a, b) =>
-        a.issue_date.localeCompare(b.issue_date) || a.number.localeCompare(b.number, 'de', { numeric: true }),
-    );
-  if (!rows.length) throw new BusinessError('Keine Rechnungen in diesem Zeitraum');
+  const rows = await selectedRows(deps.sql, o);
   const { createDesign2Target } = await import('../pdf/invoice-design2.js');
   const { renderInvoicePdf } = await import('../pdf/invoice-pdf.js');
   const { loadDocument } = await import('./invoices.js');
@@ -167,7 +289,7 @@ export async function archiveTaxZip(
     if (r.legacy) await renderLegacyInvoicePdf(deps.sql, r.id, into);
     else await renderInvoicePdf(await loadDocument(deps.sql, r.id), { into });
   }
-  const label = o.month ?? String(o.year);
+  const label = await selectionLabel(deps.sql, o);
   const basis = o.by === 'datum' ? 'Rechnungsdatum' : 'Leistungszeitraum';
   into.pdf.setTitle(`Rechnungen ${label} (${basis})`);
   const pdf = await into.pdf.save({ useObjectStreams: true });

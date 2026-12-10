@@ -104,7 +104,7 @@ export async function addDeduction(
     amountCents: bigint;
     reason: string;
     /** Monat schon ausgestellt: auf die nächste Rechnung (Standard) oder sofort als Rechnungskorrektur */
-    mode?: 'naechste' | 'korrektur';
+    mode?: 'naechste' | 'korrektur' | undefined;
   },
   actor: string,
 ): Promise<{ state: 'offen' | 'entwurf' | 'naechste' | 'korrektur'; invoiceId: string | null }> {

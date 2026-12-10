@@ -6523,3 +6523,11 @@ Testadresse.
   Abzug für einen schon ausgestellten Monat mindert eigentlich das Entgelt dieses Monats (§ 17 UStG) – Verrechnung auf
   der nächsten Rechnung ist üblich und bei gleichem Steuersatz unproblematisch; bei öffentlichen Auftraggebern/XRechnung
   im Zweifel die Rechnungskorrektur nehmen. Test `service-deductions.db.test.ts`.
+- 2026-12-10: **Rechnungsarchiv: Filter Kunde/Objekt + PDF zum Drucken** (Ahmed): Rechnungen → Alle Rechnungen hat
+  Auswahl **Kunde** und **Objekt** (Objekte des gewählten Kunden; Sammelrechnungen zählen über die Leistungen der
+  Positionen, übernommene Rechnungen über die Objekte der Positionen; schaltet sofort um). Neben „ZIP für Steuerberater“ je
+  Monat Knopf **„PDF drucken“**, oben **„PDF drucken (alle n Monate)“** für alle angezeigten Monate
+  (`/rechnungen/archiv/belege.pdf`, `archivePrintPdf` in `invoice-archive.ts`): je Rechnung die archivierte Original-PDF
+  (aktuelle Fassung) mit Anlagen (PDF/JPG/PNG, nur neuester Stundennachweis), nach Rechnungsdatum, Prüfsumme je Datei;
+  Rechnungen vor der Umstellung aus den Daten gesetzt; nicht einfügbare Anlagen (z. B. Word) werden übersprungen.
+  Filter (Kunde, Objekt, Suche) gelten auch für beide ZIP-Knöpfe; Dateiname mit „Kunde-<Nr.>“ bzw. „Objekt-<Nr.>“.

@@ -6559,3 +6559,9 @@ Testadresse.
   „Austritt erfassen“ auf) bzw. bei eingetragenem Austritt **Wiedereintritt** (in der Zukunft: „Austritt ändern /
   zurücknehmen“), „Nicht angetreten“ nur in den ersten 60 Tagen. Zeit/Abwesenheit/Einsatz/Dokumente/Übergaben/Schlüssel
   über die Reiter, Abmahnung unter Dokumente. Status ergibt sich weiter automatisch (Checkliste, Ruhen, Austritt).
+- 2026-12-10: **Arbeitsschein in der App wie Blink** (Ahmed, Bilder): `/m/arbeitsscheine/:id` im Vollbild – oben ⌄ (zurück),
+  Nummer · Kunde, Schild „Offen“/„Erledigt“; darunter der echte Arbeitsschein als PDF (Seiten mit pdf.js gezeichnet, sonst
+  eingebettet), unten großer Knopf **„Arbeitsschein unterschreiben“**. Der öffnet eine eigene Unterschriftsseite: Kunde +
+  Tätigkeit oben, große Fläche, Linie, darunter Name des Kunden; Android dreht ins Querformat (Vollbild), iPhone zeigt
+  „Handy quer halten“. Nach dem Unterschreiben dieselbe Ansicht mit unterschriebenem PDF, Schild „Erledigt“ und
+  Unterschrift + Name + Zeitpunkt unten (`/m/arbeitsscheine/:id/unterschrift.png`). Speichern unverändert (`signWorkReport`).

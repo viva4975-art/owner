@@ -17,7 +17,7 @@ import { DeviceScanForm, type ScanSite, lastSeenText } from '../device-scan.js';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { Child, FC } from 'hono/jsx';
-import { formatDateDe, hourBerlin, todayBerlin } from '../../domain/invoice/calc.js';
+import { hourBerlin, todayBerlin } from '../../domain/invoice/calc.js';
 import { addDays } from '../../domain/time/holidays.js';
 import {
   type AbsenceKind,
@@ -64,8 +64,6 @@ import { type AppEnv, type Ctx, OFFICE_COOKIE, UUID, officeSecret } from '../app
 import { getUser, linkedEmployee } from '../../services/users.js';
 import { SIGN_JS } from '../routes-orders.js';
 import { getWorkReport, signWorkReport, workReportPdf } from '../../services/orders.js';
-import { unitLabel } from '../../domain/invoice/types.js';
-import { milliToInput } from '../forms.js';
 import { latestSignature, monthToSign, signTimesheet, timesheet } from '../../services/timesheet.js';
 import { type Lang, LANGS, LOCALE, isLang, t } from './i18n.js';
 import { Ic } from './icons.js';
@@ -2663,88 +2661,155 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
     if (!mine) return null;
     return data;
   };
+  // Wie Blink (Ahmed 10.12.): erst den echten Arbeitsschein (PDF) im Vollbild ansehen, dann eigene Unterschriftsseite
   app.get('/m/arbeitsscheine/:id{[0-9a-f-]{36}}', async (c) => {
     const { me, res } = await requireMe(c);
     if (!me) return res!;
     const lang = langOf(c, me);
     const data = await myReport(c.req.param('id'), me.id);
     if (!data) return c.redirect('/m');
-    const { report: w, lines, employees } = data;
-    const period =
-      w.work_date_to && w.work_date_to !== w.work_date
-        ? `${formatDateDe(w.work_date)} – ${formatDateDe(w.work_date_to)}`
-        : formatDateDe(w.work_date);
+    const { report: w, lines } = data;
+    const done = w.status !== 'entwurf';
+    const what =
+      lines.find((l) => !l.person && l.description)?.description?.split('\n')[0] ??
+      w.description?.split('\n')[0] ??
+      w.site_name;
+    const signedAt = w.signed_at
+      ? w.signed_at.toLocaleString('de-DE', {
+          timeZone: 'Europe/Berlin',
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : null;
+    const pdf = `/m/arbeitsscheine/${w.id}/arbeitsschein.pdf?v=${w.version}`;
     return render(
       c,
       lang,
       me,
       <>
-        <h1>Arbeitsschein {w.number}</h1>
-        <p class="mut" style="margin:0">
-          {w.site_name} · {period}
-        </p>
-        <div class="card" lang="de">
-          {w.description && <p style="margin-top:0;white-space:pre-line">{w.description}</p>}
-          {lines.map((l) => (
-            <div style="padding:4px 0;border-bottom:1px solid #eee">
-              <b>
-                {milliToInput(l.quantity_milli)} {unitLabel(l.unit_code, l.quantity_milli)}
-              </b>{' '}
-              {l.person
-                ? `${l.person}${l.line_date ? ` (${formatDateDe(l.line_date)})` : ''}`
-                : l.description}
+        <div class="wsv" lang="de">
+          <div class="wsv-top">
+            <a href="/m" class="wsv-x" aria-label={t(lang, 'back')}>
+              <svg
+                viewBox="0 0 24 24"
+                width="26"
+                height="26"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </a>
+            <span class="wsv-t">
+              {w.number} · {w.customer_name}
+            </span>
+            <span class={`wsv-pill ${done ? 'done' : ''}`}>{done ? 'Erledigt' : 'Offen'}</span>
+          </div>
+          <div id="view" class="wsv-doc" data-pdf={pdf}>
+            <div class="wait">Arbeitsschein wird geladen …</div>
+          </div>
+          {done ? (
+            <div class="wsv-foot">
+              {w.signature_path ? (
+                <div class="wsv-sigcard">
+                  <img src={`/m/arbeitsscheine/${w.id}/unterschrift.png`} alt="Unterschrift" />
+                  <div class="wsv-sigline" />
+                  <b>{w.signed_by_name}</b>
+                  {signedAt && <span class="mut small"> · {signedAt}</span>}
+                </div>
+              ) : (
+                <div class="wsv-sigcard">
+                  <b>Abgeschlossen ohne Unterschrift</b>
+                </div>
+              )}
             </div>
-          ))}
-          {w.materials && <p class="small">Material: {w.materials}</p>}
-          {employees.length > 0 && (
-            <p class="small mut">Eingesetzt: {employees.map((e) => e.name).join(', ')}</p>
+          ) : (
+            <div class="wsv-foot">
+              <button type="button" class="wsv-go" id="wss-open">
+                Arbeitsschein unterschreiben
+              </button>
+            </div>
           )}
         </div>
-        <a
-          class="big sec"
-          href={`/m/arbeitsscheine/${w.id}/arbeitsschein.pdf`}
-          target="_blank"
-          rel="noopener"
-        >
-          <Icon name="pdf" size={16} /> {t(lang, 'ws_pdf')}
-        </a>
-        {w.status !== 'entwurf' ? (
-          <div class="card run">
-            <b>✓ {t(lang, 'ws_signed', { name: w.signed_by_name ?? '' })}</b>
-          </div>
-        ) : (
-          <form method="post" action={`/m/arbeitsscheine/${w.id}`} class="card">
-            <p class="hint" style="margin-top:0">
-              {t(lang, 'ws_hand_over')}
-            </p>
-            <div lang="de">
-              <label for="name">Name des Kunden (Unterzeichner)</label>
-              <input id="name" name="name" required autocomplete="name" />
-              <label>Unterschrift Kunde</label>
-              <canvas id="sig" class="sig"></canvas>
+        {!done && (
+          <div class="wss" id="wss" hidden lang="de">
+            <form method="post" action={`/m/arbeitsscheine/${w.id}`} class="wss-in">
+              <div class="wss-head">
+                <button type="button" class="wsv-x" id="wss-close" aria-label="Zurück">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="24"
+                    height="24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+                <div class="wss-ti">
+                  <b>{w.customer_name}</b>
+                  <span>{what}</span>
+                </div>
+                <span class="wsv-pill">Offen</span>
+              </div>
+              <div class="wss-pad">
+                <canvas id="sig" class="wss-cv"></canvas>
+                <div class="wss-line" />
+                <input
+                  id="name"
+                  name="name"
+                  required
+                  autocomplete="name"
+                  class="wss-name"
+                  placeholder="Name des Kunden eintragen"
+                  aria-label="Name des Kunden (Unterzeichner)"
+                />
+              </div>
               <input type="hidden" id="sig-png" name="png" />
-              <p class="hint" id="sig-hint" style="color:var(--err)" hidden>
+              <p class="wss-hint" id="sig-hint" hidden>
                 Bitte im Feld unterschreiben.
               </p>
-              <p class="hint">
-                Mit der Unterschrift bestätigen Sie, dass die oben genannten Leistungen erbracht wurden. Der
-                Arbeitsschein wird danach als PDF unveränderbar gespeichert.
+              <p class="wss-legal">
+                Mit der Unterschrift bestätigen Sie, dass die Leistungen erbracht wurden. Der Arbeitsschein
+                wird danach als PDF unveränderbar gespeichert.
               </p>
-              <div class="two" style="margin-top:12px">
+              <p class="wss-rot">Tipp: Handy quer halten – mehr Platz zum Unterschreiben.</p>
+              <div class="wss-btns">
                 <button type="button" class="big sec" id="sig-clear">
                   Löschen
                 </button>
                 <button class="big go">Unterschreiben</button>
               </div>
-            </div>
-          </form>
+            </form>
+          </div>
         )}
-        <a class="big sec" href="/m">
-          {t(lang, 'back')}
-        </a>
-        {w.status === 'entwurf' && <script dangerouslySetInnerHTML={{ __html: SIGN_JS }} />}
+        <style dangerouslySetInnerHTML={{ __html: WSV_CSS }} />
+        <script dangerouslySetInnerHTML={{ __html: WSV_JS }} />
+        <script type="module" dangerouslySetInnerHTML={{ __html: WSV_PDF_JS }} />
+        {!done && <script dangerouslySetInnerHTML={{ __html: SIGN_JS }} />}
       </>,
+      { full: true },
     );
+  });
+
+  app.get('/m/arbeitsscheine/:id{[0-9a-f-]{36}}/unterschrift.png', async (c) => {
+    const { me, res } = await requireMe(c);
+    if (!me) return res!;
+    const data = await myReport(c.req.param('id'), me.id);
+    if (!data?.report.signature_path) return c.notFound();
+    return new Response(await deps.archive.get(data.report.signature_path), {
+      headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, no-store' },
+    });
   });
 
   app.get('/m/arbeitsscheine/:id{[0-9a-f-]{36}}/arbeitsschein.pdf', async (c) => {
@@ -2848,3 +2913,78 @@ const REMIND_JS = `
   b.hidden=false;
   b.addEventListener('click',function(){Notification.requestPermission().then(function(p){if(p==='granted'){b.hidden=true;plan();}})});
 })();`;
+
+/** Arbeitsschein in der App: PDF-Vorschau + Unterschriftsseite (Ahmed 10.12., wie Blink) */
+const WSV_CSS = `
+.wsv{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:#eef0f3;padding-top:env(safe-area-inset-top)}
+.wsv-top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border-bottom:1px solid #e5e5ea}
+.wsv-x{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:20px;border:0;background:transparent;color:#1d1d1f;padding:0;flex:0 0 auto}
+.wsv-t{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wsv-pill{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:#f0f0f3;color:#3a3a3c;font-size:13px;font-weight:600}
+.wsv-pill::before{content:"";width:7px;height:7px;border-radius:4px;background:#8e8e93}
+.wsv-pill.done{background:#1f9d55;color:#fff}.wsv-pill.done::before{display:none}
+.wsv-doc{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 8px 20px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.wsv-doc canvas{width:100%;max-width:900px;height:auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.12);border-radius:4px}
+.wsv-doc iframe{width:100%;flex:1;min-height:70vh;border:0;background:#fff}
+.wsv-doc .wait{margin:40px auto;color:#6e6e73}
+.wsv-foot{padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e5e5ea}
+.wsv-go{display:block;width:100%;height:56px;border:0;border-radius:16px;background:#7d1435;color:#fff;font-size:18px;font-weight:600;box-shadow:0 6px 18px rgba(125,20,53,.28)}
+.wsv-go:active{transform:scale(.98)}
+.wsv-sigcard{text-align:left}
+.wsv-sigcard img{display:block;max-height:90px;max-width:100%;margin:0 0 -6px}
+.wsv-sigline{height:1px;background:#1d1d1f;margin:0 0 6px}
+.wss{position:fixed;inset:0;z-index:60;background:#fff;display:flex;animation:wssIn .22s ease}
+.wss[hidden]{display:none}
+@keyframes wssIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.wss-in{flex:1;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));margin:0;min-height:0}
+.wss-head{display:flex;align-items:flex-start;gap:10px}
+.wss-ti{flex:1;min-width:0;display:flex;flex-direction:column}
+.wss-ti b{font-size:19px;line-height:1.25}
+.wss-ti span{color:#6e6e73;font-size:14px}
+.wss-pad{position:relative;flex:1;min-height:200px;margin:8px 0 4px;display:flex;flex-direction:column}
+.wss-cv{flex:1;width:100%;min-height:160px;touch-action:none;background:transparent;border:0;border-radius:0}
+.wss-line{height:1.5px;background:#1d1d1f;margin:0 0 6px}
+.wss-name{border:0!important;background:transparent!important;font-size:18px!important;font-weight:600;padding:2px 0!important;height:auto!important;box-shadow:none!important;outline:none}
+.wss-name:focus{box-shadow:none!important;border:0!important;outline:none!important}
+.wss-hint{color:#b42318;margin:4px 0;font-size:14px}
+.wss-legal{color:#6e6e73;font-size:12px;margin:4px 0}
+.wss-rot{color:#6e6e73;font-size:12px;margin:0 0 6px}
+.wss-btns{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+@media (orientation:landscape){.wss-rot{display:none}.wss-legal{font-size:11px}.wss-btns{grid-template-columns:160px 240px;justify-content:end}}
+body.wss-on{overflow:hidden}
+main>.flash:not([hidden]){position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top));z-index:70;box-shadow:0 6px 20px rgba(0,0,0,.15)}
+`;
+const WSV_JS = `
+(function(){
+  var o=document.getElementById('wss-open'),s=document.getElementById('wss');
+  if(!o||!s)return;
+  function show(){s.hidden=false;document.body.classList.add('wss-on');
+    try{var el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().then(function(){if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(function(){});}).catch(function(){});}catch(e){}
+    setTimeout(function(){window.dispatchEvent(new Event('resize'));},30);
+  }
+  function hide(){s.hidden=true;document.body.classList.remove('wss-on');
+    try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen();}catch(e){}}
+  o.addEventListener('click',show);
+  document.getElementById('wss-close').addEventListener('click',hide);
+  var hint=document.getElementById('sig-hint');
+  if(document.querySelector('main>.flash.err:not([hidden])'))show();
+})();`;
+const WSV_PDF_JS = `
+const view=document.getElementById('view');
+const u=view&&view.dataset.pdf;
+function frame(){view.innerHTML='';const f=document.createElement('iframe');f.src=u;f.title='Arbeitsschein';view.appendChild(f);}
+if(u){(async()=>{try{
+  const r=await fetch(u,{credentials:'same-origin'});if(!r.ok)throw new Error(r.status);
+  const data=new Uint8Array(await r.arrayBuffer());
+  const pdfjs=await import('/static/vendor/pdfjs.mjs');
+  const doc=await pdfjs.getDocument({data,isEvalSupported:false,useSystemFonts:false,standardFontDataUrl:'/static/vendor/pdfjs/standard_fonts/',cMapUrl:'/static/vendor/pdfjs/cmaps/',cMapPacked:true}).promise;
+  view.innerHTML='';
+  const w=Math.min(view.clientWidth-16,900),dpr=Math.min((window.devicePixelRatio||1)*1.5,4);
+  for(let i=1;i<=doc.numPages;i++){
+    const page=await doc.getPage(i);const v0=page.getViewport({scale:1});
+    let sc=(w/v0.width)*dpr;const area=v0.width*v0.height*sc*sc;if(area>1e7)sc*=Math.sqrt(1e7/area);
+    const vp=page.getViewport({scale:sc});const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);view.appendChild(cv);
+    await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+  }
+}catch(e){frame();}})();}
+`;

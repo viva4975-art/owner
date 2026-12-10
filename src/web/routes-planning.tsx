@@ -1541,9 +1541,10 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
     const ret = c.req.query('zurueck')
       ? safeReturn(c.req.query('zurueck'))
       : `/urlaub/person/${a.employee_id}`;
-    return urlaubShell(
+    return page(
       c,
-      'alle',
+      'Abwesenheit ändern',
+      'urlaub',
       <div class="cols">
         <form method="post" action={`/urlaub/${a.id}/bearbeiten`} class="card">
           <h3 style="margin-top:0">
@@ -1625,6 +1626,55 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
             {editable && <button class="btn">Speichern</button>}
           </div>
         </form>
+        {editable && (
+          <div class="card">
+            <h3 style="margin-top:0">Beenden oder stornieren</h3>
+            {a.end_date > a.start_date && (
+              <form method="post" action={`/urlaub/${a.id}/beenden`} style="margin-bottom:14px">
+                <input type="hidden" name="version" value={String(a.version)} />
+                <input type="hidden" name="zurueck" value={ret} />
+                <p class="small mut" style="margin-top:0">
+                  Kommt die Person früher zurück (z. B. wieder gesund): letzten Tag der Abwesenheit wählen.
+                </p>
+                <div class="row" style="gap:8px;align-items:end;flex-wrap:wrap">
+                  <label style="display:flex;flex-direction:column;gap:4px">
+                    letzter Tag der Abwesenheit
+                    <input
+                      type="date"
+                      name="end"
+                      required
+                      min={a.start_date}
+                      max={a.end_date}
+                      value={
+                        todayBerlin() < a.start_date
+                          ? a.start_date
+                          : todayBerlin() > a.end_date
+                            ? a.end_date
+                            : todayBerlin()
+                      }
+                      style="max-width:200px"
+                    />
+                  </label>
+                  <button class="btn sec">Abwesenheit beenden</button>
+                </div>
+              </form>
+            )}
+            <form
+              method="post"
+              action={`/urlaub/${a.id}/status`}
+              onsubmit="return confirm('Abwesenheit stornieren? Sie bleibt durchgestrichen sichtbar und zählt nicht mehr.')"
+            >
+              <input type="hidden" name="status" value="storniert" />
+              <input type="hidden" name="zurueck" value={ret} />
+              <p class="small mut" style="margin-top:0">
+                {a.status === 'beantragt'
+                  ? 'Antrag zurückziehen – zählt nicht mehr, bleibt sichtbar.'
+                  : 'Abgesagt oder fällt ganz weg – zählt nicht mehr, bleibt durchgestrichen sichtbar.'}
+              </p>
+              <button class="btn sec danger-t">Abwesenheit stornieren</button>
+            </form>
+          </div>
+        )}
         <form
           method="post"
           action={`/urlaub/${a.id}/loeschen`}
@@ -1694,7 +1744,38 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
       b.urlaub_ueberschneidung === '1',
     );
     const ref = c.req.header('referer');
-    return back(c, ref ? new URL(ref).pathname : '/urlaub', { ok: `Abwesenheit ${status}.` });
+    const to = b.zurueck ? safeReturn(b.zurueck) : ref ? new URL(ref).pathname : '/urlaub';
+    return back(c, to, { ok: `Abwesenheit ${status}.` });
+  });
+
+  // Abwesenheit vorzeitig beenden (z. B. wieder gesund): nur „bis“ vorverlegen, alles andere bleibt
+  app.post(`/urlaub/:id{${UUID}}/beenden`, async (c) => {
+    const id = c.req.param('id');
+    const cur = await getAbsence(sql, id);
+    if (!cur) return c.notFound();
+    await assertOlEmployee(c, cur.employee_id);
+    const b = await c.req.parseBody();
+    const end = String(b.end ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(end) || end < cur.start_date || end > cur.end_date)
+      throw new BusinessError(
+        `Letzter Tag muss zwischen ${dateDe(cur.start_date)} und ${dateDe(cur.end_date)} liegen`,
+      );
+    await updateAbsence(
+      sql,
+      id,
+      {
+        kind: cur.kind,
+        start: cur.start_date,
+        end,
+        halfDay: cur.half_day && cur.start_date === end,
+        note: cur.note,
+        expectedVersion: typeof b.version === 'string' && b.version ? Number(b.version) : null,
+      },
+      c.get('actor'),
+    );
+    return back(c, b.zurueck ? safeReturn(b.zurueck) : '/urlaub/alle', {
+      ok: `Abwesenheit endet am ${dateDe(end)}.`,
+    });
   });
 
   app.get(`/personal/:id{${UUID}}/abwesenheiten`, (c) =>

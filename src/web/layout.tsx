@@ -2044,6 +2044,7 @@ function want(u){return RE.test(u.pathname+u.search)&&!/^\\/(qm|m|app)(\\/|$)/.t
 var ov=null,fr=null,loads=0,start='';
 function close(go){if(!ov)return;var cw=null;try{cw=fr.contentWindow}catch(e){}
 if(go!=='force'&&cw&&cw.vdDirty&&cw.vdDirty()&&!confirm('Ungespeicherte Änderungen verwerfen?'))return;
+if(typeof go!=='string'||go==='force'){try{cw.vdNoSave=true;var fp='vd-form:'+cw.location.pathname,ss=window.sessionStorage;for(var i=ss.length-1;i>=0;i--){var kk=ss.key(i);if(kk&&kk.indexOf(fp)===0)ss.removeItem(kk)}}catch(e){}}
 var sub=loads>1;var o=ov;ov=null;fr=null;document.documentElement.classList.remove('dlg-open');var nav=(typeof go==='string'&&go!=='force')||sub;if(nav)o.remove();else{o.classList.add('closing');setTimeout(function(){o.remove()},170)}
 if(typeof go==='string'&&go!=='force'){var u=new URL(go,location.href);var pp=location.pathname.replace(/\\/+$/,'');var deep=pp.split('/').length>=3&&(u.pathname===pp||u.pathname.indexOf(pp+'/')===0);if(deep||u.pathname+u.search===location.pathname+location.search)location.reload();else location.href=u.href}
 else if(sub)location.reload()}

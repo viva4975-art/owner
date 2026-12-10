@@ -579,6 +579,8 @@ export async function updateAbsence(
         a.kind === 'urlaub' && os <= oe
           ? await leaveDaysOf(sql, a.employee_id, os, oe, a.half_day, a.hours_days)
           : 0;
+      // verkürzen/beenden braucht keinen zusätzlichen Anspruch (auch wenn das Konto schon im Minus ist)
+      if (need <= old) continue;
       const bal = await leaveBalance(sql, a.employee_id, y);
       if (bal.rest + old < need)
         throw new BusinessError(

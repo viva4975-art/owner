@@ -173,7 +173,7 @@ export const CLIENT_JS = String.raw`
     // nur sichern, wenn wirklich etwas eingegeben wurde – sonst entsteht nach Aktionen anderer Formulare
     // (Freigeben, Status) ein unnötiger „älterer Stand“-Hinweis
     var dirty = !!raw;
-    function save() { if (!dirty) return; try { ss.setItem(key, JSON.stringify(serialize(form))); } catch (e) {} }
+    function save() { if (!dirty || window.vdNoSave) return; try { ss.setItem(key, JSON.stringify(serialize(form))); } catch (e) {} }
     form.addEventListener('input', function (ev) { if (ev.isTrusted) dirty = true; clearTimeout(t); t = setTimeout(save, 250); });
     form.addEventListener('change', function (ev) { if (ev.isTrusted) dirty = true; save(); });
     form.addEventListener('submit', function () { dirty = true; save(); ss.setItem('vd-pending', key); });

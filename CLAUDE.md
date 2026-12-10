@@ -6578,3 +6578,11 @@ Testadresse.
   Beginn, zweiter Klick Ende, Übernehmen; `DateRangePicker` in `absence-kind-picker.tsx`). Speichern über `/urlaub`
   (Prüfungen unverändert), danach zurück zur Herkunftsseite. Die bisherigen eingebetteten Formulare entfallen.
   Knöpfe: „Geister“-Knöpfe sind jetzt weiß mit Rahmen (Hauptaktion Bordeaux, alles andere weiß).
+- 2026-12-10: **Abwesenheit beenden/abbrechen** (Ahmed: „geht nicht“): 1) **Fund:** Verkürzen eines Urlaubs fragte „Kein
+  ausreichender Urlaubsanspruch“, wenn das Konto schon im Minus war – Prüfung nur noch, wenn mehr Tage gebraucht werden
+  als vorher (`updateAbsence`). 2) Fenster „Abwesenheit ändern“ hat Kasten **„Beenden oder stornieren“**: letzten Tag
+  wählen → „Abwesenheit beenden“ (`POST /urlaub/:id/beenden`, nur „bis“ vorverlegen) und „Abwesenheit stornieren“
+  (beantragt: zurückziehen), danach zurück zur Herkunftsseite; ohne Reiter der Urlaubsseite. 3) **Fund:** „Abbrechen“/×
+  im Eingabefenster schloss es, die ungespeicherten Eingaben kamen beim nächsten Öffnen aber wieder (Formularsicherung
+  speicherte beim Schließen) – jetzt verworfen (`vdNoSave`, `DLG_JS`). Gilt für alle Eingabefenster.
+

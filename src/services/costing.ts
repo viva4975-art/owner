@@ -59,8 +59,10 @@ export async function subcontractEstimates(
   to: string,
   siteId?: string,
   /** Plan-Kalkulation: jeden Monat laut Bestellung, auch wenn schon eine Rechnung gebucht ist; „je Stunde“ mit max. Std. */
-  opts: { plan?: boolean } = {},
+  opts: { plan?: boolean; recurringOnly?: boolean } = {},
 ) {
+  // nur regelmäßige Bestellungen (monatlich/wöchentlich) – Budget-Schalter „nur monatliche“ (Ahmed 11.12.)
+  const recurring = opts.recurringOnly ? sql`s.frequency in ('monatlich', 'woechentlich')` : sql`true`;
   // ohne NU-Rechnung im Monat: Monatspauschale der Bestellung bzw. bei „je Stunde“ die erfassten Stunden
   // (Stundennachweis) × Stundensatz des Monats, je Eintrag kaufmännisch auf Cent gerundet
   const priceAt = (mon: ReturnType<Sql>) => sql`coalesce((select p.price_cents from app.subcontract_prices p
@@ -120,6 +122,8 @@ export async function subcontractEstimates(
         join m on s.valid_from <= (m.mon + interval '1 month' - interval '1 day')::date
               and (s.valid_to is null or s.valid_to >= m.mon)
        where s.status in ('erteilt', 'beendet') and s.billing = 'pauschale_monat' and s.site_id is not null
+         -- Pauschalen quartalsweise/jährlich/einmalig zählt afterExecutionEstimates im Monat der Ausführung
+         and s.frequency in ('monatlich', 'woechentlich')
          and not exists (select 1 from app.subcontract_sites x where x.subcontract_id = s.id)
          and s.price_cents is not null
          and ${siteId ? sql`s.site_id = ${siteId}` : sql`true`}
@@ -147,7 +151,7 @@ export async function subcontractEstimates(
       from app.subcontracts s
       join (select generate_series(date_trunc('month', ${from}::date), date_trunc('month', ${to}::date), interval '1 month')::date as mon) m
         on s.valid_from <= (m.mon + interval '1 month' - interval '1 day')::date and (s.valid_to is null or s.valid_to >= m.mon)
-     where s.status in ('erteilt', 'beendet') and s.billing = 'tag' and s.site_id is not null
+     where s.status in ('erteilt', 'beendet') and s.billing = 'tag' and s.site_id is not null and ${recurring}
        and not exists (select 1 from app.subcontract_sites x where x.subcontract_id = s.id)
        and s.price_cents is not null
        and ${siteId ? sql`s.site_id = ${siteId}` : sql`true`}
@@ -190,6 +194,7 @@ export async function subcontractEstimates(
      where s.status in ('erteilt', 'beendet')
        and exists (select 1 from app.subcontract_sites x where x.subcontract_id = s.id)
        and (s.billing in ('pauschale_monat', 'umsatz') or (s.billing = 'qm' and s.frequency = 'monatlich'))
+       and ${recurring}
        and ${siteId ? sql`exists (select 1 from app.subcontract_sites x where x.subcontract_id = s.id and x.site_id = ${siteId})` : sql`true`}`;
   // Ist: NU-Rechnungen ohne Bestellung je Objekt/Monat und Rechnungen je Bestellung/Monat
   const booked = new Set(

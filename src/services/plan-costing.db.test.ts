@@ -199,6 +199,26 @@ describe.skipIf(!available)('Plan-Kalkulation (Soll)', () => {
     expect(plan2.rows.find((x) => x.site_id === s6)!.subcontractor).toBe(100000n);
   });
 
+  it('NU nur monatlich (Budget-Schalter): jährliche Pauschale zählt nicht, nicht doppelt', async () => {
+    const s7 = randomUUID();
+    const sup = randomUUID();
+    await sql`insert into app.sites (id, customer_id, site_no, name) values (${s7}, ${DEMO.company}, '2990277', 'NU-Jahr')`;
+    await sql`insert into app.suppliers (id, supplier_no, name, kind) values (${sup}, '79894', 'Jahr Sub GmbH', 'nachunternehmer')`;
+    await sql`insert into app.subcontracts (id, number, supplier_id, site_id, service_kind, frequency, billing, price_cents,
+                valid_from, status, created_by)
+              values (${randomUUID()}, 'BE-2026-0994', ${sup}, ${s7}, 'Unterhaltsreinigung', 'monatlich', 'pauschale_monat', 50000,
+                      '2026-10-01', 'erteilt', 't'),
+                     (${randomUUID()}, 'BE-2026-0995', ${sup}, ${s7}, 'Glasreinigung', 'jaehrlich', 'pauschale_monat', 120000,
+                      '2026-11-01', 'erteilt', 't')`;
+    // jährlich ab 11/2026: fällig am Ende des Zeitraums (10/2027), vorher nur die Monatspauschale (nicht doppelt)
+    const nov = await planCosting(sql, { from: '2026-11', to: '2026-11' }, { subMonthly: true });
+    expect(nov.rows.find((x) => x.site_id === s7)!.subcontractor).toBe(50000n);
+    const oct = await planCosting(sql, { from: '2027-10', to: '2027-10' }, { subMonthly: true });
+    const r = oct.rows.find((x) => x.site_id === s7)!;
+    expect(r.subcontractor).toBe(170000n);
+    expect(r.subMonthly).toBe(50000n);
+  });
+
   it('geschriebene Rechnung mit Leistungszeitraum zählt als Erlös (höherer Wert, Pauschale nicht doppelt)', async () => {
     const s5 = randomUUID();
     const inv = randomUUID();

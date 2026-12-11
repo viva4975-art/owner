@@ -82,6 +82,8 @@ export interface PlanSiteRow {
   employer: bigint;
   labor: bigint;
   subcontractor: bigint;
+  /** nur mit Option subMonthly: NU nur aus regelmäßigen (monatlich/wöchentlich) Bestellungen */
+  subMonthly?: bigint;
   material: bigint;
   margin: bigint;
   margin_bp: number | null;
@@ -162,7 +164,7 @@ function monthsOf(from: string, to: string): string[] {
 export async function planCosting(
   sql: Sql,
   period: { from: string; to: string },
-  opts: { cachedLabor?: boolean; skipGf?: boolean; skipIds?: Set<string> } = {},
+  opts: { cachedLabor?: boolean; skipGf?: boolean; skipIds?: Set<string>; subMonthly?: boolean } = {},
 ) {
   const months = monthsOf(period.from, period.to);
   const from = monthRange(period.from).from;
@@ -431,6 +433,16 @@ export async function planCosting(
     for (const e of await subcontractEstimates(sql, start, end, undefined, { plan: true }))
       nuEst.set(`${e.site_id}|${m}`, (nuEst.get(`${e.site_id}|${m}`) ?? 0n) + BigInt(e.cost));
   }
+  const nuMon = new Map<string, bigint>();
+  if (opts.subMonthly)
+    for (const m of months) {
+      const { start, end } = monthBounds(m);
+      for (const e of await subcontractEstimates(sql, start, end, undefined, {
+        plan: true,
+        recurringOnly: true,
+      }))
+        nuMon.set(`${e.site_id}|${m}`, (nuMon.get(`${e.site_id}|${m}`) ?? 0n) + BigInt(e.cost));
+    }
   // Bestellungen nach Ausführung (einmalig, quartalsweise …), auch Sammelbestellungen (Ahmed 16.11.)
   for (const [k, v] of await afterExecutionEstimates(sql, months, { plan: true }))
     nuEst.set(k, (nuEst.get(k) ?? 0n) + v);
@@ -467,6 +479,12 @@ export async function planCosting(
     const est = nuEst.get(k) ?? 0n;
     const inv = nuInv.get(k) ?? 0n;
     row(site).subcontractor += inv > est ? inv : est;
+    if (opts.subMonthly) {
+      // nur regelmäßige: höhere Rechnung nur, wenn die ganze Schätzung aus regelmäßigen Bestellungen stammt
+      const mon = nuMon.get(k) ?? 0n;
+      const r = row(site);
+      r.subMonthly = (r.subMonthly ?? 0n) + (mon === est && inv > est ? inv : mon);
+    }
   }
   // Material pauschal: Erlös × Satz, kaufmännisch auf Cent
   for (const r of acc.values())

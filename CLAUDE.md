@@ -6660,3 +6660,11 @@ Testadresse.
   die Zeile in bestehenden Budgets an). Nicht doppelt: Geschäftsführer zählte schon nur in den Gemeinkosten, Büro-Objekte
   hatten nie eine Zeile. Grund: Der Umsatz der Sonderreinigungen (einmalig/je Ausführung) ist im Budget nicht enthalten;
   in der Nachkalkulation (Ist) bleibt Sonderreinigung wie bisher ein eigenes Objekt mit umgebuchtem Erlös.
+- 2026-12-11: **Budget „Nur monatliche Leistungen“ auch für Nachunternehmer** (Ahmed: „NU mit einmaligen oder jährlichen
+  Rechnungen, z. B. Glas, sind trotzdem drin“): Beim Schalter zählen NU-Kosten nur noch aus regelmäßigen Bestellungen
+  (monatlich/wöchentlich: Pauschale, je Tag, Sammelbestellungen, je Stunde mit max. Std.); einmalige, quartalsweise,
+  halbjährliche, jährliche Bestellungen fallen weg. Gespeichert in `budget_site_months.sub_monthly` (Migration
+  `20270229000001`, `planCosting(..., { subMonthly })`, `subcontractEstimates(..., { recurringOnly })`); Entwürfe rechnen
+  einmal neu. **Fund nebenbei:** Eine einzelne NU-Bestellung „Pauschale je Monat“ mit Häufigkeit jährlich/quartalsweise/
+  einmalig zählte jeden Monat **und** zusätzlich im Ausführungsmonat (doppelt) – jetzt nur im Ausführungsmonat (Plan-,
+  Nachkalkulation, Budget).

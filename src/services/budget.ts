@@ -517,12 +517,26 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
   });
   const direct = new Map<
     string,
-    { minutes: number[]; labor: bigint[]; gross: bigint[]; holiday: bigint[]; sub: bigint[] }
+    {
+      minutes: number[];
+      labor: bigint[];
+      gross: bigint[];
+      holiday: bigint[];
+      sub: bigint[];
+      subMonthly: bigint[];
+    }
   >();
   const dRow = (site: string) => {
     let r = direct.get(site);
     if (!r) {
-      r = { minutes: MONTHS.map(() => 0), labor: zero(), gross: zero(), holiday: zero(), sub: zero() };
+      r = {
+        minutes: MONTHS.map(() => 0),
+        labor: zero(),
+        gross: zero(),
+        holiday: zero(),
+        sub: zero(),
+        subMonthly: zero(),
+      };
       direct.set(site, r);
     }
     return r;
@@ -578,7 +592,7 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
     const plan = await planCosting(
       sql,
       { from: month, to: month },
-      { cachedLabor: true, skipGf: true, skipIds: officeIds },
+      { cachedLabor: true, skipGf: true, skipIds: officeIds, subMonthly: true },
     );
     for (const r of plan.rows) {
       // interne Objekte und Sonderreinigung (Ahmed 11.12.: Sonderreiniger ohne eigenen Umsatz → Gemeinkosten)
@@ -589,6 +603,7 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
       d.gross[i]! += inc(r.gross, i);
       d.holiday[i]! += inc(r.holiday, i);
       d.sub[i]! += r.subcontractor;
+      d.subMonthly[i]! += r.subMonthly ?? 0n;
     }
     // Personal der Gemeinkosten: Objektleitungen (überall), Büro und Geschäftsführer (interne Objekte / ohne Objekt)
     const [others, leads] = await Promise.all([
@@ -729,6 +744,7 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
           labor_gross: String(r.gross),
           labor_holiday: String(r.holiday),
           subcontractor: String(r.subcontractor),
+          sub_monthly: String(d?.subMonthly[i] ?? 0n),
           material: String(material),
         });
       }
@@ -904,7 +920,7 @@ export async function setSiteExcluded(
 /** Stand des Rechenwegs; Entwürfe, die davor berechnet wurden, werden neu berechnet. */
 /** Kranktage je Vollzeit-Jahr, wenn nichts eingetragen ist (Ahmed 11.12.: „krank wahrscheinlich 5 Tage“) */
 export const SICK_DEFAULT = 5;
-const CALC_SINCE = '2026-12-11 19:15';
+const CALC_SINCE = '2026-12-11 19:20';
 
 export async function budgetStale(sql: Sql, b: Budget): Promise<boolean> {
   if (b.status !== 'entwurf' || b.computing) return false;
@@ -1146,6 +1162,7 @@ export async function budgetData(
         labor_gross: bigint;
         labor_holiday: bigint;
         subcontractor: bigint;
+        sub_monthly: bigint | null;
         material: bigint;
       }[]
     >`select * from app.budget_site_months where budget_id = ${budget.id}`,
@@ -1265,7 +1282,8 @@ export async function budgetData(
     r.labor[i] = BigInt(m.labor);
     r.gross[i] = BigInt(m.labor_gross);
     r.holiday[i] = BigInt(m.labor_holiday);
-    r.sub[i] = BigInt(m.subcontractor);
+    // Schalter „nur monatliche“: auch NU nur aus regelmäßigen Bestellungen (Ahmed 11.12.)
+    r.sub[i] = BigInt(opts.onlyMonthly && m.sub_monthly != null ? m.sub_monthly : m.subcontractor);
     r.material[i] = BigInt(m.material);
   }
   // Stunden von Hand, die die Einsatzplanung ersetzen: geplante Stunden/Lohn dieser Monate erst leeren

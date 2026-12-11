@@ -709,19 +709,36 @@ export async function setSubcontractStatus(
   id: string,
   status: 'erteilt' | 'beendet' | 'storniert',
   actor: string,
-  opts: { acceptMissing?: boolean } = {},
+  opts: { acceptMissing?: boolean; reason?: string } = {},
 ) {
   const [sc] = await sql<Subcontract[]>`select * from app.subcontracts where id = ${id}`;
   if (!sc) throw new BusinessError('Auftrag nicht gefunden');
   if (sc.status === status) return;
   const allowed: Record<string, string[]> = {
     entwurf: ['erteilt', 'storniert'],
-    erteilt: ['beendet'],
-    beendet: [],
+    // Erteilte/beendete stornieren (falsch angelegt, nie ausgeführt) – Ahmed 11.12.
+    erteilt: ['beendet', 'storniert'],
+    beendet: ['storniert'],
     storniert: [],
   };
   if (!allowed[sc.status]!.includes(status))
     throw new BusinessError(`Von „${SC_STATUS[sc.status]}“ nicht möglich`);
+  const reason = (opts.reason ?? '').trim();
+  if (status === 'storniert' && sc.status !== 'entwurf') {
+    if (!reason) throw new BusinessError('Bitte einen Grund für das Stornieren angeben');
+    const [{ n }] = (await sql`
+      select count(*)::int as n from app.incoming_invoices i
+       where i.status <> 'abgelehnt'
+         and (i.subcontract_id = ${id}
+              or exists (select 1 from app.incoming_invoice_subcontracts x
+                          where x.incoming_invoice_id = i.id and x.subcontract_id = ${id}))`) as unknown as [
+      { n: number },
+    ];
+    if (n > 0)
+      throw new BusinessError(
+        `Auftrag ${sc.number}: ${n === 1 ? 'eine Eingangsrechnung ist' : `${n} Eingangsrechnungen sind`} zugeordnet – erst die Zuordnung in der Eingangsrechnung lösen oder die Bestellung kündigen bzw. als erledigt markieren`,
+      );
+  }
   // Erledigt/beendet nur mit unterschriebenem Auftrag (Scan oder Handy-Unterschrift) – Ahmed 12.10.
   if (status === 'beendet' && !sc.signed_file_path && !sc.signed_external)
     throw new BusinessError(
@@ -758,7 +775,7 @@ export async function setSubcontractStatus(
            valid_to = case when ${status} = 'beendet' then coalesce(valid_to, ${todayBerlin()}::date) else valid_to end
      where id = ${id}`;
   await sql`insert into app.audit_log (actor, action, entity, entity_id, details)
-            values (${actor}, 'status', 'subcontract', ${id}, ${sql.json(missing.length ? { status, nachweise_fehlen: missing, ...(below ? { hinweis_bestaetigt: true } : {}) } : { status })})`;
+            values (${actor}, 'status', 'subcontract', ${id}, ${sql.json(missing.length ? { status, nachweise_fehlen: missing, ...(below ? { hinweis_bestaetigt: true } : {}) } : { status, ...(reason ? { status_alt: sc.status, grund: reason } : {}) })})`;
   // Aufgabe „NU-Auftrag freigeben“ aus der Anfrage der Objektleitung erledigt
   if (status === 'erteilt' || status === 'storniert')
     await sql`update app.tasks set status = 'done', done_at = now(), done_by = ${actor}

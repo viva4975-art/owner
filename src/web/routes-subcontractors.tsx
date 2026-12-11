@@ -2863,6 +2863,36 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
                     </p>
                   </details>
                 )}
+                {(sc.status === 'erteilt' || sc.status === 'beendet') && (
+                  <details style="margin-top:8px">
+                    <summary>Bestellung stornieren</summary>
+                    <form
+                      method="post"
+                      action={`/nachunternehmer/auftraege/${id}/status`}
+                      class="grid"
+                      style="margin-top:8px"
+                    >
+                      <input type="hidden" name="status" value="storniert" />
+                      <label>
+                        Grund *
+                        <input name="grund" required placeholder="z. B. falsch angelegt, nie ausgeführt" />
+                      </label>
+                      <div>
+                        <button
+                          class="btn danger sm"
+                          data-confirm="Bestellung stornieren? Sie zählt danach nirgends mehr (keine erwartete Rechnung, keine Kosten in der Kalkulation)."
+                        >
+                          Bestellung stornieren
+                        </button>
+                      </div>
+                    </form>
+                    <p class="small mut" style="margin:6px 0 0">
+                      Für Bestellungen, die falsch angelegt oder nie ausgeführt wurden. Wurde gearbeitet,
+                      lieber kündigen bzw. als erledigt markieren. Nicht möglich, solange eine
+                      Eingangsrechnung zugeordnet ist.
+                    </p>
+                  </details>
+                )}
               </div>
             )}
             {sc.cancelled_on && (
@@ -3772,7 +3802,10 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
     try {
       if (st !== 'erteilt' && st !== 'beendet' && st !== 'storniert')
         throw new BusinessError('Unbekannter Status');
-      await setSubcontractStatus(sql, id, st, c.get('actor'), { acceptMissing: b.hinweis_ok === '1' });
+      await setSubcontractStatus(sql, id, st, c.get('actor'), {
+        acceptMissing: b.hinweis_ok === '1',
+        reason: typeof b.grund === 'string' ? b.grund : '',
+      });
     } catch (e) {
       if (e instanceof BusinessError)
         return back(c, ret ?? `/nachunternehmer/auftraege/${id}`, { fehler: e.message });

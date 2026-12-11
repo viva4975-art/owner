@@ -6586,3 +6586,8 @@ Testadresse.
   im Eingabefenster schloss es, die ungespeicherten Eingaben kamen beim nächsten Öffnen aber wieder (Formularsicherung
   speicherte beim Schließen) – jetzt verworfen (`vdNoSave`, `DLG_JS`). Gilt für alle Eingabefenster.
 
+- 2026-12-11: **Erteilte NU-Bestellungen stornieren** (Ahmed): Bestellung → unten „Bestellung stornieren“ jetzt auch bei
+  erteilten und beendeten Bestellungen (vorher nur Entwürfe), Grund Pflicht (Protokoll mit altem Status und Grund).
+  Gesperrt, solange eine Eingangsrechnung (nicht abgelehnt) zugeordnet ist. Storniert zählt nirgends mehr (keine
+  erwartete Rechnung, keine Kosten in Nach-/Plan-Kalkulation). Für ausgeführte Arbeit weiter „kündigen“ bzw. „als
+  erledigt markieren“. Material-Bestellungen: Stornieren ging schon bei Entwurf und bestellt (geliefert nicht – Lager gebucht).

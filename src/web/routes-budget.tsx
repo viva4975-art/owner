@@ -98,7 +98,11 @@ interface Agg {
   adj: bigint;
   prev: bigint;
   minutes: number;
+  /** Lohn inkl. Feiertag und Nebenkosten (labor + vacation + sick = Personal gesamt) */
   labor: bigint;
+  wage: bigint;
+  employer: bigint;
+  holiday: bigint;
   vacation: bigint;
   sick: bigint;
   sub: bigint;
@@ -118,6 +122,9 @@ const agg = (rows: BudgetRow[], months: number[] = M12): Agg => {
     prev: 0n,
     minutes: 0,
     labor: 0n,
+    wage: 0n,
+    employer: 0n,
+    holiday: 0n,
     vacation: 0n,
     sick: 0n,
     sub: 0n,
@@ -137,6 +144,9 @@ const agg = (rows: BudgetRow[], months: number[] = M12): Agg => {
       a.prev += r.prev[i]!;
       a.minutes += r.minutes[i]!;
       a.labor += r.labor[i]!;
+      a.wage += r.wage[i]!;
+      a.employer += r.employer[i]!;
+      a.holiday += r.holiday[i]!;
       a.vacation += r.vacation[i]!;
       a.sick += r.sick[i]!;
       a.sub += r.sub[i]!;
@@ -268,9 +278,23 @@ const AmountHead = ({ first }: { first: string }) => (
   <tr>
     <th style="min-width:220px">{first}</th>
     <th class="r">Umsatz</th>
-    <th class="r">Lohn inkl. AG</th>
-    <th class="r" title="Ausfallzeiten: bezahlter Urlaub und Krankheit als Zuschlag auf den Lohn">
-      Urlaub / Krank
+    <th class="r" title="Brutto für die geplanten Arbeitsstunden">
+      Lohn&shy;kosten
+    </th>
+    <th
+      class="r"
+      title="Arbeitgeberanteile Sozialversicherung, Umlagen, BG – auf Lohn, Feiertag, Urlaub und Krank"
+    >
+      Neben&shy;kosten Lohn
+    </th>
+    <th class="r" title="Bezahlter Urlaub (Vertretung), brutto">
+      Urlaub
+    </th>
+    <th class="r" title="Lohnfortzahlung bei Krankheit (Vertretung), brutto">
+      Krank
+    </th>
+    <th class="r" title="Feiertagslohn (Entgeltfortzahlung an Feiertagen laut Planung), brutto">
+      Feier&shy;tag
     </th>
     <th class="r">Nachunter&shy;nehmer</th>
     <th class="r">Material</th>
@@ -295,17 +319,21 @@ const AmountCells = ({ a }: { a: Agg }) => (
     <td class="r nw" data-sort={String(a.revenue)} title={breakdown(a)}>
       <b>{eur0(a.revenue)}</b>
     </td>
-    <td class="r nw" data-sort={String(a.labor)}>
-      {eur0(a.labor)}
+    <td class="r nw" data-sort={String(a.wage)}>
+      {eur0(a.wage)}
       {a.minutes > 0 && <div class="small mut">{hours(a.minutes)}</div>}
     </td>
-    <td class="r nw" data-sort={String(a.vacation + a.sick)}>
-      {eur0(a.vacation + a.sick)}
-      {a.vacation + a.sick > 0n && (
-        <div class="small mut" style="white-space:nowrap">
-          U {eur0(a.vacation)} · K {eur0(a.sick)}
-        </div>
-      )}
+    <td class="r nw" data-sort={String(a.employer)}>
+      {eur0(a.employer)}
+    </td>
+    <td class="r nw" data-sort={String(a.vacation)}>
+      {eur0(a.vacation)}
+    </td>
+    <td class="r nw" data-sort={String(a.sick)}>
+      {eur0(a.sick)}
+    </td>
+    <td class="r nw" data-sort={String(a.holiday)}>
+      {eur0(a.holiday)}
     </td>
     <td class="r nw" data-sort={String(a.sub)}>
       {eur0(a.sub)}
@@ -362,8 +390,9 @@ const chartData = (d: BudgetData, rows: BudgetRow[], filtered: boolean) => {
   const a = agg(rows);
   const result = tot((m) => m.result);
   const structure = [
-    { label: 'Lohn inkl. AG-Kosten', href: null, cents: tot((m) => m.labor) },
-    { label: 'Ausfall Urlaub / Krank', href: null, cents: tot((m) => m.absence) },
+    { label: 'Lohnkosten', href: null, cents: a.wage },
+    { label: 'Nebenkosten Lohn', href: null, cents: a.employer },
+    { label: 'Urlaub / Krank / Feiertag', href: null, cents: a.vacation + a.sick + a.holiday },
     { label: 'Nachunternehmer', href: null, cents: tot((m) => m.sub) },
     { label: 'Material', href: null, cents: tot((m) => m.material) },
     { label: 'Gemeinkosten', href: null, cents: tot((m) => m.overhead) },
@@ -1326,8 +1355,9 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
               {eur0(sum.labor + sum.vacation + sum.sick + sum.sub + sum.material + sum.adjCost)}
             </div>
             <div class="s">
-              Lohn Objekte {eur0(sum.labor)} · Urlaub/Krank {eur0(sum.vacation + sum.sick)} · NU{' '}
-              {eur0(sum.sub)} · Material {eur0(sum.material + sum.adjCost)}
+              Lohnkosten {eur0(sum.wage)} · Nebenkosten {eur0(sum.employer)} · Urlaub {eur0(sum.vacation)} ·
+              Krank {eur0(sum.sick)} · Feiertag {eur0(sum.holiday)} · NU {eur0(sum.sub)} · Material{' '}
+              {eur0(sum.material + sum.adjCost)}
             </div>
             {!filtered && (
               <div
@@ -1370,7 +1400,8 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
             {MON_LONG[b.wage_increase_month - 1]}
             {b.pass_on ? ', an Kunden weitergegeben' : ', nicht weitergegeben'}· Urlaub{' '}
             {fmtDays(ab.vacation_days)} Tage (+{bpTxt(ab.vacation_bp)}) · Krank {fmtDays(ab.sick_days)} Tage
-            (+{bpTxt(ab.sick_bp)}) · Feiertage {ab.holidays} Tage (im Lohn enthalten)
+            (+{bpTxt(ab.sick_bp)}) · Feiertage {ab.holidays} Tage · Material {b.material_bp / 100} % · NU ohne
+            Einsätze {b.nu_estimate_bp / 100} %
           </summary>
           <form method="post" action={`/auswertungen/budget/${year}/einstellungen`} data-noback>
             <div class="grid">
@@ -1438,6 +1469,28 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
                 </span>
               </label>
               <label>
+                Material in % vom Umsatz
+                <input
+                  name="material"
+                  inputmode="decimal"
+                  value={String(b.material_bp / 100).replace('.', ',')}
+                  disabled={!draft || !edit}
+                />
+              </label>
+              <label>
+                Objekte ohne Einsätze: Nachunternehmer in % vom Umsatz
+                <input
+                  name="nu_estimate"
+                  inputmode="decimal"
+                  value={String(b.nu_estimate_bp / 100).replace('.', ',')}
+                  disabled={!draft || !edit}
+                />
+                <span class="small mut">
+                  z. B. Tiefgarage, Glas: keine Einsätze und keine NU-Bestellung → NU-Kosten geschätzt, der
+                  Rest bleibt für uns bzw. die Gemeinkosten.
+                </span>
+              </label>
+              <label>
                 Notiz
                 <textarea name="note" rows={2} disabled={!draft || !edit}>
                   {b.note ?? ''}
@@ -1451,15 +1504,16 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
             )}
           </form>
           <p class="small mut">
-            Lohn Objekte = Einsatzplanung {year} wie Lohnarten + Arbeitgeberkosten nach Lohnhöhe
-            (Minijob/Midijob/regulär, Sätze unter Plan-Kalkulation). Die {ab.holidays} Feiertage (Mo–Fr) sind
-            darin schon als Feiertagslohn (Entgeltfortzahlung) bezahlt, inkl. Arbeitgeberkosten. Urlaub und
-            Krankheit separat als Zuschlag auf diesen Lohn (also auch mit Arbeitgeberkosten): Ausfalltage ÷
-            Anwesenheitstage ({ab.workdays} Tage Mo–Fr − {ab.holidays} Feiertage − Urlaub − Krank ={' '}
-            {fmtDays(ab.present)} Tage), weil für jeden Ausfalltag eine Vertretung bezahlt wird.
-            Geschäftsführer, Objektleitung und Büro stehen nur in den Gemeinkosten, nicht im Lohn der Objekte.
-            Nachunternehmer laut erteilten Bestellungen. Material {''}pauschal in % vom Umsatz. Einsätze, die
-            erst später geplant werden, fehlen – dann Lohn über eine Anpassung am Objekt ergänzen.
+            Umsatz = monatliche Pauschalen und Turnus-Aufträge (z. B. jährlich) im Monat der Rechnung.
+            Lohnkosten = Plan-Stunden der Mitarbeitenden am Objekt × Stundenlohn (brutto). Feiertag = bezahlte
+            Feiertage laut Planung ({ab.holidays} Tage Mo–Fr). Urlaub und Krank = Vertretung für die
+            Ausfalltage: Ausfalltage ÷ Anwesenheitstage ({ab.workdays} Tage Mo–Fr − {ab.holidays} Feiertage −
+            Urlaub − Krank = {fmtDays(ab.present)} Tage) auf den Brutto-Lohn. Nebenkosten Lohn =
+            Arbeitgeberanteile (Minijob/Midijob/regulär, Sätze unter Plan-Kalkulation) auf Lohn, Feiertag,
+            Urlaub und Krank. Geschäftsführer, Objektleitung und Büro nur in den Gemeinkosten, nie direkt beim
+            Kunden. Nachunternehmer laut erteilten Bestellungen; Objekte ohne Einsätze und ohne Bestellung
+            (Tiefgarage, Glas …) mit {b.nu_estimate_bp / 100} % vom Umsatz. Material {b.material_bp / 100} %
+            vom Umsatz. Fehlen Einsätze, die noch geplant werden, Lohn über eine Anpassung am Objekt ergänzen.
           </p>
         </details>
         <Tabs tabs={tabs} active={view} />
@@ -1565,10 +1619,12 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
       ['Preiserhöhung (Lohnanteil)', r.increase],
       ['Anpassung Umsatz', r.adjRevenue],
       ['Umsatz', r.revenue],
-      ['Lohn inkl. AG-Kosten', r.labor],
-      ['Ausfall Urlaub', r.vacation],
-      ['Ausfall Krank', r.sick],
-      ['Nachunternehmer', r.sub],
+      ['Lohnkosten', r.wage],
+      ['Nebenkosten Lohn', r.employer],
+      ['Urlaub', r.vacation],
+      ['Krank', r.sick],
+      ['Feiertag', r.holiday],
+      [r.subEstimated ? 'Nachunternehmer (geschätzt)' : 'Nachunternehmer', r.sub],
       ['Material', r.material],
       ['Anpassung Kosten', r.adjCost],
       ['Deckungsbeitrag (vor Gemeinkosten)', r.db, true],
@@ -1824,8 +1880,11 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
     const amountRow = (a: Agg) => [
       n(a.revenue),
       hrs(a.minutes),
-      n(a.labor),
-      n(a.vacation + a.sick),
+      n(a.wage),
+      n(a.employer),
+      n(a.vacation),
+      n(a.sick),
+      n(a.holiday),
       n(a.sub),
       n(a.material + a.adjCost),
       n(a.db),
@@ -1836,8 +1895,11 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
     const amountHead = [
       'Umsatz',
       'Stunden',
-      'Lohn inkl. AG',
-      'Urlaub/Krank',
+      'Lohnkosten',
+      'Nebenkosten Lohn',
+      'Urlaub',
+      'Krank',
+      'Feiertag',
       'Nachunternehmer',
       'Material/Sonst.',
       'DB vor Gemeinkosten',
@@ -1999,7 +2061,7 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
         {
           label: 'Direkte Kosten',
           value: eur0(all.labor + all.vacation + all.sick + all.sub + all.material + all.adjCost),
-          sub: `Lohn ${eur0(all.labor)} · Urlaub/Krank ${eur0(all.vacation + all.sick)} · NU ${eur0(all.sub)}`,
+          sub: `Lohn ${eur0(all.wage)} · Nebenk. ${eur0(all.employer)} · U/K/F ${eur0(all.vacation + all.sick + all.holiday)} · NU ${eur0(all.sub)}`,
         },
         {
           label: 'Deckungsbeitrag (vor GK)',
@@ -2042,23 +2104,29 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
       overhead: filtered ? [] : ch.overhead,
     });
     const cols = [
-      { label: 'Bezeichnung', width: 190, wrap: true },
-      { label: 'Umsatz', width: 70, align: 'right' as const },
-      { label: 'Lohn inkl. AG', width: 66, align: 'right' as const },
-      { label: 'Urlaub/Krank', width: 60, align: 'right' as const },
-      { label: 'NU', width: 58, align: 'right' as const },
-      { label: 'Material', width: 56, align: 'right' as const },
-      { label: 'DB vor GK', width: 66, align: 'right' as const },
-      { label: 'Gemeinkosten', width: 66, align: 'right' as const },
-      { label: 'Ergebnis', width: 66, align: 'right' as const },
+      { label: 'Bezeichnung', width: 150, wrap: true },
+      { label: 'Umsatz', width: 62, align: 'right' as const },
+      { label: 'Lohnkosten', width: 58, align: 'right' as const },
+      { label: 'Nebenkost.', width: 52, align: 'right' as const },
+      { label: 'Urlaub', width: 46, align: 'right' as const },
+      { label: 'Krank', width: 44, align: 'right' as const },
+      { label: 'Feiertag', width: 46, align: 'right' as const },
+      { label: 'NU', width: 54, align: 'right' as const },
+      { label: 'Material', width: 48, align: 'right' as const },
+      { label: 'DB vor GK', width: 58, align: 'right' as const },
+      { label: 'Gemeinkost.', width: 56, align: 'right' as const },
+      { label: 'Ergebnis', width: 58, align: 'right' as const },
       { label: 'Marge', width: 44, align: 'right' as const },
     ];
     const red: [number, number, number] = [0.7, 0.15, 0.12];
     const cells = (label: string, a: Agg, bold = false): PdfRow => [
       bold ? { text: label, bold: true } : label,
       bold ? { text: eur0(a.revenue), bold: true } : eur0(a.revenue),
-      eur0(a.labor),
-      eur0(a.vacation + a.sick),
+      eur0(a.wage),
+      eur0(a.employer),
+      eur0(a.vacation),
+      eur0(a.sick),
+      eur0(a.holiday),
       eur0(a.sub),
       eur0(a.material + a.adjCost),
       a.db < 0n ? { text: eur0(a.db), color: red } : eur0(a.db),
@@ -2099,7 +2167,7 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
       rows: tableRows,
       fontSize: 7.5,
       footnote:
-        'Planwerte netto. Umsatz aus den Leistungen (monatlich, quartalsweise, halbjährlich, jährlich), Preiserhöhung über den Lohnanteil; Lohn laut Einsatzplanung inkl. Arbeitgeberkosten; Gemeinkosten nach Umsatz verteilt.',
+        'Planwerte netto. Umsatz aus den Leistungen (monatlich, quartalsweise, halbjährlich, jährlich), Preiserhöhung über den Lohnanteil; Lohnkosten laut Einsatzplanung, Nebenkosten = Arbeitgeberanteile auf Lohn, Urlaub, Krank, Feiertag; Objekte ohne Einsätze mit geschätztem NU-Anteil; Büro, Objektleitung, Geschäftsführer in den Gemeinkosten, nach Umsatz verteilt.',
     });
     const parts = [overview, main];
     if (!filtered) {
@@ -2232,6 +2300,10 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
           note: typeof b.note === 'string' && b.note.trim() ? b.note.trim().slice(0, 2000) : null,
           vacation_days: vac ?? 30,
           sick_days: dayIn(b.sick_days, 'Kranktage'),
+          ...(b.material != null && { material_bp: Math.round((dayIn(b.material, 'Material') ?? 0) * 100) }),
+          ...(b.nu_estimate != null && {
+            nu_estimate_bp: Math.round((dayIn(b.nu_estimate, 'Nachunternehmer-Anteil') ?? 0) * 100),
+          }),
         },
         c.get('actor'),
       );
@@ -2501,12 +2573,19 @@ const CostDetail = ({ r, nu }: { r: BudgetRow; nu: NuOrder[] | undefined }) => {
   const hours = r.minutes.reduce((a, b) => a + b, 0) / 60;
   const items: [string, bigint, (string | undefined)?][] = [
     [
-      'Lohn eigene Leute',
-      total(r.labor),
+      'Lohnkosten eigene Leute',
+      total(r.wage),
       hours ? `${Math.round(hours).toLocaleString('de-DE')} Std.` : undefined,
     ],
-    ['Urlaub / Krank', total(r.vacation) + total(r.sick)],
-    ['Nachunternehmer', total(r.sub)],
+    ['Nebenkosten Lohn', total(r.employer)],
+    ['Urlaub', total(r.vacation)],
+    ['Krank', total(r.sick)],
+    ['Feiertag', total(r.holiday)],
+    [
+      'Nachunternehmer',
+      total(r.sub),
+      r.subEstimated ? 'geschätzt: keine Einsätze, keine NU-Bestellung' : undefined,
+    ],
     ['Material', total(r.material)],
     ['Sonstige Kosten (von Hand)', total(r.adjCost)],
     ['Gemeinkosten-Anteil', total(r.overhead)],

@@ -107,6 +107,10 @@ export interface Budget {
   sick_days: number | null;
   sick_days_auto: number | null;
   sick_basis: string | null;
+  /** Material in % vom Umsatz (Basispunkte, Standard 3 %) */
+  material_bp: number;
+  /** Objekte ohne Einsätze und ohne NU-Bestellung: Nachunternehmer-Anteil vom Umsatz (Standard 80 %) */
+  nu_estimate_bp: number;
 }
 
 export interface BudgetCostRow {
@@ -146,7 +150,8 @@ export interface BudgetAdjustment {
 const BUDGET_COLS = (sql: Sql) => sql`
   id, year, status, wage_increase_bp, wage_increase_month, pass_on, extra_like_prev, allocate, note, computing,
   compute_error, computed_at::text, computed_by, approved_at::text, approved_by, vacation_days::float8 as vacation_days,
-  sick_days::float8 as sick_days, sick_days_auto::float8 as sick_days_auto, sick_basis`;
+  sick_days::float8 as sick_days, sick_days_auto::float8 as sick_days_auto, sick_basis,
+  material_bp, nu_estimate_bp`;
 
 export async function listBudgets(sql: Sql) {
   return sql<{ id: string; year: number; status: string; computed_at: string | null }[]>`
@@ -228,6 +233,8 @@ export async function saveBudgetSettings(
     note: string | null;
     vacation_days?: number;
     sick_days?: number | null;
+    material_bp?: number;
+    nu_estimate_bp?: number;
   },
   actor: string,
 ) {
@@ -239,6 +246,16 @@ export async function saveBudgetSettings(
   if (s.vacation_days != null)
     await sql`update app.budgets set vacation_days = ${s.vacation_days}, sick_days = ${s.sick_days ?? null}
               where id = ${id}`;
+  if (s.material_bp != null) {
+    if (!Number.isInteger(s.material_bp) || s.material_bp < 0 || s.material_bp > 5000)
+      throw new BusinessError('Material: 0 bis 50 %');
+    await sql`update app.budgets set material_bp = ${s.material_bp} where id = ${id}`;
+  }
+  if (s.nu_estimate_bp != null) {
+    if (!Number.isInteger(s.nu_estimate_bp) || s.nu_estimate_bp < 0 || s.nu_estimate_bp > 10000)
+      throw new BusinessError('Nachunternehmer-Anteil: 0 bis 100 %');
+    await sql`update app.budgets set nu_estimate_bp = ${s.nu_estimate_bp} where id = ${id}`;
+  }
   if (!Number.isInteger(s.wage_increase_bp) || s.wage_increase_bp < 0 || s.wage_increase_bp > 5000)
     throw new BusinessError('Tariferhöhung: 0 bis 50 %');
   if (!Number.isInteger(s.wage_increase_month) || s.wage_increase_month < 1 || s.wage_increase_month > 12)
@@ -483,11 +500,14 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
     wageMonth: b.wage_increase_month,
     passOn: b.pass_on,
   });
-  const direct = new Map<string, { minutes: number[]; labor: bigint[]; sub: bigint[] }>();
+  const direct = new Map<
+    string,
+    { minutes: number[]; labor: bigint[]; gross: bigint[]; holiday: bigint[]; sub: bigint[] }
+  >();
   const dRow = (site: string) => {
     let r = direct.get(site);
     if (!r) {
-      r = { minutes: MONTHS.map(() => 0), labor: zero(), sub: zero() };
+      r = { minutes: MONTHS.map(() => 0), labor: zero(), gross: zero(), holiday: zero(), sub: zero() };
       direct.set(site, r);
     }
     return r;
@@ -510,6 +530,20 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
          where c.is_internal and s.id <> ${SPECIAL_SITE_ID}`
     ).map((x) => x.id),
   );
+  // Büro (Ahmed 11.12.: „Bürokosten, Objektleiter nie zu Kunde direkt, sondern zu den Gemeinkosten“):
+  // Mitarbeitende mit eigenem Benutzerkonto bzw. Tag Büro/Verwaltung/Buchhaltung, Geschäftsführer
+  const officeIds = new Set(
+    emps
+      .filter(
+        (e) =>
+          isManagingDirector(e.tags, { name: e.full_name, managingDirector: e.md }) ||
+          (e.tags ?? []).some((t) => /büro|buero|verwaltung|buchhaltung|geschäftsf/i.test(t)),
+      )
+      .map((e) => e.id),
+  );
+  for (const p of await sql<{ employee_id: string }[]>`
+    select employee_id from app.profiles where employee_id is not null`)
+    officeIds.add(p.employee_id);
   type PersCat = 'lead' | 'office' | 'gf';
   const persons = new Map<
     string,
@@ -526,12 +560,18 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
   for (const i of MONTHS) {
     const month = mKey(year, i);
     const { start, end } = monthBounds(month);
-    const plan = await planCosting(sql, { from: month, to: month }, { cachedLabor: true, skipGf: true });
+    const plan = await planCosting(
+      sql,
+      { from: month, to: month },
+      { cachedLabor: true, skipGf: true, skipIds: officeIds },
+    );
     for (const r of plan.rows) {
       if (r.internal) continue;
       const d = dRow(r.site_id);
       d.minutes[i]! += r.minutes;
       d.labor[i]! += inc(r.labor, i);
+      d.gross[i]! += inc(r.gross, i);
+      d.holiday[i]! += inc(r.holiday, i);
       d.sub[i]! += r.subcontractor;
     }
     // Personal der Gemeinkosten: Objektleitungen (überall), Büro und Geschäftsführer (interne Objekte / ohne Objekt)
@@ -555,7 +595,8 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
             rates,
           ).costCents;
       const isLead = parts.some((p) => p.lead);
-      const own = isLead || gf ? parts : parts.filter((p) => !p.site_id || internal.has(p.site_id));
+      const own =
+        isLead || officeIds.has(empId) ? parts : parts.filter((p) => !p.site_id || internal.has(p.site_id));
       const g = own.reduce((a, p) => a + p.gross, 0n);
       if (g <= 0n) continue;
       const emp = round(employer * g, gross);
@@ -639,6 +680,8 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
           prev_revenue: rv?.prev[i] ?? 0n,
           minutes: d?.minutes[i] ?? 0,
           labor: d?.labor[i] ?? 0n,
+          gross: d?.gross[i] ?? 0n,
+          holiday: d?.holiday[i] ?? 0n,
           subcontractor: d?.sub[i] ?? 0n,
         };
         const rev = r.revenue_flat + r.revenue_cycle + r.revenue_extra + r.revenue_increase;
@@ -655,6 +698,8 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
           prev_revenue: String(r.prev_revenue),
           minutes: r.minutes,
           labor: String(r.labor),
+          labor_gross: String(r.gross),
+          labor_holiday: String(r.holiday),
           subcontractor: String(r.subcontractor),
           material: String(material),
         });
@@ -992,11 +1037,22 @@ export interface BudgetRow {
   prev: bigint[];
   revenue: bigint[];
   minutes: number[];
+  /** Lohn gesamt laut Planung inkl. Feiertag und aller Nebenkosten (= wage + holiday + employer) */
   labor: bigint[];
-  /** Ausfallkosten Urlaub / Krankheit auf den Lohn */
+  /** Lohnkosten (brutto für gearbeitete Stunden) */
+  wage: bigint[];
+  /** Feiertagslohn (brutto) */
+  holiday: bigint[];
+  /** Nebenkosten Lohn (Arbeitgeberanteile auf Lohn, Feiertag, Urlaub, Krank) */
+  employer: bigint[];
+  /** brutto aus der Planung (Lohnkosten + Feiertag) – Grundlage der Ausfallzuschläge */
+  gross: bigint[];
+  /** Ausfallkosten Urlaub / Krankheit (brutto) */
   vacation: bigint[];
   sick: bigint[];
   sub: bigint[];
+  /** Nachunternehmer geschätzt (Objekt ohne Einsätze und ohne NU-Bestellung) */
+  subEstimated: boolean;
   material: bigint[];
   adjCost: bigint[];
   direct: bigint[];
@@ -1052,6 +1108,8 @@ export async function budgetData(sql: Sql, year: number): Promise<BudgetData | n
         prev_revenue: bigint;
         minutes: number;
         labor: bigint;
+        labor_gross: bigint;
+        labor_holiday: bigint;
         subcontractor: bigint;
         material: bigint;
       }[]
@@ -1112,9 +1170,14 @@ export async function budgetData(sql: Sql, year: number): Promise<BudgetData | n
     revenue: zero(),
     minutes: MONTHS.map(() => 0),
     labor: zero(),
+    wage: zero(),
+    holiday: zero(),
+    employer: zero(),
+    gross: zero(),
     vacation: zero(),
     sick: zero(),
     sub: zero(),
+    subEstimated: false,
     material: zero(),
     adjCost: zero(),
     direct: zero(),
@@ -1156,6 +1219,8 @@ export async function budgetData(sql: Sql, year: number): Promise<BudgetData | n
     r.increase[i] = BigInt(m.revenue_increase);
     r.minutes[i] = m.minutes;
     r.labor[i] = BigInt(m.labor);
+    r.gross[i] = BigInt(m.labor_gross);
+    r.holiday[i] = BigInt(m.labor_holiday);
     r.sub[i] = BigInt(m.subcontractor);
     r.material[i] = BigInt(m.material);
   }
@@ -1165,6 +1230,8 @@ export async function budgetData(sql: Sql, year: number): Promise<BudgetData | n
       const r = siteRow(a.site_id);
       for (let i = a.from_month - 1; i < a.to_month; i++) {
         r.labor[i] = 0n;
+        r.gross[i] = 0n;
+        r.holiday[i] = 0n;
         r.minutes[i] = 0;
       }
     }
@@ -1197,7 +1264,9 @@ export async function budgetData(sql: Sql, year: number): Promise<BudgetData | n
       r.adjRevenue[i]! += a.revenue_month;
       r.adjCost[i]! += a.cost_month;
       r.sub[i]! += a.sub_month;
+      // Stundensatz inkl. AG-Kosten: Anteil Lohn/Nebenkosten unbekannt → zählt als Lohnkosten
       r.labor[i]! += hoursCost;
+      r.gross[i]! += hoursCost;
       r.minutes[i]! += Math.round(a.hours_month * 60);
     }
   }
@@ -1219,14 +1288,42 @@ export async function budgetData(sql: Sql, year: number): Promise<BudgetData | n
     sick_bp: bpOf(sickDays),
   };
   const rows = [...map.values()];
-  for (const r of rows)
-    for (const i of MONTHS) {
-      r.vacation[i] = round(r.labor[i]! * BigInt(absence.vacation_bp), 10000n);
-      r.sick[i] = round(r.labor[i]! * BigInt(absence.sick_bp), 10000n);
+  const materialBp = BigInt(budget.material_bp ?? 300);
+  const nuBp = BigInt(budget.nu_estimate_bp ?? 8000);
+  for (const r of rows) {
+    for (const i of MONTHS)
       r.revenue[i] = r.flat[i]! + r.cycle[i]! + r.extra[i]! + r.increase[i]! + r.adjRevenue[i]!;
+    // Objekte ohne Einsätze und ohne NU-Bestellung (z. B. Tiefgarage, Glas): Nachunternehmer = 80 % vom Umsatz
+    // (Ahmed 11.12.), Rest bleibt für uns bzw. Gemeinkosten – dann auch kein Material
+    r.subEstimated =
+      !!r.site_id &&
+      nuBp > 0n &&
+      sum(r.revenue) > 0n &&
+      r.minutes.every((x) => !x) &&
+      r.labor.every((x) => !x) &&
+      r.sub.every((x) => !x);
+    for (const i of MONTHS) {
+      const rev = r.revenue[i]!;
+      if (r.subEstimated) {
+        r.sub[i] = rev > 0n ? round(rev * nuBp, 10000n) : 0n;
+        r.material[i] = 0n;
+      } else if (r.site_id) r.material[i] = rev > 0n ? round(rev * materialBp, 10000n) : 0n;
+      // Lohn aufteilen: Lohnkosten, Feiertag, Urlaub, Krank (brutto) + Nebenkosten (AG-Anteile auf alles)
+      const labor = r.labor[i]!;
+      const gross = r.gross[i]! > 0n && r.gross[i]! <= labor ? r.gross[i]! : labor;
+      const holiday = r.holiday[i]! <= gross ? r.holiday[i]! : 0n;
+      r.vacation[i] = round(gross * BigInt(absence.vacation_bp), 10000n);
+      r.sick[i] = round(gross * BigInt(absence.sick_bp), 10000n);
+      const totalPers = labor + round(labor * BigInt(absence.vacation_bp + absence.sick_bp), 10000n);
+      r.holiday[i] = holiday;
+      r.wage[i] = gross - holiday;
+      r.employer[i] = totalPers - gross - r.vacation[i]! - r.sick[i]!;
+      // labor = Lohn inkl. Feiertag und Nebenkosten (ohne Urlaub/Krank-Brutto); labor + vacation + sick = Personal
+      r.labor[i] = r.wage[i]! + r.holiday[i]! + r.employer[i]!;
       r.direct[i] = r.labor[i]! + r.vacation[i]! + r.sick[i]! + r.sub[i]! + r.material[i]! + r.adjCost[i]!;
       r.db[i] = r.revenue[i]! - r.direct[i]!;
     }
+  }
   const overhead = zero();
   const invest = zero();
   for (const c of costs) for (const i of MONTHS) (c.invest ? invest : overhead)[i]! += c.amounts[i]!;

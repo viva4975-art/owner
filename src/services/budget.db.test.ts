@@ -35,6 +35,8 @@ describe.skipIf(!available)('Budgetplanung', () => {
   const worker = randomUUID();
   const lead = randomUUID();
   const office = randomUUID();
+  const gf = randomUUID();
+  const tg = randomUUID();
   beforeAll(async () => {
     sql = await freshDatabase();
     await sql`insert into app.sites (id, customer_id, site_no, name) values (${site}, ${DEMO.company}, '2990301', 'Budget-Objekt')`;
@@ -48,6 +50,18 @@ describe.skipIf(!available)('Budgetplanung', () => {
               values (${worker}, '9871', 'Rein', 'Budget', '2025-01-01', 'vollzeit', 40, 'individuell', 1500, ${[] as string[]}),
                      (${lead}, '9872', 'Leit', 'Budget', '2025-01-01', 'vollzeit', 40, 'individuell', 2000, ${['Objektleitung']}),
                      (${office}, '9873', 'Buero', 'Budget', '2025-01-01', 'teilzeit', 20, 'individuell', 1800, ${[] as string[]})`;
+    // Tiefgarage: Pauschale ohne Einsätze und ohne NU-Bestellung → NU geschätzt (Ahmed 11.12.)
+    await sql`insert into app.sites (id, customer_id, site_no, name) values (${tg}, ${DEMO.company}, '2990302', 'TG Budget')`;
+    await sql`insert into app.site_services (id, site_id, kind, description, unit_code, quantity_milli,
+                unit_price_cents, vat_rate_bp, valid_from, billing_cycle)
+              values (${randomUUID()}, ${tg}, 'monthly_flat', 'Tiefgaragenreinigung', 'LS', 1000, 100000, 1900, '2026-01-01', 'monatlich')`;
+    // Geschäftsführer mit Einsatz am Kunden-Objekt: nur Gemeinkosten
+    await sql`insert into app.employees (id, personnel_no, first_name, last_name, entry_date, employment_type, weekly_hours,
+                pay_model, hourly_wage_cents, tags)
+              values (${gf}, '9874', 'Chef', 'Budget', '2025-01-01', 'vollzeit', 40, 'individuell', 3000, ${['Geschäftsführer']})`;
+    for (const wd of [1, 3])
+      await sql`insert into app.shift_plans (id, employee_id, site_id, weekday, start_time, end_time, break_minutes, valid_from)
+                values (${randomUUID()}, ${gf}, ${site}, ${wd}, '13:00', '15:00', 0, '2026-01-01')`;
     const [b] = await sql<{ id: string }[]>`
       select s.id from app.sites s join app.customers c on c.id = s.customer_id where s.site_no = 'INT-BUERO'`;
     for (const wd of [1, 2, 3, 4, 5]) {
@@ -93,7 +107,21 @@ describe.skipIf(!available)('Budgetplanung', () => {
     expect(r.labor[0]!).toBeGreaterThan(0n);
     expect(r.minutes[0]).toBeGreaterThan(0);
     // Material 2 % vom Umsatz
-    expect(r.material[0]).toBe(4000n);
+    expect(r.material[0]).toBe(6000n); // 3 % (Ahmed 11.12.)
+    // Lohn aufgeteilt: Lohnkosten + Feiertag + Nebenkosten = Lohn
+    expect(r.wage[0]! + r.holiday[0]! + r.employer[0]!).toBe(r.labor[0]);
+    expect(r.employer[0]!).toBeGreaterThan(0n);
+    expect(r.holiday[0]!).toBeGreaterThan(0n); // 01.01. und 06.01.2027 sind Feiertage
+    // Tiefgarage ohne Einsätze: 80 % NU, kein Material
+    const t = d.rows.find((x) => x.site_id === tg)!;
+    expect(t.subEstimated).toBe(true);
+    expect(t.sub[0]).toBe(80000n);
+    expect(t.material[0]).toBe(0n);
+    expect(t.labor[0]).toBe(0n);
+    // Geschäftsführer nicht im Lohn des Objekts, sondern in den Gemeinkosten
+    const chef = (await budgetPersons(sql, b.id)).find((p) => p.employee_id === gf)!;
+    expect(chef.category).toBe('gf');
+    expect(chef.minutes[0]!).toBeGreaterThan(0);
     const leadRow = d.costs.find((c) => c.category === 'objektleitung')!;
     const officeRow = d.costs.find((c) => c.category === 'buero_personal')!;
     expect(leadRow.amounts[0]!).toBeGreaterThan(0n);

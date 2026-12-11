@@ -6624,3 +6624,21 @@ Testadresse.
   Feiertage (Mo–Fr, Bayern 2027 ≈ 11) sind im Plan-Lohn schon als Feiertagslohn bezahlt, inkl. AG-Kosten – kein
   Extra-Zuschlag (sonst doppelt); Urlaub/Krank-Zuschlag = Ausfalltage ÷ Anwesenheitstage auf Lohn inkl. AG-Kosten.
   Entwürfe rechnen beim nächsten Öffnen einmal neu (`CALC_SINCE`).
+- 2026-12-11: **Budget neu aufgebaut** (Ahmed: „Objekte haben monatliche Pauschalen, Plan-Zeit der Mitarbeiter, 3 %
+  Material; Büro und Objektleiter nie zum Kunden direkt; anzeigen Lohnkosten, Nebenkosten Lohn, Krank, Urlaub,
+  Feiertag, Gemeinkosten, Ergebnis, NU; ohne Einsätze 80 % NU“):
+  - Spalten überall (Tabellen, Objekt-Detail, „Kosten anzeigen“, Excel, PDF, Kacheln): Umsatz · Lohnkosten (brutto der
+    Plan-Stunden) · Nebenkosten Lohn (AG-Anteile auf Lohn, Feiertag, Urlaub, Krank) · Urlaub · Krank · Feiertag
+    (Feiertagslohn laut Planung) · NU · Material · DB · Gemeinkosten · Ergebnis. `LaborShare.holiday` und
+    `PlanSiteRow.holiday` liefern den Feiertagslohn; `budget_site_months.labor_gross/labor_holiday` (Migration
+    `20270226000001`). Urlaub/Krank = Ausfalltage ÷ Anwesenheitstage auf den Brutto-Lohn, AG-Anteile darauf in
+    „Nebenkosten“. Summe unverändert gegenüber vorher.
+  - Nie direkt beim Kunden: Geschäftsführer, Objektleitung und Büro (Mitarbeitende mit Benutzerkonto in der App oder Tag
+    Büro/Verwaltung/Buchhaltung) – ihre ganze Zeit/Lohn geht in die Gemeinkosten (`planCosting(..., { skipIds })`).
+    **Achtung:** Ein Vorarbeiter mit eigenem App-Konto zählt damit auch als Büro – dann unter Gemeinkosten → „Wer
+    steckt dahinter?“ umstellen geht nicht zurück zum Objekt; ggf. melden.
+  - Material je Budget einstellbar (Standard **3 %** vom Umsatz, `budgets.material_bp`), nur Objekte.
+  - **Objekte ohne Einsätze und ohne NU-Bestellung** (Tiefgarage, Glas …): NU = **80 % vom Umsatz** (einstellbar,
+    `budgets.nu_estimate_bp`), kein Material, Rest = Deckungsbeitrag; „Kosten anzeigen“ nennt „geschätzt“.
+  - Turnus-Aufträge (z. B. jährlich) zählen wie bisher im Monat der Rechnung bzw. Fälligkeit; einmalige nicht.
+  - Feiertage 2027 (Bayern, Mo–Fr): 8 Tage laut Kalender (Ahmed schätzte 11 – das ist der Schnitt über die Jahre).

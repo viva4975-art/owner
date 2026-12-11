@@ -77,6 +77,8 @@ export interface PlanSiteRow {
   revenue: bigint;
   minutes: number;
   gross: bigint;
+  /** darin Feiertagslohn */
+  holiday: bigint;
   employer: bigint;
   labor: bigint;
   subcontractor: bigint;
@@ -160,7 +162,7 @@ function monthsOf(from: string, to: string): string[] {
 export async function planCosting(
   sql: Sql,
   period: { from: string; to: string },
-  opts: { cachedLabor?: boolean; skipGf?: boolean } = {},
+  opts: { cachedLabor?: boolean; skipGf?: boolean; skipIds?: Set<string> } = {},
 ) {
   const months = monthsOf(period.from, period.to);
   const from = monthRange(period.from).from;
@@ -256,6 +258,7 @@ export async function planCosting(
         revenue: 0n,
         minutes: 0,
         gross: 0n,
+        holiday: 0n,
         employer: 0n,
         subcontractor: 0n,
         material: 0n,
@@ -334,13 +337,13 @@ export async function planCosting(
   const empAcc = new Map<string, PlanEmployeeRow>();
   for (const m of months) {
     const { start, end } = monthBounds(m);
-    const byEmp = new Map<string, { site: string; minutes: number; gross: bigint }[]>();
+    const byEmp = new Map<string, { site: string; minutes: number; gross: bigint; holiday: bigint }[]>();
     for (const sh of await laborFromPayroll(sql, start, end, {
       salaryOnly: true,
       cached: !!opts.cachedLabor,
     })) {
       const l = byEmp.get(sh.employee_id) ?? [];
-      l.push({ site: sh.site_id, minutes: sh.minutes, gross: sh.gross });
+      l.push({ site: sh.site_id, minutes: sh.minutes, gross: sh.gross, holiday: sh.holiday });
       byEmp.set(sh.employee_id, l);
     }
     for (const [empId, parts] of byEmp) {
@@ -350,7 +353,7 @@ export async function planCosting(
       const fixed = e.pay_model === 'festgehalt' && e.monthly_salary_cents;
       const gf = isManagingDirector(e.tags, { name: e.full_name, managingDirector: e.md });
       // Budget: Geschäftsführer nur in den Gemeinkosten, nicht im Lohn der Objekte (sonst doppelt)
-      if (gf && opts.skipGf) continue;
+      if ((gf && opts.skipGf) || opts.skipIds?.has(empId)) continue;
       const gross = parts.reduce((a, p) => a + p.gross, 0n);
       const { band, costCents } = gf
         ? { band: 'gf' as const, costCents: 0n }
@@ -372,6 +375,7 @@ export async function planCosting(
         const r = row(id);
         r.minutes += w[i]!;
         r.gross += g[i]!;
+        r.holiday += shown[i]!.holiday;
         r.employer += c[i]!;
         const dl = detail(id).labor;
         const it = dl.find((x) => x.employee_id === empId);

@@ -28,6 +28,8 @@ export interface LaborShare {
   gross: bigint;
   /** Lohn + Lohnzuschlag */
   cost: bigint;
+  /** darin Feiertagslohn (Entgeltfortzahlung an Feiertagen, ohne AG-Kosten) */
+  holiday: bigint;
   /** Objektleitung (Tag „Objektleitung“ oder Benutzer der Rolle Objektleitung) */
   lead: boolean;
 }
@@ -178,10 +180,18 @@ async function computeLabor(sql: Sql, from: string, to: string, salaryOnly = fal
         cost = gross + (gf ? 0n : employerCost(gross, kind, rates).costCents);
       } else cost = (gross * BigInt(10000 + overheadOf(r.employee_id)) * 2n + 10000n) / 20000n;
       const bp = gross > 0n ? Number(((cost - gross) * 10000n) / gross) : 0;
+      // Feiertagslohn (Budget: eigene Spalte „Feiertag“)
+      const base = m.normal + m.aushilfslohn + m.urlaub + m.krank + m.feiertag_lfz;
+      const holiday = r.salary
+        ? base > 0
+          ? ((r.salary.cents - r.unpaidDeductionCents) * BigInt(m.feiertag_lfz)) / BigInt(base)
+          : 0n
+        : (BigInt(m.feiertag_lfz) * wage * 2n + 60n) / 120n;
       const weights = Object.entries(r.siteMinutes).filter(([, v]) => v > 0);
       if (!weights.length) weights.push(['', 1]);
       const g = split(gross, weights);
       const c = split(cost, weights);
+      const h = split(holiday > 0n ? holiday : 0n, weights);
       for (const [site, min] of weights) {
         const key = `${r.employee_id}|${site}`;
         const x = acc.get(key) ?? {
@@ -195,12 +205,14 @@ async function computeLabor(sql: Sql, from: string, to: string, salaryOnly = fal
           overhead_bp: bp,
           gross: 0n,
           cost: 0n,
+          holiday: 0n,
           lead: !!empOf.get(r.employee_id)?.lead,
         };
         // Festgehalt (Plan): Stunden zählen nicht als Plan-Stunden des Objekts
         x.minutes += r.siteMinutes[site] && !(salaryOnly && r.salary) ? min : 0;
         x.gross += g.get(site) ?? 0n;
         x.cost += c.get(site) ?? 0n;
+        x.holiday += h.get(site) ?? 0n;
         acc.set(key, x);
       }
     }

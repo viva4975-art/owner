@@ -29,11 +29,12 @@ import { siteClosureMap } from './site-closures.js';
  * Sinne der Kalkulation).
  */
 
-export type CostAuto = 'lead' | 'office' | 'gf' | 'cost' | 'none';
+export type CostAuto = 'lead' | 'office' | 'gf' | 'special' | 'cost' | 'none';
 export const COST_CATS: { key: string; label: string; auto: CostAuto; invest?: boolean }[] = [
   { key: 'objektleitung', label: 'Objektleitung (Lohn + AG-Kosten)', auto: 'lead' },
   { key: 'buero_personal', label: 'Büromitarbeiter (Lohn + AG-Kosten)', auto: 'office' },
   { key: 'geschaeftsfuehrer', label: 'Geschäftsführer', auto: 'gf' },
+  { key: 'sonderreinigung', label: 'Sonderreinigung (Lohn + AG-Kosten)', auto: 'special' },
   { key: 'fahrzeuge', label: 'Fahrzeuge (Leasing, Tanken, Reparatur, Versicherung)', auto: 'cost' },
   { key: 'buero', label: 'Büro & Miete (Miete, Nebenkosten, Büromaterial)', auto: 'cost' },
   { key: 'versicherung', label: 'Versicherungen', auto: 'cost' },
@@ -558,7 +559,7 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
   for (const p of await sql<{ employee_id: string }[]>`
     select employee_id from app.profiles where employee_id is not null`)
     officeIds.add(p.employee_id);
-  type PersCat = 'lead' | 'office' | 'gf';
+  type PersCat = 'lead' | 'office' | 'gf' | 'special';
   const persons = new Map<
     string,
     {
@@ -580,7 +581,8 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
       { cachedLabor: true, skipGf: true, skipIds: officeIds },
     );
     for (const r of plan.rows) {
-      if (r.internal) continue;
+      // interne Objekte und Sonderreinigung (Ahmed 11.12.: Sonderreiniger ohne eigenen Umsatz → Gemeinkosten)
+      if (r.internal || r.site_id === SPECIAL_SITE_ID) continue;
       const d = dRow(r.site_id);
       d.minutes[i]! += r.minutes;
       d.labor[i]! += inc(r.labor, i);
@@ -610,11 +612,20 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
           ).costCents;
       const isLead = parts.some((p) => p.lead);
       const own =
-        isLead || officeIds.has(empId) ? parts : parts.filter((p) => !p.site_id || internal.has(p.site_id));
+        isLead || officeIds.has(empId)
+          ? parts
+          : parts.filter((p) => !p.site_id || internal.has(p.site_id) || p.site_id === SPECIAL_SITE_ID);
       const g = own.reduce((a, p) => a + p.gross, 0n);
       if (g <= 0n) continue;
       const emp = round(employer * g, gross);
-      const k: PersCat = isLead ? 'lead' : gf ? 'gf' : 'office';
+      const special = own.reduce((a, p) => a + (p.site_id === SPECIAL_SITE_ID ? p.gross : 0n), 0n);
+      const k: PersCat = isLead
+        ? 'lead'
+        : gf
+          ? 'gf'
+          : !officeIds.has(empId) && special * 2n >= g
+            ? 'special'
+            : 'office';
       const pr = persons.get(empId) ?? {
         cat: k,
         name: own[0]!.name || e?.full_name || '',
@@ -624,7 +635,8 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
         employer: zero(),
         amounts: zero(),
       };
-      if (k === 'lead' || (k === 'gf' && pr.cat === 'office')) pr.cat = k;
+      if (k === 'lead' || (k === 'gf' && pr.cat !== 'lead') || (k === 'special' && pr.cat === 'office'))
+        pr.cat = k;
       pr.minutes[i]! += own.reduce((a, p) => a + p.minutes, 0);
       pr.gross[i]! += inc(g, i);
       pr.employer[i]! += inc(emp, i);
@@ -730,7 +742,8 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
       if (!def || def.auto === 'none') continue;
       let amounts: bigint[];
       let source: string;
-      if (def.auto === 'lead' || def.auto === 'office' || def.auto === 'gf') continue;
+      if (def.auto === 'lead' || def.auto === 'office' || def.auto === 'gf' || def.auto === 'special')
+        continue;
       {
         const s = suggestions.get(def.key);
         amounts = s?.amounts ?? zero();
@@ -791,7 +804,7 @@ export async function startBudgetAuto(sql: Sql, id: string): Promise<boolean> {
 async function refreshPersonCosts(sql: Sql, budgetId: string, year: number) {
   const ps = await sql<{ category: string; amounts: bigint[] }[]>`
     select category, amounts from app.budget_cost_persons where budget_id = ${budgetId}`;
-  for (const cat of ['lead', 'office', 'gf'] as const) {
+  for (const cat of ['lead', 'office', 'gf', 'special'] as const) {
     const list = ps.filter((p) => p.category === cat);
     const amounts = zero();
     for (const p of list) for (const i of MONTHS) amounts[i]! += BigInt(p.amounts[i]!);
@@ -806,8 +819,8 @@ async function refreshPersonCosts(sql: Sql, budgetId: string, year: number) {
 
 export interface BudgetPerson {
   employee_id: string;
-  category: 'lead' | 'office' | 'gf' | 'none';
-  auto_category: 'lead' | 'office' | 'gf';
+  category: 'lead' | 'office' | 'gf' | 'special' | 'none';
+  auto_category: 'lead' | 'office' | 'gf' | 'special';
   name: string;
   personnel_no: string | null;
   pay: string | null;
@@ -837,7 +850,7 @@ export async function setPersonCategory(
   category: string,
   actor: string,
 ) {
-  if (!['lead', 'office', 'gf', 'none', 'auto'].includes(category))
+  if (!['lead', 'office', 'gf', 'special', 'none', 'auto'].includes(category))
     throw new BusinessError('Unbekannte Zuordnung');
   const b = await budgetById(sql, budgetId);
   assertDraft(b);
@@ -891,7 +904,7 @@ export async function setSiteExcluded(
 /** Stand des Rechenwegs; Entwürfe, die davor berechnet wurden, werden neu berechnet. */
 /** Kranktage je Vollzeit-Jahr, wenn nichts eingetragen ist (Ahmed 11.12.: „krank wahrscheinlich 5 Tage“) */
 export const SICK_DEFAULT = 5;
-const CALC_SINCE = '2026-12-11 18:00';
+const CALC_SINCE = '2026-12-11 19:15';
 
 export async function budgetStale(sql: Sql, b: Budget): Promise<boolean> {
   if (b.status !== 'entwurf' || b.computing) return false;

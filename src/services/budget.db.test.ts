@@ -17,6 +17,7 @@ import {
   splitBy,
 } from './budget.js';
 import { DEMO } from './seed.js';
+import { SPECIAL_SITE_ID } from './costing.js';
 import { dbAvailable, freshDatabase } from './testing.js';
 
 const available = await dbAvailable();
@@ -37,6 +38,7 @@ describe.skipIf(!available)('Budgetplanung', () => {
   const office = randomUUID();
   const gf = randomUUID();
   const tg = randomUUID();
+  const sonder = randomUUID();
   beforeAll(async () => {
     sql = await freshDatabase();
     await sql`insert into app.sites (id, customer_id, site_no, name) values (${site}, ${DEMO.company}, '2990301', 'Budget-Objekt')`;
@@ -62,6 +64,13 @@ describe.skipIf(!available)('Budgetplanung', () => {
     for (const wd of [1, 3])
       await sql`insert into app.shift_plans (id, employee_id, site_id, weekday, start_time, end_time, break_minutes, valid_from)
                 values (${randomUUID()}, ${gf}, ${site}, ${wd}, '13:00', '15:00', 0, '2026-01-01')`;
+    // Sonderreiniger am Objekt „Sonderreinigung“: Gemeinkosten-Zeile Sonderreinigung, keine Objektzeile
+    await sql`insert into app.employees (id, personnel_no, first_name, last_name, entry_date, employment_type, weekly_hours,
+                pay_model, hourly_wage_cents, tags)
+              values (${sonder}, '9875', 'Sonder', 'Budget', '2025-01-01', 'teilzeit', 20, 'individuell', 1600, ${[] as string[]})`;
+    for (const wd of [2, 4])
+      await sql`insert into app.shift_plans (id, employee_id, site_id, weekday, start_time, end_time, break_minutes, valid_from)
+                values (${randomUUID()}, ${sonder}, ${SPECIAL_SITE_ID}, ${wd}, '08:00', '12:00', 0, '2026-01-01')`;
     const [b] = await sql<{ id: string }[]>`
       select s.id from app.sites s join app.customers c on c.id = s.customer_id where s.site_no = 'INT-BUERO'`;
     for (const wd of [1, 2, 3, 4, 5]) {
@@ -131,6 +140,10 @@ describe.skipIf(!available)('Budgetplanung', () => {
     // Geschäftsführer nicht im Lohn des Objekts, sondern in den Gemeinkosten
     const chef = (await budgetPersons(sql, b.id)).find((p) => p.employee_id === gf)!;
     expect(chef.category).toBe('gf');
+    expect(d.rows.some((x) => x.site_id === SPECIAL_SITE_ID)).toBe(false);
+    const sp = (await budgetPersons(sql, b.id)).find((p) => p.employee_id === sonder)!;
+    expect(sp.category).toBe('special');
+    expect(d.costs.find((c) => c.category === 'sonderreinigung')!.amounts[0]!).toBeGreaterThan(0n);
     expect(chef.minutes[0]!).toBeGreaterThan(0);
     const leadRow = d.costs.find((c) => c.category === 'objektleitung')!;
     const officeRow = d.costs.find((c) => c.category === 'buero_personal')!;

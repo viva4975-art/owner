@@ -6653,3 +6653,10 @@ Testadresse.
   NU-Schätzung (80 %) richten sich nach dem monatlichen Umsatz, Anpassungen von Hand zählen weiter. Gespeichert in
   `budget_site_months.revenue_monthly/revenue_monthly_inc` (Migration `20270227000001`); Entwürfe rechnen einmal neu,
   freigegebene ältere Budgets nehmen ersatzweise alle Pauschalen.
+- 2026-12-11: **Budget: Sonderreinigung in die Gemeinkosten** (Ahmed: Zeile „Viva-Deluxe intern · Sonderreinigung“ mit
+  76.644 € Kosten ohne Umsatz): Das interne Objekt Sonderreinigung (INT-SONDER) hat im Budget keine Objektzeile mehr. Wer
+  überwiegend dort eingeplant ist, steht unter Gemeinkosten → **„Sonderreinigung (Lohn + AG-Kosten)“** (eigene Kostenart,
+  „Wer steckt dahinter?“ mit Umstellen wie Büro/Objektleitung; Migration `20270228000001` erweitert die Prüfregeln und legt
+  die Zeile in bestehenden Budgets an). Nicht doppelt: Geschäftsführer zählte schon nur in den Gemeinkosten, Büro-Objekte
+  hatten nie eine Zeile. Grund: Der Umsatz der Sonderreinigungen (einmalig/je Ausführung) ist im Budget nicht enthalten;
+  in der Nachkalkulation (Ist) bleibt Sonderreinigung wie bisher ein eigenes Objekt mit umgebuchtem Erlös.

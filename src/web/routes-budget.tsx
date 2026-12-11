@@ -172,6 +172,7 @@ const CAT_LABEL: Record<BudgetPerson['category'], string> = {
   lead: 'Objektleitung',
   office: 'Büro',
   gf: 'Geschäftsführer',
+  special: 'Sonderreinigung',
   none: 'nicht berücksichtigen',
 };
 
@@ -236,7 +237,7 @@ const PersonTable = ({
                       aria-label="zählt als"
                       style="min-width:200px;width:auto"
                     >
-                      {(['lead', 'office', 'gf', 'none'] as const).map((k) => (
+                      {(['lead', 'office', 'gf', 'special', 'none'] as const).map((k) => (
                         <option value={k} selected={p.category === k}>
                           {CAT_LABEL[k]}
                           {k === p.auto_category ? ' (auto)' : ''}
@@ -611,7 +612,9 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
     const investYear = total(d.invest);
     // Personalkosten gesamt (Lohn + AG-Kosten): Objekte inkl. Urlaub/Krank + Objektleitung, Büro, Geschäftsführer
     const persOverhead = d.costs
-      .filter((x) => ['objektleitung', 'buero_personal', 'geschaeftsfuehrer'].includes(x.category))
+      .filter((x) =>
+        ['objektleitung', 'buero_personal', 'geschaeftsfuehrer', 'sonderreinigung'].includes(x.category),
+      )
       .reduce((a, x) => a + total(x.amounts), 0n);
     const persAll = allSum.labor + allSum.vacation + allSum.sick + persOverhead;
     const keep = (extra: Record<string, string> = {}) => {
@@ -1020,7 +1023,8 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
                       {r.note && <div class="small mut">{r.note}</div>}
                       {(() => {
                         const auto = autoOf(r.category);
-                        if (auto !== 'lead' && auto !== 'office' && auto !== 'gf') return null;
+                        if (auto !== 'lead' && auto !== 'office' && auto !== 'gf' && auto !== 'special')
+                          return null;
                         const ps = persons.filter((p) => p.category === auto);
                         return (
                           <details>

@@ -6608,4 +6608,7 @@ Testadresse.
     Bestellung verdrängt die Monatspauschale nicht mehr.
   - Unterschied, der bleibt (gewollt): Plan = Betrag laut Bestellung bzw. höhere Rechnung; Ist = die tatsächliche Rechnung
     (z. B. nach Abzug niedriger).
+- 2026-12-11: **Listen Mitarbeiter/Kunden/Objekte: aufklappen statt Seitenfenster** (Ahmed): Klick auf Name oder
+  Initialen öffnet direkt das Profil; Klick sonst in die Zeile klappt die Kurzansicht darunter auf (nochmal klicken,
+  Esc oder × = zu, immer nur eine offen; `PEEK_JS` in `peek-assets.ts`). Strg/Cmd-Klick öffnet das Profil.
 

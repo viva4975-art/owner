@@ -431,14 +431,16 @@ export async function planCosting(
   const invRows = await sql<
     { id: string; invoice_no: string; supplier: string; site_id: string; mon: string; net: bigint }[]
   >`
-    select i.id, i.invoice_no, su.name as supplier, l.site_id, to_char(l.month, 'YYYY-MM') as mon,
+    select l.ref_id as id, coalesce(i.invoice_no, 'Kontoumsatz') as invoice_no,
+           coalesce(su.name, t.counterparty_name, '') as supplier, l.site_id, to_char(l.month, 'YYYY-MM') as mon,
            sum(l.net_cents)::bigint as net
-      from app.incoming_cost_lines l join app.incoming_invoices i on i.id = l.incoming_invoice_id
-      join app.suppliers su on su.id = i.supplier_id
-     where i.category = 'nachunternehmer' and i.status in ('erfasst', 'freigegeben', 'bezahlt')
-       and l.site_id is not null and l.month between ${from} and ${to}
-     group by i.id, i.invoice_no, su.name, l.site_id, l.month
-     order by l.month, i.invoice_no`;
+      from app.booked_cost_lines l
+      left join app.incoming_invoices i on l.source = 'eingang' and i.id = l.ref_id
+      left join app.suppliers su on su.id = i.supplier_id
+      left join app.bank_transactions t on l.source = 'bank' and t.id = l.ref_id
+     where l.category = 'nachunternehmer' and l.site_id is not null and l.month between ${from} and ${to}
+     group by 1, 2, 3, l.site_id, l.month
+     order by l.month, 2`;
   const nuInv = new Map<string, bigint>();
   for (const v of invRows) {
     nuInv.set(`${v.site_id}|${v.mon}`, (nuInv.get(`${v.site_id}|${v.mon}`) ?? 0n) + BigInt(v.net));

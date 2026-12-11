@@ -177,10 +177,18 @@ export async function syncAutoAllocation(tx: Tx, invoiceId: string, actor: strin
       from app.incoming_invoice_subcontracts l join app.subcontracts sc on sc.id = l.subcontract_id
      where l.incoming_invoice_id = ${invoiceId} order by l.period_month, sc.number`;
   const [head] = await tx<
-    { subcontract_id: string | null; site_id: string | null; month: string; net_cents: bigint }[]
+    {
+      subcontract_id: string | null;
+      site_id: string | null;
+      month: string;
+      net_cents: bigint;
+      sc_site: string | null;
+    }[]
   >`
-    select subcontract_id, site_id, to_char(coalesce(service_month, invoice_date), 'YYYY-MM') as month, net_cents
-      from app.incoming_invoices where id = ${invoiceId}`;
+    select i.subcontract_id, i.site_id, to_char(coalesce(i.service_month, i.invoice_date), 'YYYY-MM') as month,
+           i.net_cents, sc.site_id as sc_site
+      from app.incoming_invoices i left join app.subcontracts sc on sc.id = i.subcontract_id
+     where i.id = ${invoiceId}`;
   if (!head) return;
   const total = BigInt(head.net_cents);
   const rows = links.length
@@ -196,7 +204,7 @@ export async function syncAutoAllocation(tx: Tx, invoiceId: string, actor: strin
       ? [
           {
             sc: head.subcontract_id,
-            site: head.site_id ?? '',
+            site: head.site_id ?? head.sc_site ?? '',
             month: head.month,
             net: null,
             price: 0n,
@@ -219,6 +227,15 @@ export async function syncAutoAllocation(tx: Tx, invoiceId: string, actor: strin
         if (r.net == null) amounts[i] = parts[k++]!;
       });
     }
+    // Gehen die Beträge nicht genau auf (Abzug, Rundung, leere Zeilen), nach den Zeilenbeträgen bzw. gleichmäßig
+    // auf die Bestellungen verteilen – sonst stand die Rechnung ohne Objekt gar nicht in der Nachkalkulation
+    if (amounts.reduce<bigint>((a, x) => a + (x ?? 0n), 0n) !== total) {
+      const scaled = splitByWeights(
+        total,
+        amounts.map((x) => (x != null && x > 0n ? x : 0n)),
+      );
+      scaled.forEach((x, i) => (amounts[i] = x));
+    }
     const sum = amounts.reduce<bigint>((a, x) => a + (x ?? 0n), 0n);
     if (sum === total) {
       const out = new Map<string, bigint>();
@@ -237,7 +254,8 @@ export async function syncAutoAllocation(tx: Tx, invoiceId: string, actor: strin
         const split = await allocateSammel(tx, r.sc, r.month, amt);
         if (split) for (const x of split) add(x.site_id, r.month, x.net);
         // eine einzelne Bestellung: Objekt der Rechnung (falls von Hand geändert), sonst der Bestellung
-        else add(rows.length === 1 && head.site_id ? head.site_id : r.site, r.month, amt);
+        else if (rows.length === 1 && head.site_id) add(head.site_id, r.month, amt);
+        else if (r.site) add(r.site, r.month, amt);
       }
       for (const [key, net] of out) {
         if (net === 0n) continue;
@@ -320,4 +338,26 @@ export async function costCenterReport(sql: Sql, from: string, to: string) {
        and i.net_cents <> coalesce((select sum(a.net_cents) from app.cost_allocations a where a.incoming_invoice_id = i.id), 0)
      order by i.invoice_date desc`;
   return { rows: [...map.values()], unallocated };
+}
+
+/**
+ * Eingangsrechnungen, deren automatische Zuordnung nicht aufgeht (Ahmed 11.12.: NU-Rechnungen fehlten in der
+ * Nachkalkulation), neu verteilen – beim Start. Eigene Aufteilungen bleiben unverändert.
+ */
+export async function resyncAutoAllocations(sql: Sql): Promise<number> {
+  const rows = await sql<{ id: string }[]>`
+    select i.id from app.incoming_invoices i
+     where i.status in ('erfasst', 'freigegeben', 'bezahlt') and i.net_cents <> 0
+       and i.category::text not in ('umsatzsteuer', 'koerperschaftsteuer')
+       and not exists (select 1 from app.cost_allocations a where a.incoming_invoice_id = i.id and not a.auto)
+       and i.net_cents <> coalesce((select sum(a.net_cents) from app.cost_allocations a where a.incoming_invoice_id = i.id), 0)`;
+  let n = 0;
+  for (const r of rows) {
+    await sql.begin((tx) => syncAutoAllocation(tx, r.id, 'automatisch'));
+    const [ok] = await sql<{ ok: boolean }[]>`
+      select i.net_cents = coalesce((select sum(a.net_cents) from app.cost_allocations a where a.incoming_invoice_id = i.id), 0) as ok
+        from app.incoming_invoices i where i.id = ${r.id}`;
+    if (ok?.ok) n++;
+  }
+  return n;
 }

@@ -3618,6 +3618,10 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
             <Inp n="rc_tax_key" l="BU-Schlüssel § 13b" />
           </div>
           <h3 style="margin-top:16px">Nachkalkulation</h3>
+          <p class="small mut">
+            Lohnzuschläge gelten nur noch, wenn keine Sätze unter Plan-Kalkulation → „So wird gerechnet“
+            hinterlegt sind. Nach- und Plan-Kalkulation rechnen Arbeitgeberkosten gleich (nach Lohnhöhe).
+          </p>
           <div class="grid">
             <div>
               <label for="overhead_minijob">Lohnzuschlag Minijob %</label>
@@ -4583,7 +4587,7 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
                   <th class="r">Objekte</th>
                   <th class="r">Umsatz netto</th>
                   <th class="r">Lohn</th>
-                  <th class="r">Kosten inkl. Zuschlag</th>
+                  <th class="r">Kosten inkl. AG-Kosten</th>
                   <th class="r">Anteil</th>
                 </tr>
               </thead>
@@ -4656,9 +4660,9 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
           </div>
           <p class="small mut">
             Kosten = Lohn laut Stundenliste &amp; Lohnarten (Festgehalt bzw. Stunden, Urlaub, Krank,
-            Zuschläge) plus Lohnzuschlag für Arbeitgeberanteile. Umsatz = Netto-Umsatz der Objekte, deren
-            Objektleitung die Person ist (Leistungszeitraum, wie Nachkalkulation). Die Kosten der
-            Objektleitungen zählen in Nach- und Plan-Kalkulation nicht bei den Objekten (stecken in den
+            Zuschläge) plus Arbeitgeberkosten nach Lohnhöhe (wie Plan-Kalkulation). Umsatz = Netto-Umsatz der
+            Objekte, deren Objektleitung die Person ist (Leistungszeitraum, wie Nachkalkulation). Die Kosten
+            der Objektleitungen zählen in Nach- und Plan-Kalkulation nicht bei den Objekten (stecken in den
             Bürokosten). Grün bis 5 %, gelb bis 6 %, rot darüber.
           </p>
         </div>
@@ -4684,7 +4688,7 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
     );
     const bisQ = atLeast(isMonth(qm) ? qm! : isMonth(c.req.query('bis')) ? c.req.query('bis')! : von);
     const bis = bisQ < von ? von : bisQ;
-    const [{ rows, general: allGeneral, overhead, targetBp }, report] = await Promise.all([
+    const [{ rows, general: allGeneral, targetBp }, report] = await Promise.all([
       siteCosting(sql, { from: von, to: bis }),
       costCenterReport(sql, von, bis),
     ]);
@@ -4955,10 +4959,12 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
           <details class="small mut calc-how" style="flex-basis:100%">
             <summary>So wird gerechnet</summary>
             Lohn = laut Lohnarten (erfasste Zeit, sonst geplante; Urlaub, Krank, Feiertag, Zuschläge;
-            Festgehalt; fehlt die Vergütung: niedrigster Tariflohn), nach Stunden auf die Objekte verteilt, +
-            Zuschlag (Minijob {pct(overhead.minijob)}, Teilzeit {pct(overhead.parttime)}, über 30 Std.{' '}
-            {pct(overhead.fulltime)}; Geschäftsführer ohne Zuschlag) · Nachunternehmer = Eingangsrechnungen,
-            sonst Monatspauschale laut Bestellung · Ziel {pct(targetBp)} · <a href="/datev">Werte ändern</a>
+            Festgehalt nur als Gehalt; fehlt die Vergütung: niedrigster Tariflohn), nach Stunden auf die
+            Objekte verteilt, + Arbeitgeberkosten je Person und Monat nach Lohnhöhe (Minijob, Midijob,
+            regulär; Geschäftsführer ohne) – genau wie in der Plan-Kalkulation · Nachunternehmer =
+            Eingangsrechnungen (auch mit Kostenart „Sonstiges“, wenn sie an einer NU-Bestellung hängen), für
+            Monate ohne Rechnung zu einer Bestellung der Betrag laut Bestellung · Ziel {pct(targetBp)} ·{' '}
+            <a href="/datev">Werte ändern</a>
           </details>
         </form>
         <PdfExport
@@ -4972,7 +4978,7 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
             <div class="s">{months > 1 ? `${months} Monate` : 'ein Monat'} · Rechnungen</div>
           </div>
           <div class="kpi">
-            <div class="l">Lohn inkl. Zuschlag</div>
+            <div class="l">Lohn inkl. Arbeitgeberkosten</div>
             <div class="v">{euro(sum((r) => r.labor))}</div>
             <div class="s">laut Lohnarten</div>
           </div>

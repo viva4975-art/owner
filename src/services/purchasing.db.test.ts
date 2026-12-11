@@ -319,13 +319,13 @@ describe.skipIf(!available)('Einkauf, Zahlungslauf, DATEV, Nachkalkulation (Date
     expect(csv).toContain('1190,00;"S";"EUR";;;"";29902;8400;"";');
   });
 
-  it('Nachkalkulation: Erlös − Lohn (mit Zuschlag) − Material − Nachunternehmer', async () => {
+  it('Nachkalkulation: Erlös − Lohn (mit Arbeitgeberkosten) − Material − Nachunternehmer', async () => {
     const month = todayBerlin().slice(0, 7);
     const emp = randomUUID();
     await sql`insert into app.employees (id, personnel_no, first_name, last_name, entry_date, hourly_wage_cents)
               values (${emp}, '3001', 'Kalk', 'Test', '2026-01-01', 1500)`;
     await sql`insert into app.employee_sites (employee_id, site_id) values (${emp}, ${DEMO.siteSchool})`;
-    // 10 Stunden à 15,00 € → 150,00 € × 1,28 (Teilzeit) = 192,00 €
+    // 10 Stunden à 15,00 € = 150,00 € + Arbeitgeberkosten nach Lohnhöhe wie Plan-Kalkulation (Ahmed 11.12.)
     await officeSave(sql, {
       id: randomUUID(),
       employeeId: emp,
@@ -368,9 +368,16 @@ describe.skipIf(!available)('Einkauf, Zahlungslauf, DATEV, Nachkalkulation (Date
     const r = rows[0]!;
     expect(r.revenue).toBe(150000n);
     expect(r.actual_minutes).toBe(600);
-    expect(r.labor).toBe(19200n);
+    const { employerCost } = await import('../domain/hr/employer-cost.js');
+    const { getPlanCostRates } = await import('./plan-costing.js');
+    const [et] = await sql<
+      { t: string | null }[]
+    >`select employment_type::text as t from app.employees where id = ${emp}`;
+    const kind = et?.t === 'minijob' ? 'minijob' : et?.t ? 'sv' : null;
+    const labor = 15000n + employerCost(15000n, kind, await getPlanCostRates(sql)).costCents;
+    expect(r.labor).toBe(labor);
     expect(r.material).toBe(10000n); // Eingangsrechnung Material 100,00 netto
     expect(r.subcontractor).toBe(80000n); // § 13b-Rechnung Nachunternehmer am selben Objekt
-    expect(r.margin).toBe(150000n - 19200n - 10000n - 80000n);
+    expect(r.margin).toBe(150000n - labor - 10000n - 80000n);
   });
 });

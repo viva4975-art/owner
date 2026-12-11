@@ -169,6 +169,36 @@ describe.skipIf(!available)('Plan-Kalkulation (Soll)', () => {
     expect(ist2.rows.find((x) => x.site_id === a1)?.subcontractor ?? 0n).toBe(0n);
   });
 
+  it('Ist wie Plan: Lohn gleich, NU-Rechnung mit Kostenart „Sonstiges“ an einer Bestellung zählt als Nachunternehmer', async () => {
+    const { siteCosting } = await import('./costing.js');
+    const plan = await planCosting(sql, { from: '2026-11', to: '2026-11' });
+    const ist = await siteCosting(sql, { from: '2026-11', to: '2026-11' });
+    const p = plan.rows.find((x) => x.site_id === site)!;
+    expect(ist.rows.find((x) => x.site_id === site)!.labor).toBe(p.gross + p.employer);
+    const s6 = randomUUID();
+    const sup = randomUUID();
+    const sc = randomUUID();
+    await sql`insert into app.sites (id, customer_id, site_no, name) values (${s6}, ${DEMO.company}, '2990295', 'NU-Monat')`;
+    await sql`insert into app.suppliers (id, supplier_no, name, kind) values (${sup}, '79893', 'Monat Sub GmbH', 'nachunternehmer')`;
+    await sql`insert into app.subcontracts (id, number, supplier_id, site_id, service_kind, frequency, billing, price_cents,
+                valid_from, status, created_by)
+              values (${sc}, 'BE-2026-0993', ${sup}, ${s6}, 'Unterhaltsreinigung', 'monatlich', 'pauschale_monat', 100000,
+                      '2026-10-01', 'erteilt', 't')`;
+    const inv = randomUUID();
+    await sql`insert into app.incoming_invoices (id, supplier_id, invoice_no, invoice_date, due_date, net_cents, vat_cents,
+                gross_cents, category, status, subcontract_id, service_month, created_by)
+              values (${inv}, ${sup}, 'M-11', '2026-11-30', '2026-12-14', 90000, 0, 90000, 'sonstiges', 'erfasst',
+                      ${sc}, '2026-11-01', 't')`;
+    const { resyncAutoAllocations } = await import('./cost-centers.js');
+    await resyncAutoAllocations(sql);
+    const ist2 = await siteCosting(sql, { from: '2026-11', to: '2026-11' });
+    const r = ist2.rows.find((x) => x.site_id === s6)!;
+    expect(r.subcontractor).toBe(90000n);
+    expect(r.other).toBe(0n);
+    const plan2 = await planCosting(sql, { from: '2026-11', to: '2026-11' });
+    expect(plan2.rows.find((x) => x.site_id === s6)!.subcontractor).toBe(100000n);
+  });
+
   it('geschriebene Rechnung mit Leistungszeitraum zählt als Erlös (höherer Wert, Pauschale nicht doppelt)', async () => {
     const s5 = randomUUID();
     const inv = randomUUID();

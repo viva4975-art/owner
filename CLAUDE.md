@@ -6591,3 +6591,21 @@ Testadresse.
   Gesperrt, solange eine Eingangsrechnung (nicht abgelehnt) zugeordnet ist. Storniert zählt nirgends mehr (keine
   erwartete Rechnung, keine Kosten in Nach-/Plan-Kalkulation). Für ausgeführte Arbeit weiter „kündigen“ bzw. „als
   erledigt markieren“. Material-Bestellungen: Stornieren ging schon bei Entwurf und bestellt (geliefert nicht – Lager gebucht).
+- 2026-12-11: **Nachkalkulation = Plan bei Lohn und Nachunternehmern** (Ahmed: „NU-Rechnungen, die schon gestellt wurden,
+  werden nicht berücksichtigt“, „auch Lohn – bei beiden Positionen dürfte es keine Unterschiede geben“):
+  - **Lohn:** Nachkalkulation rechnet wie die Plan-Kalkulation – Lohn laut Lohnarten (erfasst, sonst geplant), Festgehalt
+    nur als Gehalt, dazu **Arbeitgeberkosten je Person und Monat nach Lohnhöhe** (Minijob/Midijob/regulär, Sätze unter
+    Plan-Kalkulation → „So wird gerechnet“, Geschäftsführer ohne) statt des pauschalen Lohnzuschlags 26–32 %
+    (`computeLabor` in `costing-labor.ts`; der Lohnzuschlag gilt nur noch, wenn keine Sätze hinterlegt sind). Gilt auch
+    für „Kosten aufschlüsseln“, Ø Stundensätze, Objektleitung-Seite, Budget. Geprüft: Dezember/Januar Ist = Plan.
+  - **NU-Rechnungen:** zählen als Nachunternehmer, auch wenn die Kostenart „Sonstiges“ ist und sie an einer NU-Bestellung
+    hängen bzw. von einem Nachunternehmer stammen (View `booked_cost_lines`, Migration `20270225000001`; Plan liest NU
+    jetzt aus derselben View). Gehen die Beträge der Bestellzeilen nicht genau auf, wird nach den Zeilen bzw. gleichmäßig
+    verteilt statt gar nicht; Rechnung mit Bestellung ohne Objekt bekommt das Objekt der Bestellung (vorher Fehler bzw.
+    nicht verbucht). Beim Start werden Rechnungen, deren automatische Zuordnung nicht aufgeht, einmal neu verteilt
+    (`resyncAutoAllocations`). Schätzung laut Bestellung entfällt im Ist nur noch, wenn für **diese** Bestellung im Monat
+    eine Rechnung erfasst ist (bzw. eine NU-Rechnung ohne Bestellung am Objekt) – eine Regie-Rechnung einer anderen
+    Bestellung verdrängt die Monatspauschale nicht mehr.
+  - Unterschied, der bleibt (gewollt): Plan = Betrag laut Bestellung bzw. höhere Rechnung; Ist = die tatsächliche Rechnung
+    (z. B. nach Abzug niedriger).
+

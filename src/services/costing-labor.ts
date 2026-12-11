@@ -1,5 +1,5 @@
 import type { Sql } from '../db/client.js';
-import { isManagingDirector } from '../domain/hr/employer-cost.js';
+import { employerCost, isManagingDirector, type PlanCostRates } from '../domain/hr/employer-cost.js';
 import { surchargeCents } from '../domain/time/surcharges.js';
 import { addDays } from '../domain/time/holidays.js';
 import { getAccountingSettings } from './datev.js';
@@ -110,7 +110,7 @@ function rawLabor(
 /** salaryOnly (Plan-Kalkulation, Ahmed 16.11.): Festgehalt zählt nur als Gehalt – keine Zuschläge/Mehrarbeit. */
 async function computeLabor(sql: Sql, from: string, to: string, salaryOnly = false): Promise<LaborShare[]> {
   const settings = await getAccountingSettings(sql);
-  const [emps, [co], [mw]] = await Promise.all([
+  const [emps, [co], [mw], [rt]] = await Promise.all([
     sql<
       {
         id: string;
@@ -127,7 +127,17 @@ async function computeLabor(sql: Sql, from: string, to: string, salaryOnly = fal
         from app.employees e`,
     sql<{ md: string | null }[]>`select managing_director as md from app.company limit 1`,
     sql<{ w: bigint | null }[]>`select min(hourly_wage_cents)::bigint as w from app.wage_levels where active`,
+    sql<PlanCostRates[]>`
+      select sv_employer_bp, sv_employee_bp, levies_bp, accident_bp, minijob_flat_bp, minijob_limit_cents,
+             midijob_upper_cents, absence_bp, material_bp from app.plan_cost_settings where id = 1`,
   ]);
+  const rates: PlanCostRates | null = rt
+    ? {
+        ...rt,
+        minijob_limit_cents: BigInt(rt.minijob_limit_cents),
+        midijob_upper_cents: BigInt(rt.midijob_upper_cents),
+      }
+    : null;
   const empOf = new Map(emps.map((e) => [e.id, e]));
   const overheadOf = (id: string) => {
     const e = empOf.get(id);
@@ -157,8 +167,17 @@ async function computeLabor(sql: Sql, from: string, to: string, salaryOnly = fal
           gross += r.wage_cents ? r.surchargeCents[k] : surchargeCents(m[k], wage, r.bp[k]);
         gross += r.wage_cents ? r.overtimeCents : 0n;
       }
-      const bp = overheadOf(r.employee_id);
-      const cost = (gross * BigInt(10000 + bp) * 2n + 10000n) / 20000n;
+      // Arbeitgeberkosten wie Plan-Kalkulation (Ahmed 11.12.: „bei Lohn dürfte es zwischen Plan und Ist keine
+      // Unterschiede geben“): je Person und Monat nach Lohnhöhe (Minijob/Midijob/regulär), Geschäftsführer ohne;
+      // nur ohne hinterlegte Sätze der alte pauschale Lohnzuschlag
+      const e = empOf.get(r.employee_id);
+      const gf = !!e && isManagingDirector(e.tags, { name: e.full_name, managingDirector: co?.md });
+      let cost: bigint;
+      if (rates) {
+        const kind = e?.employment_type === 'minijob' ? 'minijob' : e?.employment_type ? 'sv' : null;
+        cost = gross + (gf ? 0n : employerCost(gross, kind, rates).costCents);
+      } else cost = (gross * BigInt(10000 + overheadOf(r.employee_id)) * 2n + 10000n) / 20000n;
+      const bp = gross > 0n ? Number(((cost - gross) * 10000n) / gross) : 0;
       const weights = Object.entries(r.siteMinutes).filter(([, v]) => v > 0);
       if (!weights.length) weights.push(['', 1]);
       const g = split(gross, weights);

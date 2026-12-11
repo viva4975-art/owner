@@ -66,13 +66,27 @@ export async function subcontractEstimates(
   const priceAt = (mon: ReturnType<Sql>) => sql`coalesce((select p.price_cents from app.subcontract_prices p
                           where p.subcontract_id = s.id and p.valid_from_month <= ${mon}
                           order by p.valid_from_month desc limit 1), s.price_cents)`;
+  // NU-Rechnungen am Objekt ohne Bestellung (Kostenstelle + Monat)
+  const unlinkedAt = (site: ReturnType<Sql>, mon: ReturnType<Sql>) => sql`
+    select 1 from app.booked_cost_lines b join app.incoming_invoices i on i.id = b.ref_id
+     where b.source = 'eingang' and b.category = 'nachunternehmer' and b.site_id = ${site} and b.month = ${mon}
+       and i.subcontract_id is null
+       and not exists (select 1 from app.incoming_invoice_subcontracts x where x.incoming_invoice_id = i.id)`;
   const noInvoice = (mon: ReturnType<Sql>) =>
     opts.plan
       ? sql`true`
-      : sql`not exists (
-         select 1 from app.cost_allocations a join app.incoming_invoices i on i.id = a.incoming_invoice_id
-          where a.site_id = s.site_id and a.month = ${mon} and i.category = 'nachunternehmer'
-            and i.status in ('erfasst', 'freigegeben', 'bezahlt'))`;
+      : // Ist (Ahmed 11.12.): Schätzung entfällt nur, wenn für genau diese Bestellung im Monat eine Rechnung erfasst ist
+        // (oder am Objekt eine NU-Rechnung ohne Bestellung) – eine kleine Regie-Rechnung verdrängt die Pauschale nicht
+        sql`not exists (
+         select 1 from app.incoming_invoice_subcontracts x join app.incoming_invoices i on i.id = x.incoming_invoice_id
+          where x.subcontract_id = s.id and x.period_month = ${mon}
+            and i.status in ('erfasst', 'freigegeben', 'bezahlt'))
+        and not exists (
+         select 1 from app.incoming_invoices i
+          where i.subcontract_id = s.id and coalesce(i.service_month, date_trunc('month', i.invoice_date)::date) = ${mon}
+            and i.status in ('erfasst', 'freigegeben', 'bezahlt')
+            and not exists (select 1 from app.incoming_invoice_subcontracts x where x.incoming_invoice_id = i.id))
+        and not exists (${unlinkedAt(sql`s.site_id`, mon)})`;
   const hours = opts.plan
     ? // Plan: regelmäßige Bestellungen „je Stunde“ mit max. Stunden × Stundensatz je Monat
       sql`select s.site_id, round(s.max_hours_month * ${priceAt(sql`m.mon`)})::bigint as cost, m.mon
@@ -177,15 +191,33 @@ export async function subcontractEstimates(
        and exists (select 1 from app.subcontract_sites x where x.subcontract_id = s.id)
        and (s.billing in ('pauschale_monat', 'umsatz') or (s.billing = 'qm' and s.frequency = 'monatlich'))
        and ${siteId ? sql`exists (select 1 from app.subcontract_sites x where x.subcontract_id = s.id and x.site_id = ${siteId})` : sql`true`}`;
+  // Ist: NU-Rechnungen ohne Bestellung je Objekt/Monat und Rechnungen je Bestellung/Monat
   const booked = new Set(
     opts.plan
       ? []
       : (
           await sql<{ k: string }[]>`
-        select distinct a.site_id || '|' || to_char(a.month, 'YYYY-MM') as k
-          from app.booked_cost_lines a
-         where a.category = 'nachunternehmer'
-           and a.month between date_trunc('month', ${from}::date) and ${to}::date`
+        select distinct b.site_id || '|' || to_char(b.month, 'YYYY-MM') as k
+          from app.booked_cost_lines b join app.incoming_invoices i on i.id = b.ref_id
+         where b.source = 'eingang' and b.category = 'nachunternehmer'
+           and b.month between date_trunc('month', ${from}::date) and ${to}::date
+           and i.subcontract_id is null
+           and not exists (select 1 from app.incoming_invoice_subcontracts x where x.incoming_invoice_id = i.id)`
+        ).map((r) => r.k),
+  );
+  const bookedOrders = new Set(
+    opts.plan
+      ? []
+      : (
+          await sql<{ k: string }[]>`
+        select x.subcontract_id || '|' || to_char(x.period_month, 'YYYY-MM') as k
+          from app.incoming_invoice_subcontracts x join app.incoming_invoices i on i.id = x.incoming_invoice_id
+         where i.status in ('erfasst', 'freigegeben', 'bezahlt')
+        union
+        select i.subcontract_id || '|' || to_char(coalesce(i.service_month, i.invoice_date), 'YYYY-MM')
+          from app.incoming_invoices i
+         where i.subcontract_id is not null and i.status in ('erfasst', 'freigegeben', 'bezahlt')
+           and not exists (select 1 from app.incoming_invoice_subcontracts x where x.incoming_invoice_id = i.id)`
         ).map((r) => r.k),
   );
   const acc = new Map<string, { cost: bigint; months: Set<string> }>();
@@ -194,7 +226,8 @@ export async function subcontractEstimates(
       cost: b.cost,
       months: new Set(Array.from({ length: b.months }, (_, i) => `b${i}`)),
     });
-  for (const r of sammel)
+  for (const r of sammel) {
+    if (bookedOrders.has(`${r.id}|${r.mon}`)) continue;
     for (const x of await sammelMonthCost(
       sql,
       { id: r.id, billing: r.billing, price_cents: r.price, margin_bp: r.margin_bp },
@@ -206,6 +239,7 @@ export async function subcontractEstimates(
       e.months.add(r.mon);
       acc.set(x.site_id, e);
     }
+  }
   // Ist: Bestellungen nach Ausführung ohne erfasste Rechnung (Ahmed 16.11.), nicht im Plan-Aufruf (dort eigener Aufruf)
   if (!opts.plan) {
     const months: string[] = [];
@@ -481,7 +515,7 @@ export async function siteCosting(
   const to = monthRange(pt).to;
   const settings = await getAccountingSettings(sql);
   const nuEst = await subcontractEstimates(sql, from, to, siteId);
-  const shares = await laborFromPayroll(sql, from, to, { cached: !!opts.cachedLabor });
+  const shares = await laborFromPayroll(sql, from, to, { cached: !!opts.cachedLabor, salaryOnly: true });
   const laborSites = [...new Set(shares.filter((x) => x.site_id && x.cost).map((x) => x.site_id))];
   const revenue = await revenueLines(sql, from, to);
   const revSites = [...new Set(revenue.flatMap((r) => (r.site_id ? [r.site_id] : [])))];

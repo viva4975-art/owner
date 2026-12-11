@@ -69,12 +69,12 @@ async function incomingItems(
     }[]
   >`
     select i.id, s.name as supplier_name, i.invoice_no, i.invoice_date::text as invoice_date,
-           i.category::text as category, i.status::text as status, to_char(a.month, 'MM/YYYY') as month,
+           a.category, i.status::text as status, to_char(a.month, 'MM/YYYY') as month,
            sum(a.net_cents)::bigint as net
-      from app.incoming_cost_lines a join app.incoming_invoices i on i.id = a.incoming_invoice_id
+      from app.booked_cost_lines a join app.incoming_invoices i on a.source = 'eingang' and i.id = a.ref_id
       join app.suppliers s on s.id = i.supplier_id
      where ${target.siteId ? sql`a.site_id = ${target.siteId}` : sql`a.cost_center_id = ${target.costCenterId!}`}
-       and i.status in ('erfasst', 'freigegeben', 'bezahlt') and a.month between ${from} and ${to}
+       and a.month between ${from} and ${to}
      group by 1, 2, 3, 4, 5, 6, 7`;
   const bank = await sql<
     { id: string; name: string | null; booking_date: string; category: string; month: string; net: bigint }[]
@@ -159,7 +159,7 @@ export async function siteCostBreakdown(
   const to = monthRange(period.to).to;
   const [revenue, labor, stock, incoming, est, orders] = await Promise.all([
     revenueLines(sql, from, to),
-    laborFromPayroll(sql, from, to),
+    laborFromPayroll(sql, from, to, { salaryOnly: true }),
     sql<
       {
         issue_id: string | null;

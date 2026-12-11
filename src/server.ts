@@ -19,6 +19,7 @@ import { runPushNotifier } from './services/push.js';
 import { createApp } from './web/app.js';
 import { syncExitReturnTasks } from './services/exit-returns.js';
 import { syncEndedServices } from './services/masterdata.js';
+import { resyncAutoAllocations } from './services/cost-centers.js';
 import { refreshStaleBudgets } from './services/budget.js';
 import { todayBerlin } from './domain/invoice/calc.js';
 
@@ -47,6 +48,15 @@ serve({ fetch: app.fetch, port: env.PORT, hostname }, (info) => {
 const dueHours = () => applyDueHours(sql).catch((e) => console.error('Wochenstunden übernehmen:', e));
 void dueHours();
 setInterval(dueHours, 60 * 60 * 1000).unref();
+
+// Eingangsrechnungen, deren automatische Kostenzuordnung nicht aufgeht, einmal beim Start neu verteilen
+setTimeout(
+  () =>
+    void resyncAutoAllocations(sql)
+      .then((n) => n && console.log(`Kostenzuordnung nachgezogen: ${n} Eingangsrechnungen`))
+      .catch((e) => console.error('Kostenzuordnung nachziehen:', e)),
+  45_000,
+).unref();
 
 // Leistungen mit Ende: nach dem Ende automatisch inaktiv (beim Start und stündlich)
 const endedServices = () =>

@@ -238,7 +238,7 @@ export function registerCostingDetailRoutes(ctx: Ctx) {
                     <th class="r">Bezahlte Std.</th>
                     <th class="r">Stundenlohn</th>
                     <th class="r">Lohn (Lohnarten)</th>
-                    <th class="r">Zuschlag</th>
+                    <th class="r">AG-Kosten</th>
                     <th class="r">Kosten</th>
                   </tr>
                 </thead>
@@ -288,9 +288,10 @@ export function registerCostingDetailRoutes(ctx: Ctx) {
           )}
           <p class="small mut">
             Lohn laut Lohnarten (wie Stundenliste & Lohnarten / Lohnexport: erfasste Zeit, sonst geplante;
-            Urlaub, Krank, Feiertag; Nacht-, Sonn-/Feiertags- und Mehrarbeitszuschläge; Festgehalt anteilig
-            nach Stunden) × (1 + Lohnzuschlag je Beschäftigungsart). Bezahlte Std. = Arbeit + bezahlte
-            Abwesenheit an diesem Objekt. Die einzelnen Zeiten stehen unter{' '}
+            Urlaub, Krank, Feiertag; Nacht-, Sonn-/Feiertags- und Mehrarbeitszuschläge; Festgehalt nur als
+            Gehalt) plus Arbeitgeberkosten je Person und Monat nach Lohnhöhe (Minijob, Midijob, regulär) –
+            genau wie in der Plan-Kalkulation. Bezahlte Std. = Arbeit + bezahlte Abwesenheit an diesem Objekt.
+            Die einzelnen Zeiten stehen unter{' '}
             <a href={`/objekte/${r.site_id}/zeiten`}>Objekt → Erfasste Zeiten</a>.
           </p>
         </div>
@@ -513,7 +514,13 @@ export function registerCostingDetailRoutes(ctx: Ctx) {
               <ul class="small">
                 {d.nuInvoices.map((v) => (
                   <li>
-                    <a href={`/rechnungseingang/${v.id}`}>
+                    <a
+                      href={
+                        v.invoice_no === 'Kontoumsatz'
+                          ? `/transfer/kontoumsaetze/${v.id}`
+                          : `/rechnungseingang/${v.id}`
+                      }
+                    >
                       {v.invoice_no} · {v.supplier}
                     </a>{' '}
                     <span class="mut">

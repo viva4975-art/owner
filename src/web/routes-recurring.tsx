@@ -467,7 +467,8 @@ export function registerRecurringRoutes({ app, deps, page, back }: Ctx, tabs: ()
                 <div class="small mut">
                   Miete, Versicherungen, Telefon, Leasing → Verwaltung / Büro. <b>Keine Kostenstelle</b> für
                   Steuern (Gewerbe-/Körperschaftsteuer: Steuern vom Ertrag, keine Objekt-Kosten) und
-                  Sozialabgaben/BG BAU (stecken schon im Lohnzuschlag der Nachkalkulation, sonst doppelt).
+                  Sozialabgaben/BG BAU (stecken schon in den Arbeitgeberkosten der Nachkalkulation, sonst
+                  doppelt).
                 </div>
               </div>
               <label for="rp-vat">darin Umsatzsteuer</label>

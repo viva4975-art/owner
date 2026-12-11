@@ -575,6 +575,11 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
     const allSum = agg(d.rows);
     const overheadYear = total(d.overhead);
     const investYear = total(d.invest);
+    // Personalkosten gesamt (Lohn + AG-Kosten): Objekte inkl. Urlaub/Krank + Objektleitung, Büro, Geschäftsführer
+    const persOverhead = d.costs
+      .filter((x) => ['objektleitung', 'buero_personal', 'geschaeftsfuehrer'].includes(x.category))
+      .reduce((a, x) => a + total(x.amounts), 0n);
+    const persAll = allSum.labor + allSum.vacation + allSum.sick + persOverhead;
     const keep = (extra: Record<string, string> = {}) => {
       const p = new URLSearchParams({ jahr: String(year) });
       const all = { ansicht: view, ...q, verlust: q.verlust ? '1' : '', ...extra };
@@ -1321,9 +1326,18 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
               {eur0(sum.labor + sum.vacation + sum.sick + sum.sub + sum.material + sum.adjCost)}
             </div>
             <div class="s">
-              Lohn {eur0(sum.labor)} · Urlaub/Krank {eur0(sum.vacation + sum.sick)} · NU {eur0(sum.sub)} ·
-              Material {eur0(sum.material + sum.adjCost)}
+              Lohn Objekte {eur0(sum.labor)} · Urlaub/Krank {eur0(sum.vacation + sum.sick)} · NU{' '}
+              {eur0(sum.sub)} · Material {eur0(sum.material + sum.adjCost)}
             </div>
+            {!filtered && (
+              <div
+                class="s"
+                title="Lohn + Arbeitgeberkosten aller Mitarbeitenden: Objekte inkl. Urlaub/Krank, dazu Objektleitung, Büro und Geschäftsführer aus den Gemeinkosten"
+              >
+                Personalkosten gesamt {eur0(persAll)} (≈ {eur0(persAll / 12n)} / Monat, inkl.
+                Gemeinkosten-Personal)
+              </div>
+            )}
           </div>
           <div class="kpi">
             <div class="l">Deckungsbeitrag (vor Gemeinkosten)</div>
@@ -1356,7 +1370,7 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
             {MON_LONG[b.wage_increase_month - 1]}
             {b.pass_on ? ', an Kunden weitergegeben' : ', nicht weitergegeben'}· Urlaub{' '}
             {fmtDays(ab.vacation_days)} Tage (+{bpTxt(ab.vacation_bp)}) · Krank {fmtDays(ab.sick_days)} Tage
-            (+{bpTxt(ab.sick_bp)})
+            (+{bpTxt(ab.sick_bp)}) · Feiertage {ab.holidays} Tage (im Lohn enthalten)
           </summary>
           <form method="post" action={`/auswertungen/budget/${year}/einstellungen`} data-noback>
             <div class="grid">
@@ -1409,18 +1423,18 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
                 />
               </label>
               <label>
-                Kranktage je Vollzeit-Jahr (leer = Durchschnitt)
+                Kranktage je Vollzeit-Jahr (leer = 5)
                 <input
                   name="sick_days"
                   inputmode="decimal"
                   value={b.sick_days == null ? '' : fmtDays(Number(b.sick_days))}
-                  placeholder={ab.sick_auto == null ? 'kein Wert' : fmtDays(ab.sick_auto)}
+                  placeholder="5"
                   disabled={!draft || !edit}
                 />
                 <span class="small mut">
                   {ab.sick_auto == null
-                    ? 'Kein Durchschnitt aus den Vorjahren vorhanden – bitte eintragen.'
-                    : `Durchschnitt ${fmtDays(ab.sick_auto)} Tage (${ab.basis ?? 'Vorjahr'}, Auswertungen → Ausfallzeiten)`}
+                    ? 'Zum Vergleich: noch kein Durchschnitt aus den Vorjahren.'
+                    : `Zum Vergleich laut Daten: Ø ${fmtDays(ab.sick_auto)} Tage (${ab.basis ?? 'Vorjahr'}) – enthält Langzeitkranke, die nach 6 Wochen keinen Lohn mehr bekommen (§ 3 EFZG).`}
                 </span>
               </label>
               <label>
@@ -1437,10 +1451,13 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
             )}
           </form>
           <p class="small mut">
-            Lohn = Einsatzplanung {year} wie Lohnarten (Feiertag, Zuschläge, schon eingetragene Abwesenheiten)
-            + Arbeitgeberkosten nach Lohnhöhe (Minijob/Midijob/regulär, Sätze unter Plan-Kalkulation). Urlaub
-            und Krankheit separat als Zuschlag auf den Lohn: Ausfalltage ÷ Anwesenheitstage ({ab.workdays}{' '}
-            Tage Mo–Fr − {ab.holidays} Feiertage − Urlaub − Krank = {fmtDays(ab.present)} Tage).
+            Lohn Objekte = Einsatzplanung {year} wie Lohnarten + Arbeitgeberkosten nach Lohnhöhe
+            (Minijob/Midijob/regulär, Sätze unter Plan-Kalkulation). Die {ab.holidays} Feiertage (Mo–Fr) sind
+            darin schon als Feiertagslohn (Entgeltfortzahlung) bezahlt, inkl. Arbeitgeberkosten. Urlaub und
+            Krankheit separat als Zuschlag auf diesen Lohn (also auch mit Arbeitgeberkosten): Ausfalltage ÷
+            Anwesenheitstage ({ab.workdays} Tage Mo–Fr − {ab.holidays} Feiertage − Urlaub − Krank ={' '}
+            {fmtDays(ab.present)} Tage), weil für jeden Ausfalltag eine Vertretung bezahlt wird.
+            Geschäftsführer, Objektleitung und Büro stehen nur in den Gemeinkosten, nicht im Lohn der Objekte.
             Nachunternehmer laut erteilten Bestellungen. Material {''}pauschal in % vom Umsatz. Einsätze, die
             erst später geplant werden, fehlen – dann Lohn über eine Anpassung am Objekt ergänzen.
           </p>

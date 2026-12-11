@@ -6612,3 +6612,15 @@ Testadresse.
   Initialen öffnet direkt das Profil; Klick sonst in die Zeile klappt die Kurzansicht darunter auf (nochmal klicken,
   Esc oder × = zu, immer nur eine offen; `PEEK_JS` in `peek-assets.ts`). Strg/Cmd-Klick öffnet das Profil.
 
+- 2026-12-11: **Budget: Geschäftsführer nicht doppelt, Krank 5 Tage, Personalkosten gesamt** (Ahmed: „bei Lohn sind
+  Geschäftsführer drin und bei Gemeinkosten auch?“, „ca. 200.000 € Lohn/Monat inkl. GF, Lohn steht 1.930.000“):
+  **Fund:** Hatte ein Geschäftsführer Einsätze an Kunden-Objekten, lief sein Lohn/Gehalt (Festgehalt nach Minuten
+  verteilt, ggf. ganz) in den Lohn der Objekte und bekam dort noch den Urlaubs-/Krankzuschlag. Jetzt stehen
+  Geschäftsführer im Budget nur in den Gemeinkosten (`planCosting(..., { skipGf })`, GF-Personen mit allen Anteilen);
+  Objektleitung war schon ausgenommen, Büro nur mit internen Objekten. „Lohn“ im Budget = Jahreswert nur der Objekte
+  (inkl. AG-Kosten) – neu darunter **„Personalkosten gesamt“** (Objekte + Urlaub/Krank + Objektleitung + Büro + GF,
+  ≈ je Monat) zum Vergleich mit der Lohnabrechnung (Achtung: Lohnabrechnung = brutto ohne AG-Anteil). **Kranktage
+  Standard 5** (leer = 5, `SICK_DEFAULT`; der Ø aus den Daten steht nur noch zum Vergleich), Urlaub 30 wie bisher.
+  Feiertage (Mo–Fr, Bayern 2027 ≈ 11) sind im Plan-Lohn schon als Feiertagslohn bezahlt, inkl. AG-Kosten – kein
+  Extra-Zuschlag (sonst doppelt); Urlaub/Krank-Zuschlag = Ausfalltage ÷ Anwesenheitstage auf Lohn inkl. AG-Kosten.
+  Entwürfe rechnen beim nächsten Öffnen einmal neu (`CALC_SINCE`).

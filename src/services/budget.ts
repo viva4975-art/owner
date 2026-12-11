@@ -526,7 +526,7 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
   for (const i of MONTHS) {
     const month = mKey(year, i);
     const { start, end } = monthBounds(month);
-    const plan = await planCosting(sql, { from: month, to: month }, { cachedLabor: true });
+    const plan = await planCosting(sql, { from: month, to: month }, { cachedLabor: true, skipGf: true });
     for (const r of plan.rows) {
       if (r.internal) continue;
       const d = dRow(r.site_id);
@@ -555,7 +555,7 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
             rates,
           ).costCents;
       const isLead = parts.some((p) => p.lead);
-      const own = isLead ? parts : parts.filter((p) => !p.site_id || internal.has(p.site_id));
+      const own = isLead || gf ? parts : parts.filter((p) => !p.site_id || internal.has(p.site_id));
       const g = own.reduce((a, p) => a + p.gross, 0n);
       if (g <= 0n) continue;
       const emp = round(employer * g, gross);
@@ -828,7 +828,9 @@ export async function setSiteExcluded(
  * Leistungen ab 01.01.)? Dann rechnet die App das Budget (Entwurf) selbst neu.
  */
 /** Stand des Rechenwegs; Entwürfe, die davor berechnet wurden, werden neu berechnet. */
-const CALC_SINCE = '2026-11-26 17:00';
+/** Kranktage je Vollzeit-Jahr, wenn nichts eingetragen ist (Ahmed 11.12.: „krank wahrscheinlich 5 Tage“) */
+export const SICK_DEFAULT = 5;
+const CALC_SINCE = '2026-12-11 12:00';
 
 export async function budgetStale(sql: Sql, b: Budget): Promise<boolean> {
   if (b.status !== 'entwurf' || b.computing) return false;
@@ -1202,7 +1204,7 @@ export async function budgetData(sql: Sql, year: number): Promise<BudgetData | n
   // Ausfallzeiten: Zuschlag auf den Lohn = Ausfalltage ÷ Anwesenheitstage (Feiertage sind im Plan schon bezahlt)
   const days = countDays(`${year}-01-01`, `${year}-12-31`);
   const vacDays = Number(budget.vacation_days);
-  const sickDays = Number(budget.sick_days ?? budget.sick_days_auto ?? 0);
+  const sickDays = Number(budget.sick_days ?? SICK_DEFAULT);
   const present = days.weekdays - days.holidays - vacDays - sickDays;
   const bpOf = (d: number) => (present > 0 ? Math.round((d / present) * 10000) : 0);
   const absence = {

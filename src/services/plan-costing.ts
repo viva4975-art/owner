@@ -160,7 +160,7 @@ function monthsOf(from: string, to: string): string[] {
 export async function planCosting(
   sql: Sql,
   period: { from: string; to: string },
-  opts: { cachedLabor?: boolean } = {},
+  opts: { cachedLabor?: boolean; skipGf?: boolean } = {},
 ) {
   const months = monthsOf(period.from, period.to);
   const from = monthRange(period.from).from;
@@ -349,6 +349,8 @@ export async function planCosting(
       const wage = BigInt(e.wage ?? e.min_wage ?? 0);
       const fixed = e.pay_model === 'festgehalt' && e.monthly_salary_cents;
       const gf = isManagingDirector(e.tags, { name: e.full_name, managingDirector: e.md });
+      // Budget: Geschäftsführer nur in den Gemeinkosten, nicht im Lohn der Objekte (sonst doppelt)
+      if (gf && opts.skipGf) continue;
       const gross = parts.reduce((a, p) => a + p.gross, 0n);
       const { band, costCents } = gf
         ? { band: 'gf' as const, costCents: 0n }

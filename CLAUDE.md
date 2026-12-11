@@ -6635,8 +6635,8 @@ Testadresse.
     „Nebenkosten“. Summe unverändert gegenüber vorher.
   - Nie direkt beim Kunden: Geschäftsführer, Objektleitung und Büro (Mitarbeitende mit Benutzerkonto in der App oder Tag
     Büro/Verwaltung/Buchhaltung) – ihre ganze Zeit/Lohn geht in die Gemeinkosten (`planCosting(..., { skipIds })`).
-    **Achtung:** Ein Vorarbeiter mit eigenem App-Konto zählt damit auch als Büro – dann unter Gemeinkosten → „Wer
-    steckt dahinter?“ umstellen geht nicht zurück zum Objekt; ggf. melden.
+    **Achtung:** Ein Vorarbeiter mit eigenem App-Konto zählt damit auch als Büro (Gemeinkosten statt Objekt) –
+    zurück aufs Objekt geht derzeit nicht, bei Bedarf melden.
   - Material je Budget einstellbar (Standard **3 %** vom Umsatz, `budgets.material_bp`), nur Objekte.
   - **Objekte ohne Einsätze und ohne NU-Bestellung** (Tiefgarage, Glas …): NU = **80 % vom Umsatz** (einstellbar,
     `budgets.nu_estimate_bp`), kein Material, Rest = Deckungsbeitrag; „Kosten anzeigen“ nennt „geschätzt“.

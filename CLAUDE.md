@@ -6668,3 +6668,15 @@ Testadresse.
   einmal neu. **Fund nebenbei:** Eine einzelne NU-Bestellung „Pauschale je Monat“ mit Häufigkeit jährlich/quartalsweise/
   einmalig zählte jeden Monat **und** zusätzlich im Ausführungsmonat (doppelt) – jetzt nur im Ausführungsmonat (Plan-,
   Nachkalkulation, Budget).
+- 2026-12-11: **Schule markieren ohne automatisches Eintragen, Budget mit unbezahlten Ferientagen** (Ahmed): „Als Schule
+  markieren“ setzt nur noch das Kennzeichen (zurück zur Objektseite); Urlaub/unbezahlte Tage in den Ferien werden nicht
+  mehr automatisch eingetragen (Lauf alle 6 Std. in `server.ts` entfernt). Eintragen separat über Objekt → Schule /
+  Schulferien → „Schulferien eintragen (Vorschau)“ → „Jetzt eintragen“ (bei neuen Leuten/Einsätzen erneut).
+  **Budget:** Für Schul-Objekte wird der Plan-Lohn (inkl. AG-Kosten) je Monat um die unbezahlten Ferientage gekürzt:
+  Anteil Schulferien-Arbeitstage des Monats (Mo–Fr ohne Feiertage, Bayern) × unbezahlter Anteil
+  ((Ferientage − Urlaubstage laut Budget) ÷ Ferientage; 2027: 68 Ferientage, davon 38 unbezahlt). Kein Urlaubszuschlag
+  an Schulen (Urlaub liegt in den Ferien). Sind für das Jahr schon automatisch eingetragene unbezahlte Ferien
+  (`auto_school`) vorhanden, wird nicht noch einmal gekürzt (Plan-Lohn enthält sie schon). Rechnung beim Anzeigen
+  (`schoolBudgetFactors`, `budgetData`), keine Migration; Objekt-Detail zeigt „davon abgezogen: unbezahlte
+  Schulferien“, Annahmen die Tage. **Rechtlich:** unbezahlt nur mit Ruhens-Klausel im Vertrag; > 1 Monat ohne Entgelt
+  → SV-Abmeldung (§ 7 Abs. 3 SGB IV).

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Sql } from '../db/client.js';
 import { type BillingCycle, autoQuantity, billingPeriod, monthBounds } from '../domain/invoice/calc.js';
 import { employerCost, isManagingDirector } from '../domain/hr/employer-cost.js';
+import { addDays, holidayName, isoWeekday } from '../domain/time/holidays.js';
+import { schoolFreePeriods } from '../domain/time/school-holidays.js';
 import { type Cents, lineNet, type Quantity } from '../domain/money/money.js';
 import { laborFromPayroll } from './costing-labor.js';
 import { absenceStats, countDays } from './absence-stats.js';
@@ -1098,12 +1100,35 @@ export interface BudgetRow {
   sub: bigint[];
   /** Nachunternehmer geschätzt (Objekt ohne Einsätze und ohne NU-Bestellung) */
   subEstimated: boolean;
+  /** Objekt als Schule markiert: unbezahlte Ferientage abgezogen, kein Urlaubszuschlag */
+  school: boolean;
+  /** abgezogener Plan-Lohn (inkl. AG-Kosten) für unbezahlte Schulferien */
+  schoolCut: bigint[];
   material: bigint[];
   adjCost: bigint[];
   direct: bigint[];
   db: bigint[];
   overhead: bigint[];
   result: bigint[];
+}
+
+/** Schulferien je Monat: Anteil der Arbeitstage, die bei Schul-Objekten unbezahlt sind (nach Abzug des Urlaubs) */
+export function schoolBudgetFactors(year: number, vacationDays: number) {
+  const inSchool = new Set<string>();
+  for (const p of schoolFreePeriods())
+    for (let d = p.from; d <= p.to; d = addDays(d, 1)) if (d.startsWith(`${year}-`)) inSchool.add(d);
+  const work = MONTHS.map(() => 0);
+  const sch = MONTHS.map(() => 0);
+  for (let d = `${year}-01-01`; d <= `${year}-12-31`; d = addDays(d, 1)) {
+    if (isoWeekday(d) > 5 || holidayName(d)) continue;
+    const i = Number(d.slice(5, 7)) - 1;
+    work[i]!++;
+    if (inSchool.has(d)) sch[i]!++;
+  }
+  const days = sch.reduce((a, b) => a + b, 0);
+  const unpaid = Math.max(0, days - vacationDays);
+  const u = days > 0 ? unpaid / days : 0;
+  return { days, unpaid, factor: MONTHS.map((i) => (work[i]! ? (sch[i]! / work[i]!) * u : 0)) };
 }
 
 export interface BudgetData {
@@ -1125,6 +1150,9 @@ export interface BudgetData {
     present: number;
     vacation_bp: number;
     sick_bp: number;
+    /** Schulferien-Arbeitstage im Jahr und davon unbezahlt (nach Urlaub) */
+    school_days: number;
+    school_unpaid: number;
   };
   /** herausgenommene Objekte (Umsatz/Kosten zählen nicht) */
   excluded: {
@@ -1182,8 +1210,17 @@ export async function budgetData(
         customer_name: string;
         customer_no: string | null;
         manager_user_id: string | null;
+        school: boolean;
+        school_done: boolean;
       }[]
-    >`select s.id, s.site_no, s.name, s.customer_id, s.manager_user_id, c.name as customer_name, c.customer_no
+    >`select s.id, s.site_no, s.name, s.customer_id, s.manager_user_id, c.name as customer_name, c.customer_no,
+             coalesce(s.school_closure, false) as school,
+             -- schon eingetragene Schulferien (unbezahlt) stecken im Plan-Lohn → nicht noch einmal abziehen
+             (s.school_closure and exists (
+               select 1 from app.absences a
+                where a.auto_school and a.kind = 'unbezahlt' and a.status <> 'storniert'
+                  and a.end_date >= ${`${year}-01-01`}::date and a.start_date <= ${`${year}-12-31`}::date
+                  and a.employee_id in (select p.employee_id from app.shift_plans p where p.site_id = s.id))) as school_done
         from app.sites s join app.customers c on c.id = s.customer_id`,
     sql<{ site_id: string; reason: string | null }[]>`
       select site_id, reason from app.budget_excluded_sites where budget_id = ${budget.id}`,
@@ -1230,6 +1267,8 @@ export async function budgetData(
     sick: zero(),
     sub: zero(),
     subEstimated: false,
+    school: false,
+    schoolCut: zero(),
     material: zero(),
     adjCost: zero(),
     direct: zero(),
@@ -1348,7 +1387,33 @@ export async function budgetData(
     present,
     vacation_bp: bpOf(vacDays),
     sick_bp: bpOf(sickDays),
+    school_days: 0,
+    school_unpaid: 0,
   };
+  // Schulen (Objekt als Schule markiert, Ahmed 11.12.): in den Schulferien ruht die Arbeit – der Resturlaub wird dort
+  // genommen, der Rest ist unbezahlt. Plan-Lohn an Schul-Objekten wird um die unbezahlten Ferientage gekürzt
+  // (Anteil Ferientage des Monats × unbezahlter Anteil), Urlaub kostet dort nichts extra (liegt in den Ferien).
+  const school = schoolBudgetFactors(year, vacDays);
+  for (const r of map.values()) {
+    const st = r.site_id ? siteMap.get(r.site_id) : undefined;
+    if (!st?.school) continue;
+    r.school = true;
+    if (st.school_done) continue;
+    for (const i of MONTHS) {
+      const f = school.factor[i]!;
+      if (!f || !r.labor[i]) continue;
+      const k = BigInt(Math.round(f * 10000));
+      const labor = r.labor[i]!;
+      const cut = round(labor * k, 10000n);
+      r.labor[i] = labor - cut;
+      if (r.gross[i]! > 0n && labor > 0n) r.gross[i] = r.gross[i]! - round(r.gross[i]! * cut, labor);
+      if (r.holiday[i]! > r.gross[i]!) r.holiday[i] = r.gross[i]!;
+      r.minutes[i] = Math.round(r.minutes[i]! * (1 - f));
+      r.schoolCut[i] = cut;
+    }
+  }
+  absence.school_days = school.days;
+  absence.school_unpaid = school.unpaid;
   const rows = [...map.values()];
   const materialBp = BigInt(budget.material_bp ?? 300);
   const nuBp = BigInt(budget.nu_estimate_bp ?? 8000);
@@ -1374,9 +1439,10 @@ export async function budgetData(
       const labor = r.labor[i]!;
       const gross = r.gross[i]! > 0n && r.gross[i]! <= labor ? r.gross[i]! : labor;
       const holiday = r.holiday[i]! <= gross ? r.holiday[i]! : 0n;
-      const vacG = round(gross * BigInt(absence.vacation_bp), 10000n);
+      const vacBp = r.school ? 0 : absence.vacation_bp;
+      const vacG = round(gross * BigInt(vacBp), 10000n);
       const sickG = round(gross * BigInt(absence.sick_bp), 10000n);
-      const totalPers = labor + round(labor * BigInt(absence.vacation_bp + absence.sick_bp), 10000n);
+      const totalPers = labor + round(labor * BigInt(vacBp + absence.sick_bp), 10000n);
       // Arbeitgeberanteile nach Brutto aufteilen (Ahmed 11.12.): Anteil für Urlaub, Krank, Feiertag steckt in diesen
       // Spalten, „Nebenkosten Lohn“ nur noch auf die Lohnkosten
       const ag = totalPers - gross - vacG - sickG;

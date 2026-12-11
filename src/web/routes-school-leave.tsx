@@ -19,18 +19,17 @@ export const SchoolCard: FC<{ siteId: string; on: boolean; canEdit: boolean }> =
   // Selten gebraucht → zugeklappt am Ende der Übersicht (Ahmed 12.10.: Seiten ruhiger).
   <details class="quiet-box">
     <summary>
-      Schule / Schulferien:{' '}
-      <span class={on ? 'badge ok' : 'mut'}>{on ? 'Schule – Ferien automatisch' : 'keine Schule'}</span>
+      Schule / Schulferien: <span class={on ? 'badge ok' : 'mut'}>{on ? 'Schule' : 'keine Schule'}</span>
     </summary>
     <p class="small" style="margin-top:8px">
       {on
-        ? 'In den Schulferien geschlossen: Für alle Mitarbeitenden, die hier künftig eingeplant sind, trägt die App die Ferien (und Buß- und Bettag) automatisch ein – Resturlaub als Urlaub, den Rest als „Unbezahlt frei“.'
-        : 'Ist das Objekt in den Schulferien geschlossen, hier markieren – dann trägt die App Urlaub bzw. unbezahlte Tage für die Ferien automatisch ein.'}
+        ? 'In den Schulferien geschlossen. Urlaub bzw. unbezahlte Tage für die Ferien werden nicht automatisch eingetragen – das geht separat über „Schulferien eintragen“. Die Budgetplanung rechnet die unbezahlten Ferientage schon ein.'
+        : 'Ist das Objekt in den Schulferien geschlossen, hier markieren. Dabei wird nichts eingetragen – Urlaub/unbezahlte Tage trägst du danach separat ein; die Budgetplanung rechnet die unbezahlten Ferientage ein.'}
     </p>
     <div class="actions" style="margin-top:0">
       {on && (
         <a class="btn sm" href={`/objekte/${siteId}/schulferien`}>
-          Vorschau &amp; eintragen
+          Schulferien eintragen (Vorschau)
         </a>
       )}
       {canEdit && (
@@ -40,7 +39,7 @@ export const SchoolCard: FC<{ siteId: string; on: boolean; canEdit: boolean }> =
           data-confirm={
             on
               ? 'Markierung „Schule“ entfernen? Bereits eingetragene Abwesenheiten bleiben stehen.'
-              : 'Objekt als Schule markieren? Die Ferien werden dann für alle eingeplanten Mitarbeitenden automatisch eingetragen.'
+              : 'Objekt als Schule markieren? Es wird dabei nichts eingetragen.'
           }
         >
           <input type="hidden" name="on" value={on ? '0' : '1'} />
@@ -62,9 +61,10 @@ export function registerSchoolLeaveRoutes({ app, deps, shells, back }: Ctx) {
     await sql`update app.sites set school_closure = ${on} where id = ${id}`;
     await sql`insert into app.audit_log (actor, action, entity, entity_id, details)
               values (${c.get('actor')}, 'update', 'site', ${id}, ${sql.json({ school_closure: on })})`;
-    if (!on) return back(c, `/objekte/${id}`, { ok: 'Markierung „Schule“ entfernt.' });
-    return back(c, `/objekte/${id}/schulferien`, {
-      ok: 'Als Schule markiert. Bitte die Vorschau prüfen und „Jetzt eintragen“ – danach läuft es täglich automatisch.',
+    return back(c, `/objekte/${id}`, {
+      ok: on
+        ? 'Als Schule markiert. Urlaub/unbezahlte Tage in den Ferien bei Bedarf separat über „Schulferien eintragen“.'
+        : 'Markierung „Schule“ entfernt.',
     });
   });
 
@@ -141,7 +141,7 @@ export function registerSchoolLeaveRoutes({ app, deps, shells, back }: Ctx) {
           </div>
           {r.skipped.length > 0 && (
             <div class="card">
-              <h3 style="margin-top:0">Nicht automatisch ({r.skipped.length})</h3>
+              <h3 style="margin-top:0">Nicht eintragbar ({r.skipped.length})</h3>
               <ul class="small" style="margin:0">
                 {r.skipped.map((x) => (
                   <li>
@@ -157,9 +157,10 @@ export function registerSchoolLeaveRoutes({ app, deps, shells, back }: Ctx) {
               jedem Zeitraum in der Mitte, damit die unbezahlten Stücke kurz bleiben), der Rest ist „Unbezahlt
               frei“. Gezählt werden Arbeitstage Mo–Fr ohne Feiertage. Buß- und Bettag ist schulfrei und zählt
               mit. Ferientermine liegen bis {dateDe(SCHOOL_DATA_UNTIL)} vor – für Jahre mit noch fehlenden
-              Terminen wird nur ein Teil des Urlaubs verplant. Die App prüft täglich neu (neue Mitarbeitende,
-              neue Einsätze); schon eingetragene Zeiträume und Zeiträume mit anderer Abwesenheit bleiben
-              unverändert. Einzelne Einträge lassen sich wie jede Abwesenheit ändern oder löschen.
+              Terminen wird nur ein Teil des Urlaubs verplant. Eingetragen wird nur hier mit „Jetzt eintragen“
+              (nicht automatisch) – bei neuen Mitarbeitenden/Einsätzen erneut öffnen; schon eingetragene
+              Zeiträume und Zeiträume mit anderer Abwesenheit bleiben unverändert. Einzelne Einträge lassen
+              sich wie jede Abwesenheit ändern oder löschen.
               <br />
               <b>Rechtlich:</b> Unbezahlte Ferien nur, wenn der Arbeitsvertrag das Ruhen in den Schulferien
               vorsieht (Vorlagen ab V5). Urlaub muss gewährt werden – wer in den Ferien Urlaub nimmt, hat ihn

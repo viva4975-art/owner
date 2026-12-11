@@ -153,6 +153,19 @@ describe.skipIf(!available)('Budgetplanung', () => {
     // Gemeinkosten vollständig verteilt
     for (let i = 0; i < 12; i++) expect(d.rows.reduce((a, x) => a + x.overhead[i]!, 0n)).toBe(d.overhead[i]);
     expect(r.result[0]).toBe(r.db[0]! - r.overhead[0]!);
+    // Schule (Ahmed 11.12.): unbezahlte Ferientage abgezogen (August = ganz Ferien), kein Urlaubszuschlag
+    await sql`update app.sites set school_closure = true where id = ${site}`;
+    const ds = (await budgetData(sql, 2027))!;
+    const rs = ds.rows.find((x) => x.site_id === site)!;
+    expect(ds.absence.school_days).toBeGreaterThan(60);
+    expect(rs.school).toBe(true);
+    expect(rs.vacation.every((x) => x === 0n)).toBe(true);
+    expect(rs.schoolCut[7]!).toBeGreaterThan(0n);
+    expect(rs.schoolCut[9]).toBe(0n); // Oktober 2027 ohne Ferien
+    expect(rs.wage[7]! + rs.holiday[7]! + rs.employer[7]!).toBeLessThan(
+      r.wage[7]! + r.holiday[7]! + r.employer[7]!,
+    );
+    await sql`update app.sites set school_closure = false where id = ${site}`;
   });
 
   it('Gemeinkosten von Hand, Neugeschäft, Freigabe sperrt', async () => {

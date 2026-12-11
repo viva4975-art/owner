@@ -1411,6 +1411,8 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
             {fmtDays(ab.vacation_days)} Tage (+{bpTxt(ab.vacation_bp)}) · Krank {fmtDays(ab.sick_days)} Tage
             (+{bpTxt(ab.sick_bp)}) · Feiertage {ab.holidays} Tage · Material {b.material_bp / 100} % · NU ohne
             Einsätze {b.nu_estimate_bp / 100} %
+            {ab.school_days > 0 &&
+              ` · Schulen: ${ab.school_days} Ferien-Arbeitstage, davon ${fmtDays(ab.school_unpaid)} unbezahlt`}
           </summary>
           <form method="post" action={`/auswertungen/budget/${year}/einstellungen`} data-noback>
             <div class="grid">
@@ -1657,6 +1659,9 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
       ['Urlaub', r.vacation],
       ['Krank', r.sick],
       ['Feiertag', r.holiday],
+      ...(r.school && r.schoolCut.some((x) => x !== 0n)
+        ? ([['davon abgezogen: unbezahlte Schulferien', r.schoolCut.map((x) => -x)]] as [string, bigint[]][])
+        : []),
       [r.subEstimated ? 'Nachunternehmer (geschätzt)' : 'Nachunternehmer', r.sub],
       ['Material', r.material],
       ['Anpassung Kosten', r.adjCost],
@@ -2616,6 +2621,15 @@ const CostDetail = ({ r, nu }: { r: BudgetRow; nu: NuOrder[] | undefined }) => {
     ['Urlaub', total(r.vacation)],
     ['Krank', total(r.sick)],
     ['Feiertag', total(r.holiday)],
+    ...(r.school && total(r.schoolCut) !== 0n
+      ? ([
+          [
+            'Schulferien unbezahlt (abgezogen)',
+            -total(r.schoolCut),
+            'Objekt ist Schule: Ferien nach Urlaub unbezahlt, kein Urlaubszuschlag',
+          ],
+        ] as [string, bigint, string][])
+      : []),
     [
       'Nachunternehmer',
       total(r.sub),

@@ -546,8 +546,10 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
       objekt: c.req.query('objekt') ?? '',
       ol: c.req.query('ol') ?? '',
       verlust: c.req.query('verlust') === '1',
+      nur: c.req.query('nur') === 'monatlich' ? 'monatlich' : '',
     };
-    const [d, list] = await Promise.all([budgetData(sql, year), listBudgets(sql)]);
+    const [d, list] = await Promise.all([budgetData(sql, year, { onlyMonthly: !!q.nur }), listBudgets(sql)]);
+    const nurQs = q.nur ? '&nur=monatlich' : '';
     const years = [...new Set([thisYear(), thisYear() + 1, ...list.map((b) => b.year)])].sort();
     const edit = canEdit(c);
     const YearChips = () => (
@@ -669,7 +671,7 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
                 return (
                   <tr>
                     <td>
-                      <a href={`/auswertungen/budget/objekt/${r.key}?jahr=${year}`}>
+                      <a href={`/auswertungen/budget/objekt/${r.key}?jahr=${year}${nurQs}`}>
                         {r.site_no} · {r.name}
                       </a>
                       <div class="small mut">{r.customer_name}</div>
@@ -761,7 +763,7 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
                           <span class="badge info">Neugeschäft</span> <b>{r.name}</b>
                         </>
                       ) : (
-                        <a href={`/auswertungen/budget/objekt/${r.key}?jahr=${year}`}>
+                        <a href={`/auswertungen/budget/objekt/${r.key}?jahr=${year}${nurQs}`}>
                           {r.site_no} · {r.name}
                         </a>
                       )}
@@ -1259,7 +1261,7 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
                   {perObj.map((o) => (
                     <tr>
                       <td>
-                        <a href={`/auswertungen/budget/objekt/${o.r.key}?jahr=${year}`}>
+                        <a href={`/auswertungen/budget/objekt/${o.r.key}?jahr=${year}${nurQs}`}>
                           {o.r.site_no} · {o.r.name}
                         </a>
                         <div class="small mut">{o.r.customer_name}</div>
@@ -1520,11 +1522,34 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
             eine Anpassung am Objekt ergänzen.
           </p>
         </details>
+        <div class="chips" style="margin:0 0 10px;align-items:center">
+          <span class="small mut" style="margin-right:4px">
+            Umsatz:
+          </span>
+          <a href={keep({ nur: '' })} class={q.nur ? '' : 'on'}>
+            Alle Leistungen
+          </a>
+          <a
+            href={keep({ nur: 'monatlich' })}
+            class={q.nur ? 'on' : ''}
+            title="Nur monatlich abgerechnete Pauschalen – ohne quartalsweise, halbjährliche, jährliche oder einmalige Leistungen"
+          >
+            Nur monatliche Leistungen
+          </a>
+        </div>
+        {q.nur && (
+          <p class="small mut" style="margin:0 0 10px">
+            Berechnung nur mit den monatlich abgerechneten Pauschalen – quartalsweise, halbjährliche,
+            jährliche und Turnus-Aufträge zählen nicht. Lohn, Nachunternehmer und Gemeinkosten bleiben gleich;
+            Material und die {b.nu_estimate_bp / 100} %-Schätzung richten sich nach dem monatlichen Umsatz.
+          </p>
+        )}
         <Tabs tabs={tabs} active={view} />
         {view !== 'kosten' && (
           <form method="get" action="/auswertungen/budget" class="actions" style="margin:8px 0 12px">
             <input type="hidden" name="jahr" value={String(year)} />
             {view !== 'uebersicht' && <input type="hidden" name="ansicht" value={view} />}
+            {q.nur && <input type="hidden" name="nur" value="monatlich" />}
             <select name="kunde" aria-label="Kunde" style="max-width:280px">
               <option value="">Alle Kunden</option>
               {customers.map(([id, name]) => (
@@ -1570,7 +1595,7 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
   // ---------------------------------------------------------------- Objekt im Detail
   app.get('/auswertungen/budget/objekt/:key', async (c) => {
     const year = yearOf(c.req.query('jahr'));
-    const d = await budgetData(sql, year);
+    const d = await budgetData(sql, year, { onlyMonthly: c.req.query('nur') === 'monatlich' });
     if (!d) return c.redirect(base(year));
     const r = d.rows.find((x) => x.key === c.req.param('key'));
     const ex = d.excluded.find((x) => x.site_id === c.req.param('key'));
@@ -1840,7 +1865,7 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
   /** Export-Daten mit denselben Filtern wie die Seite */
   const exportData = async (c: Context<AppEnv>) => {
     const year = yearOf(c.req.query('jahr'));
-    const d = await budgetData(sql, year);
+    const d = await budgetData(sql, year, { onlyMonthly: c.req.query('nur') === 'monatlich' });
     if (!d) return null;
     const q = {
       kunde: c.req.query('kunde') ?? '',
@@ -1869,6 +1894,8 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
       if (q.verlust) parts.push('nur Verlust');
       filterText = parts.join(' · ');
     }
+    if (c.req.query('nur') === 'monatlich')
+      filterText = [filterText, 'nur monatliche Leistungen'].filter(Boolean).join(' · ');
     return { year, d, rows, filtered, ch, custs, filterText };
   };
 

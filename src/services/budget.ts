@@ -294,6 +294,9 @@ export interface SiteRevenue {
   increase: bigint[];
   extra: bigint[];
   prev: bigint[];
+  /** nur monatlich abgerechnete Pauschalen (Schalter „nur monatliche Leistungen“) */
+  monthly: bigint[];
+  monthlyInc: bigint[];
 }
 
 /** Umsatz je Objekt und Monat eines Jahres aus den Leistungen, siehe Kopfkommentar. */
@@ -337,7 +340,15 @@ export async function budgetRevenue(
   const row = (site: string) => {
     let r = out.get(site);
     if (!r) {
-      r = { flat: zero(), cycle: zero(), increase: zero(), extra: zero(), prev: zero() };
+      r = {
+        flat: zero(),
+        cycle: zero(),
+        increase: zero(),
+        extra: zero(),
+        prev: zero(),
+        monthly: zero(),
+        monthlyInc: zero(),
+      };
       out.set(site, r);
     }
     return r;
@@ -346,7 +357,9 @@ export async function budgetRevenue(
   const addInc = (r: SiteRevenue, i: number, net: bigint, sv: (typeof services)[number]) => {
     if (!opts.passOn || !opts.wageBp || !sv.labor_bp || i < opts.wageMonth - 1 || sv.valid_from >= incStart)
       return;
-    r.increase[i]! += round(net * BigInt(sv.labor_bp) * BigInt(opts.wageBp), 100_000_000n);
+    const v = round(net * BigInt(sv.labor_bp) * BigInt(opts.wageBp), 100_000_000n);
+    r.increase[i]! += v;
+    if (sv.kind === 'monthly_flat' && sv.billing_cycle === 'monatlich') r.monthlyInc[i]! += v;
   };
   const netOf = (sv: (typeof services)[number], start: string, end: string) => {
     const qty =
@@ -377,6 +390,7 @@ export async function budgetRevenue(
         if (!p || sv.valid_from > p.end || (sv.valid_to && sv.valid_to < p.start)) continue;
         const net = netOf(sv, p.start, p.end);
         r.flat[i]! += net;
+        if (sv.billing_cycle === 'monatlich') r.monthly[i]! += net;
         addInc(r, i, net, sv);
       }
     } else if (step && step > 1) {
@@ -695,6 +709,8 @@ export async function computeBudget(sql: Sql, id: string, actor: string) {
           revenue_cycle: String(r.revenue_cycle),
           revenue_extra: String(r.revenue_extra),
           revenue_increase: String(r.revenue_increase),
+          revenue_monthly: String(rv?.monthly[i] ?? 0n),
+          revenue_monthly_inc: String(rv?.monthlyInc[i] ?? 0n),
           prev_revenue: String(r.prev_revenue),
           minutes: r.minutes,
           labor: String(r.labor),
@@ -875,7 +891,7 @@ export async function setSiteExcluded(
 /** Stand des Rechenwegs; Entwürfe, die davor berechnet wurden, werden neu berechnet. */
 /** Kranktage je Vollzeit-Jahr, wenn nichts eingetragen ist (Ahmed 11.12.: „krank wahrscheinlich 5 Tage“) */
 export const SICK_DEFAULT = 5;
-const CALC_SINCE = '2026-12-11 12:00';
+const CALC_SINCE = '2026-12-11 18:00';
 
 export async function budgetStale(sql: Sql, b: Budget): Promise<boolean> {
   if (b.status !== 'entwurf' || b.computing) return false;
@@ -1093,7 +1109,11 @@ export interface BudgetData {
   }[];
 }
 
-export async function budgetData(sql: Sql, year: number): Promise<BudgetData | null> {
+export async function budgetData(
+  sql: Sql,
+  year: number,
+  opts: { onlyMonthly?: boolean } = {},
+): Promise<BudgetData | null> {
   const budget = await getBudget(sql, year);
   if (!budget) return null;
   const [months, costs, adjustments, sites, excl] = await Promise.all([
@@ -1105,6 +1125,8 @@ export async function budgetData(sql: Sql, year: number): Promise<BudgetData | n
         revenue_cycle: bigint;
         revenue_extra: bigint;
         revenue_increase: bigint;
+        revenue_monthly: bigint | null;
+        revenue_monthly_inc: bigint | null;
         prev_revenue: bigint;
         minutes: number;
         labor: bigint;
@@ -1213,10 +1235,19 @@ export async function budgetData(sql: Sql, year: number): Promise<BudgetData | n
     }
     const r = siteRow(m.site_id);
     const i = m.month - 1;
-    r.flat[i] = BigInt(m.revenue_flat);
-    r.cycle[i] = BigInt(m.revenue_cycle);
-    // „Sonderleistungen wie Vorjahr“ und Vorjahreswerte gibt es nicht mehr (Ahmed 26.11.) – alte Stände ignorieren
-    r.increase[i] = BigInt(m.revenue_increase);
+    if (opts.onlyMonthly) {
+      // Schalter „nur monatliche Leistungen“ (Ahmed 11.12.): ohne Turnus/jährlich/quartalsweise; ältere Stände
+      // ohne getrennten Wert nehmen die Pauschalen
+      r.flat[i] = BigInt(m.revenue_monthly ?? m.revenue_flat);
+      r.cycle[i] = 0n;
+      r.increase[i] =
+        m.revenue_monthly == null ? BigInt(m.revenue_increase) : BigInt(m.revenue_monthly_inc ?? 0);
+    } else {
+      r.flat[i] = BigInt(m.revenue_flat);
+      r.cycle[i] = BigInt(m.revenue_cycle);
+      // „Sonderleistungen wie Vorjahr“ und Vorjahreswerte gibt es nicht mehr (Ahmed 26.11.) – alte Stände ignorieren
+      r.increase[i] = BigInt(m.revenue_increase);
+    }
     r.minutes[i] = m.minutes;
     r.labor[i] = BigInt(m.labor);
     r.gross[i] = BigInt(m.labor_gross);

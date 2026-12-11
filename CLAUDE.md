@@ -6645,3 +6645,11 @@ Testadresse.
 - 2026-12-11: Budget (Ahmed: „SV-Kosten für Urlaub, Krank usw. dort mit reinrechnen, nicht in den Lohn“): Spalten
   Urlaub, Krank, Feiertag enthalten jetzt ihre Arbeitgeberanteile (AG-Anteile nach Brutto aufgeteilt);
   „Nebenkosten Lohn“ = AG-Anteile nur auf die Lohnkosten. Summe unverändert.
+- 2026-12-11: **Budget: Schalter „Nur monatliche Leistungen“** (Ahmed: „nur die monatlichen berechnen, ohne jährliche
+  oder einmalige“): oben in der Budgetplanung „Umsatz: Alle Leistungen | Nur monatliche Leistungen“ (`?nur=monatlich`,
+  bleibt bei Reitern, Filtern, Objekt-Detail, PDF/Excel). Dann zählt nur der Umsatz monatlich abgerechneter Pauschalen
+  (inkl. ihrer Preiserhöhung) – ohne 2-monatlich/quartalsweise/halbjährlich/jährlich und Turnus nach Ausführung
+  (einmalige zählten schon nie). Lohn, NU laut Bestellung und Gemeinkosten bleiben gleich; Material und die
+  NU-Schätzung (80 %) richten sich nach dem monatlichen Umsatz, Anpassungen von Hand zählen weiter. Gespeichert in
+  `budget_site_months.revenue_monthly/revenue_monthly_inc` (Migration `20270227000001`); Entwürfe rechnen einmal neu,
+  freigegebene ältere Budgets nehmen ersatzweise alle Pauschalen.

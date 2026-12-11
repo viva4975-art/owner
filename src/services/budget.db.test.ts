@@ -103,6 +103,12 @@ describe.skipIf(!available)('Budgetplanung', () => {
     expect(r.cycle[8]).toBe(60000n);
     expect(r.cycle[4]).toBe(0n);
     expect(r.cycle.filter((x) => x !== 0n).length).toBe(2);
+    // Schalter „nur monatliche Leistungen“: Turnus fällt weg, Pauschale bleibt
+    const m = (await budgetData(sql, 2027, { onlyMonthly: true }))!;
+    const rm = m.rows.find((x) => x.site_id === site)!;
+    expect(rm.flat).toEqual(Array(12).fill(200000n));
+    expect(rm.cycle.every((x) => x === 0n)).toBe(true);
+    expect(rm.revenue[2]).toBe(r.revenue[2]! - 60000n);
     // Lohn: nur die Reinigungskraft am Objekt (Objektleitung → Gemeinkosten), ab April × 1,03
     expect(r.labor[0]!).toBeGreaterThan(0n);
     expect(r.minutes[0]).toBeGreaterThan(0);

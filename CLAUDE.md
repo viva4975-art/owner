@@ -6642,3 +6642,6 @@ Testadresse.
     `budgets.nu_estimate_bp`), kein Material, Rest = Deckungsbeitrag; „Kosten anzeigen“ nennt „geschätzt“.
   - Turnus-Aufträge (z. B. jährlich) zählen wie bisher im Monat der Rechnung bzw. Fälligkeit; einmalige nicht.
   - Feiertage 2027 (Bayern, Mo–Fr): 8 Tage laut Kalender (Ahmed schätzte 11 – das ist der Schnitt über die Jahre).
+- 2026-12-11: Budget (Ahmed: „SV-Kosten für Urlaub, Krank usw. dort mit reinrechnen, nicht in den Lohn“): Spalten
+  Urlaub, Krank, Feiertag enthalten jetzt ihre Arbeitgeberanteile (AG-Anteile nach Brutto aufgeteilt);
+  „Nebenkosten Lohn“ = AG-Anteile nur auf die Lohnkosten. Summe unverändert.

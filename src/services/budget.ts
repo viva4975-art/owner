@@ -1043,7 +1043,7 @@ export interface BudgetRow {
   wage: bigint[];
   /** Feiertagslohn (brutto) */
   holiday: bigint[];
-  /** Nebenkosten Lohn (Arbeitgeberanteile auf Lohn, Feiertag, Urlaub, Krank) */
+  /** Nebenkosten Lohn (Arbeitgeberanteile nur auf die Lohnkosten; Urlaub/Krank/Feiertag inkl. eigener AG-Anteile) */
   employer: bigint[];
   /** brutto aus der Planung (Lohnkosten + Feiertag) – Grundlage der Ausfallzuschläge */
   gross: bigint[];
@@ -1312,13 +1312,23 @@ export async function budgetData(sql: Sql, year: number): Promise<BudgetData | n
       const labor = r.labor[i]!;
       const gross = r.gross[i]! > 0n && r.gross[i]! <= labor ? r.gross[i]! : labor;
       const holiday = r.holiday[i]! <= gross ? r.holiday[i]! : 0n;
-      r.vacation[i] = round(gross * BigInt(absence.vacation_bp), 10000n);
-      r.sick[i] = round(gross * BigInt(absence.sick_bp), 10000n);
+      const vacG = round(gross * BigInt(absence.vacation_bp), 10000n);
+      const sickG = round(gross * BigInt(absence.sick_bp), 10000n);
       const totalPers = labor + round(labor * BigInt(absence.vacation_bp + absence.sick_bp), 10000n);
-      r.holiday[i] = holiday;
+      // Arbeitgeberanteile nach Brutto aufteilen (Ahmed 11.12.): Anteil für Urlaub, Krank, Feiertag steckt in diesen
+      // Spalten, „Nebenkosten Lohn“ nur noch auf die Lohnkosten
+      const ag = totalPers - gross - vacG - sickG;
+      const base = gross + vacG + sickG;
+      const agOf = (g: bigint) => (base > 0n && ag > 0n ? round(ag * g, base) : 0n);
+      const agVac = agOf(vacG);
+      const agSick = agOf(sickG);
+      const agHol = agOf(holiday);
+      r.vacation[i] = vacG + agVac;
+      r.sick[i] = sickG + agSick;
+      r.holiday[i] = holiday + agHol;
       r.wage[i] = gross - holiday;
-      r.employer[i] = totalPers - gross - r.vacation[i]! - r.sick[i]!;
-      // labor = Lohn inkl. Feiertag und Nebenkosten (ohne Urlaub/Krank-Brutto); labor + vacation + sick = Personal
+      r.employer[i] = ag - agVac - agSick - agHol;
+      // labor = Lohnkosten + Feiertag + Nebenkosten; labor + vacation + sick = Personal gesamt
       r.labor[i] = r.wage[i]! + r.holiday[i]! + r.employer[i]!;
       r.direct[i] = r.labor[i]! + r.vacation[i]! + r.sick[i]! + r.sub[i]! + r.material[i]! + r.adjCost[i]!;
       r.db[i] = r.revenue[i]! - r.direct[i]!;

@@ -283,17 +283,20 @@ const AmountHead = ({ first }: { first: string }) => (
     </th>
     <th
       class="r"
-      title="Arbeitgeberanteile Sozialversicherung, Umlagen, BG – auf Lohn, Feiertag, Urlaub und Krank"
+      title="Arbeitgeberanteile Sozialversicherung, Umlagen, BG auf die Lohnkosten (Anteil für Urlaub, Krank, Feiertag steckt in diesen Spalten)"
     >
       Neben&shy;kosten Lohn
     </th>
-    <th class="r" title="Bezahlter Urlaub (Vertretung), brutto">
+    <th class="r" title="Bezahlter Urlaub (Vertretung) inkl. Arbeitgeberanteile">
       Urlaub
     </th>
-    <th class="r" title="Lohnfortzahlung bei Krankheit (Vertretung), brutto">
+    <th class="r" title="Lohnfortzahlung bei Krankheit (Vertretung) inkl. Arbeitgeberanteile">
       Krank
     </th>
-    <th class="r" title="Feiertagslohn (Entgeltfortzahlung an Feiertagen laut Planung), brutto">
+    <th
+      class="r"
+      title="Feiertagslohn (Entgeltfortzahlung an Feiertagen laut Planung) inkl. Arbeitgeberanteile"
+    >
       Feier&shy;tag
     </th>
     <th class="r">Nachunter&shy;nehmer</th>
@@ -1508,12 +1511,13 @@ export function registerBudgetRoutes({ app, deps, page, back }: Ctx) {
             Lohnkosten = Plan-Stunden der Mitarbeitenden am Objekt × Stundenlohn (brutto). Feiertag = bezahlte
             Feiertage laut Planung ({ab.holidays} Tage Mo–Fr). Urlaub und Krank = Vertretung für die
             Ausfalltage: Ausfalltage ÷ Anwesenheitstage ({ab.workdays} Tage Mo–Fr − {ab.holidays} Feiertage −
-            Urlaub − Krank = {fmtDays(ab.present)} Tage) auf den Brutto-Lohn. Nebenkosten Lohn =
-            Arbeitgeberanteile (Minijob/Midijob/regulär, Sätze unter Plan-Kalkulation) auf Lohn, Feiertag,
-            Urlaub und Krank. Geschäftsführer, Objektleitung und Büro nur in den Gemeinkosten, nie direkt beim
-            Kunden. Nachunternehmer laut erteilten Bestellungen; Objekte ohne Einsätze und ohne Bestellung
-            (Tiefgarage, Glas …) mit {b.nu_estimate_bp / 100} % vom Umsatz. Material {b.material_bp / 100} %
-            vom Umsatz. Fehlen Einsätze, die noch geplant werden, Lohn über eine Anpassung am Objekt ergänzen.
+            Urlaub − Krank = {fmtDays(ab.present)} Tage) auf den Brutto-Lohn. Urlaub, Krank und Feiertag
+            jeweils inkl. Arbeitgeberanteile; Nebenkosten Lohn = Arbeitgeberanteile (Minijob/Midijob/regulär,
+            Sätze unter Plan-Kalkulation) nur auf die Lohnkosten. Geschäftsführer, Objektleitung und Büro nur
+            in den Gemeinkosten, nie direkt beim Kunden. Nachunternehmer laut erteilten Bestellungen; Objekte
+            ohne Einsätze und ohne Bestellung (Tiefgarage, Glas …) mit {b.nu_estimate_bp / 100} % vom Umsatz.
+            Material {b.material_bp / 100} % vom Umsatz. Fehlen Einsätze, die noch geplant werden, Lohn über
+            eine Anpassung am Objekt ergänzen.
           </p>
         </details>
         <Tabs tabs={tabs} active={view} />

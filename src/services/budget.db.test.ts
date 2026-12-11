@@ -111,6 +111,10 @@ describe.skipIf(!available)('Budgetplanung', () => {
     // Lohn aufgeteilt: Lohnkosten + Feiertag + Nebenkosten = Lohn
     expect(r.wage[0]! + r.holiday[0]! + r.employer[0]!).toBe(r.labor[0]);
     expect(r.employer[0]!).toBeGreaterThan(0n);
+    // AG-Anteile für Urlaub/Krank stecken in deren Spalten (Ahmed 11.12.): Urlaub > Brutto-Anteil
+    expect(r.vacation[0]!).toBeGreaterThan(
+      ((r.wage[0]! + r.holiday[0]!) * BigInt(d.absence.vacation_bp)) / 10000n,
+    );
     expect(r.holiday[0]!).toBeGreaterThan(0n); // 01.01. und 06.01.2027 sind Feiertage
     // Tiefgarage ohne Einsätze: 80 % NU, kein Material
     const t = d.rows.find((x) => x.site_id === tg)!;

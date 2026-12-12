@@ -6680,3 +6680,9 @@ Testadresse.
   (`schoolBudgetFactors`, `budgetData`), keine Migration; Objekt-Detail zeigt „davon abgezogen: unbezahlte
   Schulferien“, Annahmen die Tage. **Rechtlich:** unbezahlt nur mit Ruhens-Klausel im Vertrag; > 1 Monat ohne Entgelt
   → SV-Abmeldung (§ 7 Abs. 3 SGB IV).
+- 2026-12-12: **Alle Stellenplakate auf einmal als Bilder** (Ahmed): Bewerber & Stellen → Offene Stellen (auch die Leseseite
+  `/stellen` der Objektleitung) → Knopf **„Alle Plakate als Bilder“** → `/stellen/plakate-bilder` (neuer Tab, alle Rollen):
+  lädt jedes aktive Plakat in einem unsichtbaren Rahmen, zeichnet es wie das Einzelplakat mit html2canvas zum JPG
+  (1240 × 1753 px, `window.vdPoster` in `job-poster.ts`), Fortschritt je Stelle, dann **„Alle als ZIP herunterladen“**
+  (im Browser mit fflate, `/static/vendor/fflate.js`, Dateiname `Stellenplakate-<Datum>.zip`) und am Handy **„Alle
+  teilen / in Fotos sichern“** (Teilen-Menü mit allen Bildern). Gleiche Titel werden durchnummeriert.

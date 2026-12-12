@@ -230,6 +230,8 @@ function render() {
 }
 // vorab erzeugen: Teilen am Handy muss direkt nach dem Antippen starten
 var ready = (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { fit(); return render(); }).catch(function () {});
+// für „Alle Plakate als Bilder“ (Übersicht lädt die Plakate im Rahmen)
+window.vdPoster = ready.then(function () { return blob ? blob : render().then(function () { return blob; }); }).then(function (b) { return { blob: b, name: FN }; });
 function showImg() {
   var o = document.createElement('div');
   o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px';

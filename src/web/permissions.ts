@@ -42,6 +42,7 @@ const RULES: [RegExp, Role[]][] = [
   [/^\/personal\/export/, HR],
   [/^\/bewerber\/stellen\/[0-9a-f-]{36}\/plakat$/, ALL],
   [/^\/stellen$/, ALL],
+  [/^\/stellen\/plakate-bilder$/, ALL],
   // Aushang „App installieren“ (QR-Codes) – für alle
   [/^\/app-aushang(\.pdf|\.jpg)?$/, ALL],
   [/^\/bewerber(\/|$)/, HR],

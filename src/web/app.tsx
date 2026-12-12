@@ -240,6 +240,15 @@ export function createApp(deps: Deps) {
     return c.body(await readFile(H2C));
   });
 
+  // fflate (alle Stellenplakate als ZIP im Browser) aus node_modules.
+  const FFLATE = fileURLToPath(new URL('../../node_modules/fflate/umd/index.js', import.meta.url));
+  app.get('/static/vendor/fflate.js', async (c) => {
+    const { readFile } = await import('node:fs/promises');
+    c.header('Content-Type', 'text/javascript; charset=utf-8');
+    c.header('Cache-Control', 'public, max-age=604800');
+    return c.body(await readFile(FFLATE));
+  });
+
   // pdf.js (Seiten der PDF-Ansicht in der installierten App als Bilder zeichnen; iOS zeigt PDFs im Rahmen nur
   // unvollständig) – aus node_modules (unpdf), ohne fremdes CDN.
   const PDFJS = fileURLToPath(new URL('../../node_modules/unpdf/dist/pdfjs.mjs', import.meta.url));

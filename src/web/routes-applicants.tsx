@@ -146,6 +146,11 @@ export function registerApplicantRoutes({ app, deps, page, back }: Ctx) {
             </div>
           </div>
           <div class="acts">
+            {open.length > 0 && (
+              <a class="btn sec" href="/stellen/plakate-bilder" target="_blank" rel="noopener">
+                Alle Plakate als Bilder
+              </a>
+            )}
             <a class="btn" href={`/bewerber/stellen/${randomUUID()}/bearbeiten`}>
               + Neue Stelle
             </a>
@@ -222,6 +227,13 @@ export function registerApplicantRoutes({ app, deps, page, back }: Ctx) {
               die WhatsApp-Nummer auf dem Plakat verweisen.
             </div>
           </div>
+          {posts.length > 0 && (
+            <div class="acts">
+              <a class="btn sec" href="/stellen/plakate-bilder" target="_blank" rel="noopener">
+                Alle Plakate als Bilder
+              </a>
+            </div>
+          )}
         </div>
         {posts.length === 0 ? (
           <div class="empty">
@@ -684,6 +696,14 @@ function bsync(){bd.hidden=ba.value!=='datum';bd.required=ba.value==='datum';}ba
   app.post(`/bewerber/stellen/:id{${UUID}}/loeschen`, async (c) => {
     await deletePosting(sql, c.req.param('id'));
     return back(c, '/bewerber', { ok: 'Stelle gelöscht.' });
+  });
+
+  // ------------------------------------------------------------------ Alle Plakate als Bilder (ZIP / Teilen)
+  // Jedes Plakat wird in einem unsichtbaren Rahmen geladen und dort wie beim Einzelplakat mit html2canvas zu einem
+  // JPG gezeichnet (window.vdPoster); die Bilder werden im Browser zu einem ZIP gepackt (fflate) bzw. am Handy geteilt.
+  app.get('/stellen/plakate-bilder', async (c) => {
+    const posts = (await listPostings(sql)).filter((p) => p.status === 'aktiv');
+    return c.html(postersPage(posts.map((p) => ({ id: p.id, title: p.title }))));
   });
 
   // ------------------------------------------------------------------ Plakat (HTML, im Browser als PDF drucken)
@@ -1419,4 +1439,84 @@ function bsync(){bd.hidden=ba.value!=='datum';bd.required=ba.value==='datum';}ba
       </div>,
     );
   });
+}
+
+function postersPage(list: { id: string; title: string }[]): string {
+  const esc = (t: string) =>
+    t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
+  const day = todayBerlin();
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="format-detection" content="telephone=no"><title>Alle Stellenplakate als Bilder</title>
+<style>
+body{font-family:Inter,system-ui,sans-serif;background:#f6f6f7;color:#1d1d1f;margin:0;padding:24px 16px}
+.w{max-width:720px;margin:0 auto;background:#fff;border:1px solid #e5e5ea;border-radius:14px;padding:22px}
+h1{font-size:20px;margin:0 0 4px}.mut{color:#6e6e73;font-size:13.5px}
+ul{list-style:none;padding:0;margin:16px 0}li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #f0f0f2;font-size:14px}
+li span:last-child{color:#6e6e73;white-space:nowrap}li.ok span:last-child{color:#1f7a3f}li.err span:last-child{color:#b42318}
+.bar{height:6px;background:#eee;border-radius:3px;overflow:hidden;margin:12px 0}.bar i{display:block;height:100%;width:0;background:#811D40;transition:width .2s}
+button{font:inherit;font-size:14px;padding:9px 16px;border-radius:10px;border:1px solid #811D40;background:#811D40;color:#fff;cursor:pointer;margin:4px 8px 4px 0}
+button.sec{background:#fff;color:#811D40}button:disabled{opacity:.5;cursor:default}
+iframe{position:absolute;left:-10000px;top:0;width:900px;height:1400px;border:0}
+</style></head><body><div class="w">
+<h1>Alle Stellenplakate als Bilder</h1>
+<div class="mut">${list.length} aktive Stelle${list.length === 1 ? '' : 'n'} · je Stelle ein JPG (A4, ca. 150 dpi). Die Bilder werden hier im Browser erstellt – Seite bitte offen lassen.</div>
+<div class="bar"><i id="pb"></i></div>
+<div id="st" class="mut">Bilder werden erstellt …</div>
+<div id="acts" hidden><button id="zip" type="button">Alle als ZIP herunterladen</button><button id="share" class="sec" type="button" hidden>Alle teilen / in Fotos sichern</button></div>
+<ul id="ls">${list.map((p) => `<li data-id="${p.id}"><span>${esc(p.title)}</span><span>wartet</span></li>`).join('')}</ul>
+</div>
+<script src="/static/vendor/fflate.js"></script>
+<script>
+var LIST = ${JSON.stringify(list.map((p) => p.id))}, DAY = ${JSON.stringify(day)}, files = [];
+function row(id) { return document.querySelector('li[data-id="' + id + '"]'); }
+function mark(id, cls, txt) { var r = row(id); r.className = cls; r.lastChild.textContent = txt; }
+function one(id) {
+  return new Promise(function (res) {
+    var f = document.createElement('iframe'), done = false;
+    var t = setTimeout(function () { fin(null, 'Zeitüberschreitung'); }, 60000);
+    function fin(v, err) { if (done) return; done = true; clearTimeout(t); f.remove(); res(v || { err: err }); }
+    f.onload = function () {
+      var w = f.contentWindow;
+      (function wait(n) {
+        if (w && w.vdPoster) w.vdPoster.then(function (v) { if (!v || !v.blob) return fin(null, 'kein Bild'); return v.blob.arrayBuffer().then(function (ab) { fin({ name: v.name, data: new Uint8Array(ab).slice() }); }); }).catch(function (e) { fin(null, String(e)); });
+        else if (n > 100) fin(null, 'Plakat nicht geladen');
+        else setTimeout(function () { wait(n + 1); }, 100);
+      })(0);
+    };
+    f.src = '/bewerber/stellen/' + id + '/plakat';
+    document.body.appendChild(f);
+  });
+}
+(async function () {
+  var used = {};
+  for (var i = 0; i < LIST.length; i++) {
+    var id = LIST[i]; mark(id, '', 'wird erstellt …');
+    var v = await one(id);
+    if (v.err) { mark(id, 'err', 'Fehler: ' + v.err); }
+    else {
+      var name = v.name, k = 2;
+      while (used[name]) name = v.name.replace(/\\.jpg$/, '') + '-' + (k++) + '.jpg';
+      used[name] = 1; files.push({ name: name, data: v.data }); mark(id, 'ok', 'fertig');
+    }
+    document.getElementById('pb').style.width = Math.round((i + 1) / LIST.length * 100) + '%';
+  }
+  var errs = LIST.length - files.length;
+  document.getElementById('st').textContent = files.length + ' Bild' + (files.length === 1 ? '' : 'er') + ' erstellt' + (errs ? ' · ' + errs + ' mit Fehler' : '') + '.';
+  if (!files.length) return;
+  document.getElementById('acts').hidden = false;
+  var fl = files.map(function (x) { return new File([x.data], x.name, { type: 'image/jpeg' }); });
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: fl })) {
+    var sb = document.getElementById('share'); sb.hidden = false;
+    sb.onclick = function () { navigator.share({ files: fl }).catch(function () {}); };
+  }
+  document.getElementById('zip').onclick = function () {
+    var z = {};
+    for (var j = 0; j < files.length; j++) z[files[j].name] = [files[j].data, { level: 0 }];
+    var out = fflate.zipSync(z);
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], { type: 'application/zip' }));
+    a.download = 'Stellenplakate-' + DAY + '.zip'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+  };
+})();
+</script></body></html>`;
 }

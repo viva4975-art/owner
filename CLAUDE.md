@@ -6686,3 +6686,16 @@ Testadresse.
   (1240 × 1753 px, `window.vdPoster` in `job-poster.ts`), Fortschritt je Stelle, dann **„Alle als ZIP herunterladen“**
   (im Browser mit fflate, `/static/vendor/fflate.js`, Dateiname `Stellenplakate-<Datum>.zip`) und am Handy **„Alle
   teilen / in Fotos sichern“** (Teilen-Menü mit allen Bildern). Gleiche Titel werden durchnummeriert.
+- 2026-12-13: **Rundgang PC als Bürokraft/Objektleitung – Punkte 2–16 umgesetzt** (Ahmed): Zeiterfassung „Je Mitarbeiter“
+  ohne zufällige Vorauswahl (gewählte bzw. zuletzt angesehene Person, Cookie `vd_ze_ma`, sonst „Mitarbeiter wählen …“,
+  Niederlassung beachtet); Ansicht Je Mitarbeiter / Ein Tag / Zeitraum als eine Auswahl in derselben Zeile wie die
+  Mitarbeiterauswahl (`ModeSelect`, `form.ze-pick`) statt eigener Leiste; Kalenderdaten „Di 01.12.2026“. Objektleitung ohne
+  Objekte: Hinweis auf der Startseite und in der Objektliste („bitte im Büro melden“). Startseite Offene Posten: Zeile
+  „Gesamt“, Spalte „Fällig“ mit „28 T. überfällig“/„in 5 T.“ statt Minuszahl, „1 Mahnvorschlag“. Mitarbeiter-Kopf: Anrufen/
+  WhatsApp/E-Mail als runde Symbole, Ruhen/Austritt/Nicht angetreten unter „Weitere ▾“, sichtbar nur „Stammdaten
+  bearbeiten“. Resturlaub im Minus als „1,5 Tage zu viel“ mit Erklärung. Objekt-Reiter kürzer („Leistungen“, „Zeiten“).
+  Entwürfe: „Re“ entfällt (nur Abschlag/Schluss/Storno/Korrektur ausgeschrieben); rechts ein Kasten „Entwürfe erzeugen“
+  mit Umschalter Einzelleistungen | Regelmäßige Leistungen. Planung: „Zu planende Einsätze“ ohne leere Tabelle, wenn alles
+  besetzt ist; Bedienhinweise hinter „? So geht’s“. Offene Posten: Kürzungsbelege unter „Weitere Aktionen“, „Eingetragene
+  Zahlungen buchen“ erst sichtbar, wenn ein Teilbetrag eingetragen ist. Browser-Tests planung/zeit (Einsatz-Formular),
+  personal (Filter) und rechte (Verbandbuch) scheitern unabhängig davon schon vorher – noch zu klären.

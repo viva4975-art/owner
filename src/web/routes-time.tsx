@@ -9,6 +9,7 @@ import {
 } from '../services/site-times.js';
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
+import { getCookie, setCookie } from 'hono/cookie';
 import type { Child, FC } from 'hono/jsx';
 import QRCode from 'qrcode';
 import { filteredSites, parseSiteFilter } from '../services/site-list.js';
@@ -273,6 +274,30 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
   // ------------------------------------------------------------------ Tagesübersicht
 
   // Ansicht wählen (ein Tag / Zeitraum) und offene Nachträge – oben auf beiden Zeiterfassungs-Seiten (Ahmed 07.10.)
+  // Ansicht als eine Auswahl statt einer eigenen Leiste (Ahmed 13.12.: weniger Leisten übereinander)
+  const ModeSelect: FC<{ mode: 'person' | 'tag' | 'liste'; day: string; inline?: boolean }> = ({
+    mode,
+    day,
+    inline,
+  }) => (
+    <select
+      aria-label="Ansicht"
+      class="ze-mode"
+      data-nochips
+      onchange="location.href=this.value"
+      style={`width:auto;min-width:170px;margin:${inline ? '0' : '0 0 12px'}`}
+    >
+      <option value="/zeiterfassung/mitarbeiter" selected={mode === 'person'}>
+        Je Mitarbeiter
+      </option>
+      <option value={`/zeiterfassung?datum=${day}`} selected={mode === 'tag'}>
+        Ein Tag
+      </option>
+      <option value="/zeiterfassung/liste" selected={mode === 'liste'}>
+        Zeitraum / alle Zeiten
+      </option>
+    </select>
+  );
   const viewHead = async (c: Context<AppEnv>, mode: 'person' | 'tag' | 'liste', day: string) => {
     const [requests, running] = (
       await Promise.all([
@@ -283,17 +308,11 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
     const stale = running.filter((e) => e.gross_minutes > 12 * 60);
     return (
       <>
-        <div class="chips" style="margin:0 0 12px">
-          <a href="/zeiterfassung/mitarbeiter" class={mode === 'person' ? 'on' : ''}>
-            Je Mitarbeiter
-          </a>
-          <a href={`/zeiterfassung?datum=${day}`} class={mode === 'tag' ? 'on' : ''}>
-            Ein Tag
-          </a>
-          <a href="/zeiterfassung/liste" class={mode === 'liste' ? 'on' : ''}>
-            Zeitraum / alle Zeiten
-          </a>
-        </div>
+        {mode !== 'person' && (
+          <form class="ze-pick" onsubmit="return false" style="margin:0 0 12px">
+            <ModeSelect mode={mode} day={day} inline />
+          </form>
+        )}
         {(requests.length > 0 || stale.length > 0) && (
           <details class="card" id="nachtraege" open>
             <summary>
@@ -316,8 +335,38 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
           from app.employees e where e.status = 'aktiv' order by e.last_name, e.first_name`
     ).filter((e) => !scope || (e.site_ids ?? []).some((s) => scope.includes(s)));
     const q = c.req.query();
-    const sel = emps.find((e) => e.id === q.mitarbeiter) ?? emps[0];
+    // Keine zufällige Vorauswahl (Ahmed 13.12.): gewählte bzw. zuletzt angesehene Person, sonst Auswahl
+    const brEmp = c.get('scope')?.emp;
+    const list = brEmp ? emps.filter((e) => brEmp.has(e.id)) : emps;
+    const wanted = q.mitarbeiter || getCookie(c, 'vd_ze_ma') || '';
+    const sel = list.find((e) => e.id === wanted);
+    if (sel && q.mitarbeiter === sel.id)
+      setCookie(c, 'vd_ze_ma', sel.id, { path: '/', maxAge: 180 * 86400, sameSite: 'Lax' });
     const head = await viewHead(c, 'person', todayBerlin());
+    const picker = (selected?: string) => (
+      <form
+        method="get"
+        action="/zeiterfassung/mitarbeiter"
+        style="margin:0;display:flex;gap:8px;flex-wrap:wrap"
+      >
+        <ModeSelect mode="person" day={todayBerlin()} inline />
+        {q.ansicht && <input type="hidden" name="ansicht" value={q.ansicht} />}
+        {q.datum && <input type="hidden" name="datum" value={q.datum} />}
+        <select
+          name="mitarbeiter"
+          onchange="this.form.submit()"
+          aria-label="Mitarbeiter"
+          style="width:auto;min-width:240px;max-width:360px"
+        >
+          {!selected && <option value="">Mitarbeiter wählen …</option>}
+          {list.map((e) => (
+            <option value={e.id} selected={e.id === selected}>
+              {e.name} ({e.personnel_no})
+            </option>
+          ))}
+        </select>
+      </form>
+    );
     if (!sel)
       return shell(
         c,
@@ -325,7 +374,16 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
         'Zeiterfassung',
         <>
           {head}
-          <div class="empty">Keine Mitarbeitenden.</div>
+          {list.length ? (
+            <>
+              {picker()}
+              <div class="empty" style="margin-top:12px">
+                Bitte oben einen Mitarbeiter wählen – dann erscheinen Einsätze und erfasste Zeiten.
+              </div>
+            </>
+          ) : (
+            <div class="empty">Keine Mitarbeitenden.</div>
+          )}
         </>,
       );
     const d = await employeeCalendarData(sql, sel.id, q, { siteScope: scope });
@@ -344,24 +402,7 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
           base="/zeiterfassung/mitarbeiter"
           keep={`mitarbeiter=${sel.id}`}
           confirmAction="/zeiterfassung/plan-als-ist"
-          head={
-            <form method="get" action="/zeiterfassung/mitarbeiter" style="margin:0">
-              <input type="hidden" name="ansicht" value={d.view} />
-              <input type="hidden" name="datum" value={d.date} />
-              <select
-                name="mitarbeiter"
-                onchange="this.form.submit()"
-                aria-label="Mitarbeiter"
-                style="min-width:240px"
-              >
-                {emps.map((e) => (
-                  <option value={e.id} selected={e.id === sel.id}>
-                    {e.name} ({e.personnel_no})
-                  </option>
-                ))}
-              </select>
-            </form>
-          }
+          head={picker(sel.id)}
           {...d}
         />
       </>,

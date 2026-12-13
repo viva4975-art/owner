@@ -834,7 +834,13 @@ export const SiteList: FC<{
               </div>
             );
           })}
-          {!rows.length && <div class="empty">Keine Objekte gefunden.</div>}
+          {!rows.length && (
+            <div class="empty">
+              {total === 0 && !showManagerFilter
+                ? 'Ihnen sind noch keine Objekte zugeordnet – bitte im Büro melden.'
+                : 'Keine Objekte gefunden.'}
+            </div>
+          )}
         </div>
         {pages > 1 && (
           <div class="pager">
@@ -899,13 +905,13 @@ export const SiteShell: FC<{
     },
     {
       key: 'leistungen',
-      label: 'Leistungen & Preise',
+      label: 'Leistungen',
       href: `${base}/leistungen`,
       count: counts.services,
       main: true,
     },
     { key: 'einsaetze', label: 'Einsätze', href: `${base}/einsaetze`, main: true },
-    { key: 'zeiten', label: 'Erfasste Zeiten', href: `${base}/zeiten`, main: true },
+    { key: 'zeiten', label: 'Zeiten', href: `${base}/zeiten`, main: true },
     { key: 'aufgaben', label: 'Aufgaben', href: `${base}/aufgaben`, count: counts.tasks },
     { key: 'angebote', label: 'Angebote', href: `${base}/angebote` },
     { key: 'arbeitsscheine', label: 'Arbeitsscheine', href: `${base}/arbeitsscheine` },

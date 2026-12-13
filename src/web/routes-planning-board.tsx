@@ -473,22 +473,25 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
             <b>Zu planende Einsätze</b>
             <span>{open.length ? `${open.length} offen` : 'alle Termine sind besetzt'}</span>
           </div>
-          <div class="pb-grid" style={cols}>
-            <div class="pb-rh">Nicht zugeordnet</div>
-            {days.map((d) => (
-              <DayHead d={d} />
-            ))}
-            <div class="pb-rn" />
-            {days.map((d) => (
-              <div class={`pb-c${holidayName(d) ? ' hol' : ''}${d === today ? ' today' : ''}`}>
-                {open
-                  .filter((s) => s.date === d)
-                  .map((s) => (
-                    <Block s={s} site={siteOf.get(s.plan.site_id)} compact={compact} back={backUrl} />
-                  ))}
-              </div>
-            ))}
-          </div>
+          {/* Ahmed 13.12.: ohne offene Termine keine leere Tabelle */}
+          {open.length > 0 && (
+            <div class="pb-grid" style={cols}>
+              <div class="pb-rh">Nicht zugeordnet</div>
+              {days.map((d) => (
+                <DayHead d={d} />
+              ))}
+              <div class="pb-rn" />
+              {days.map((d) => (
+                <div class={`pb-c${holidayName(d) ? ' hol' : ''}${d === today ? ' today' : ''}`}>
+                  {open
+                    .filter((s) => s.date === d)
+                    .map((s) => (
+                      <Block s={s} site={siteOf.get(s.plan.site_id)} compact={compact} back={backUrl} />
+                    ))}
+                </div>
+              ))}
+            </div>
+          )}
         </section>
         <section class="pb-sec">
           <div class="pb-bar light">
@@ -594,15 +597,24 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
           <span class="pb-ev changed">Vertretung / umgeplant</span>
           <span class="pb-ev absent">Mitarbeiter abwesend</span>
           <span class="pb-lh">Feiertage (Bayern) farbig</span>
-          <span class="pb-lh">
-            Ziehen &amp; Ablegen: Einsatz auf einen anderen Mitarbeiter am selben Tag ziehen = Vertretung für
-            diesen Tag (die Serie bleibt unverändert)
-          </span>
+          {/* Ahmed 13.12.: Bedienhinweise hinter „?“ statt zwei Textzeilen */}
+          <details class="pb-help">
+            <summary title="So wird die Planung bedient">? So geht’s</summary>
+            <div class="small">
+              <p>
+                <b>Klick auf einen Termin:</b> alle Angaben mit „Vertretung einplanen“, „Umplanen / Ausfall“
+                und „Serie bearbeiten“.
+              </p>
+              <p>
+                <b>Ziehen &amp; Ablegen:</b> Einsatz auf einen anderen Mitarbeiter am selben Tag ziehen =
+                Vertretung für diesen Tag (die Serie bleibt unverändert).
+              </p>
+              <p style="margin-bottom:0">
+                <b>Monatsansicht:</b> mit gedrückter Maustaste nach links/rechts ziehen.
+              </p>
+            </div>
+          </details>
         </div>
-        <p class="small mut">
-          Klick auf einen Termin zeigt alle Angaben mit „Vertretung einplanen“, „Umplanen / Ausfall“ und
-          „Serie bearbeiten“. Monatsansicht: mit gedrückter Maustaste nach links/rechts ziehen.
-        </p>
         <dialog id="ev-dlg" class="ev-dlg" />
         <script dangerouslySetInnerHTML={{ __html: FILTER_JS }} />
         <script dangerouslySetInnerHTML={{ __html: EV_DIALOG_JS }} />

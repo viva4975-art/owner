@@ -482,6 +482,9 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
           from app.invoices where status = 'draft' and period_start is not null group by 1 order by 1 desc`,
     ]);
     const allDrafts = inBranchScope(c, allDrafts0);
+    const openRows = [...(await listOpenExecutions(sql)), ...(await pendingOnceServices(sql))];
+    const openOrders = await billableOrders(sql);
+    const openCount = openRows.length + openOrders.length;
     const monthly = c.get('scope')
       ? [
           ...allDrafts
@@ -583,25 +586,39 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
                 </table>
               )}
             </div>
-            <OpenExecutionsBox
-              rows={[...(await listOpenExecutions(sql)), ...(await pendingOnceServices(sql))]}
-              orders={await billableOrders(sql)}
-              today={todayBerlin()}
-            />
-            <form method="post" action="/monatslauf" class="card dr-side">
-              <h3>Aus Objektleistungen erstellen</h3>
-              <p class="mut small" style="margin-top:0">
-                Monatslauf: alle fälligen regelmäßigen Leistungen, je Objekt bzw. Rechnungsgruppe ein Entwurf.
-                Mehrfach ausführen erzeugt keine Dubletten.
-              </p>
-              <div class="dr-side-f">
-                <label for="month">Abrechnungsmonat</label>
-                <input id="month" type="month" name="month" value={lastMonth()} required />
-                <label for="mr_date">Rechnungsdatum</label>
-                <input id="mr_date" type="date" name="invoice_date" title="leer = Tag des Ausstellens" />
-                <button class="btn">Entwürfe erstellen</button>
+            {/* Ahmed 13.12.: ein Kasten „Entwürfe erzeugen“ statt zwei mit je eigenem Datum/Knopf */}
+            <section class="card dr-side dr-gen">
+              <h3>Entwürfe erzeugen</h3>
+              <div class="bgroup dr-gen-sw" role="tablist">
+                <button type="button" data-pane="ein" class={openCount > 0 ? 'on' : ''}>
+                  Einzelleistungen{openCount ? ` (${openCount})` : ''}
+                </button>
+                <button type="button" data-pane="monat" class={openCount > 0 ? '' : 'on'}>
+                  Regelmäßige Leistungen
+                </button>
               </div>
-            </form>
+              <div data-pane-body="ein" hidden={openCount === 0}>
+                <OpenExecutionsBox rows={openRows} orders={openOrders} today={todayBerlin()} bare />
+              </div>
+              <form method="post" action="/monatslauf" data-pane-body="monat" hidden={openCount > 0}>
+                <p class="mut small" style="margin-top:0">
+                  Monatslauf: alle fälligen regelmäßigen Leistungen, je Objekt bzw. Rechnungsgruppe ein
+                  Entwurf. Mehrfach ausführen erzeugt keine Dubletten.
+                </p>
+                <div class="dr-side-f">
+                  <label for="month">Abrechnungsmonat</label>
+                  <input id="month" type="month" name="month" value={lastMonth()} required />
+                  <label for="mr_date">Rechnungsdatum</label>
+                  <input id="mr_date" type="date" name="invoice_date" title="leer = Tag des Ausstellens" />
+                  <button class="btn">Entwürfe erstellen</button>
+                </div>
+              </form>
+              <script
+                dangerouslySetInnerHTML={{
+                  __html: `(function(){var c=document.currentScript.parentNode;c.querySelectorAll('[data-pane]').forEach(function(b){b.addEventListener('click',function(){c.querySelectorAll('[data-pane]').forEach(function(x){x.classList.toggle('on',x===b)});c.querySelectorAll('[data-pane-body]').forEach(function(p){p.hidden=p.getAttribute('data-pane-body')!==b.getAttribute('data-pane')})})})})();`,
+                }}
+              />
+            </section>
           </aside>
         </div>
       </>,

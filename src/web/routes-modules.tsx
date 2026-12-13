@@ -1,3 +1,4 @@
+import { Icon } from './icons.js';
 import { vehiclesWithoutRegistration } from '../services/vehicles.js';
 import {
   applyBranch,
@@ -319,6 +320,12 @@ export function registerModuleRoutes(ctx: Ctx) {
           ).filter(([h]) => canOpen('objektleitung', h.split('?')[0]!))}
           tiles={tiles}
         />
+        {sites.length === 0 && (
+          <div class="flash warn">
+            <b>Ihnen sind noch keine Objekte zugeordnet.</b> Bitte im Büro melden – erst dann erscheinen hier
+            Einsätze, Mitarbeitende und Zeiten Ihrer Objekte.
+          </div>
+        )}
         {olInbox && <CockpitRow d={{ inbox: olInbox }} />}
         <LeaveRequestsBox rows={leave} />
         <div class="dash-grid">
@@ -1434,9 +1441,14 @@ export function registerModuleRoutes(ctx: Ctx) {
               Kontoumsätze zuordnen
             </a>
           )}
-          <a class="btn sm sec" href="/rechnungen/kuerzungen">
-            Kürzungsbelege
-          </a>
+          <details class="dd newmore">
+            <summary class="btn sm sec" title="Weitere Aktionen">
+              Weitere Aktionen <Icon name="chevron" size={14} />
+            </summary>
+            <div class="drop right">
+              <a href="/rechnungen/kuerzungen">Kürzungsbelege</a>
+            </div>
+          </details>
         </PageHead>
         <div class="kpis">
           <div class="kpi accent">
@@ -1646,7 +1658,10 @@ export function registerModuleRoutes(ctx: Ctx) {
                 </label>
                 <input id="op-date" type="date" name="datum" value={todayBerlin()} style="max-width:160px" />
                 <input name="referenz" placeholder="Verwendungszweck (optional)" style="max-width:200px" />
-                <button class="btn sec">Eingetragene Zahlungen buchen</button>
+                {/* Ahmed 13.12.: erst sichtbar, wenn in einer Zeile ein Teilbetrag eingetragen ist */}
+                <button class="btn sec" id="op-paybtn" hidden>
+                  Eingetragene Zahlungen buchen
+                </button>
               </div>
               <div class="part">
                 <b>Markierte</b>
@@ -1673,6 +1688,11 @@ export function registerModuleRoutes(ctx: Ctx) {
               </div>
             </div>
           )}
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `(function(){var b=document.getElementById('op-paybtn');if(!b)return;var f=b.form;function u(){var any=false;f.querySelectorAll('input[name^="pay_"],input[name^="sk_"]').forEach(function(i){if(i.value&&i.value.trim())any=true});b.hidden=!any}f.addEventListener('input',u);f.addEventListener('change',u);window.addEventListener('pageshow',u);u()})();`,
+            }}
+          />
           <style
             dangerouslySetInnerHTML={{
               __html: `.op2-g{background:#fff;border:1px solid var(--line);border-radius:8px;margin:0 0 8px}

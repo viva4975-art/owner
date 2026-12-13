@@ -191,6 +191,12 @@ body.nui .ent-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margi
 body.nui .ent-chips .eh-tag{background:#F2F2F5;color:var(--n-t);border-radius:999px;padding:2px 10px;font-size:12.5px}
 body.nui .ent-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto}
 body.nui .ent-acts>.stage-pill{display:none}
+/* Mitarbeiter-Kopf (Ahmed 13.12.): Kontakt als runde Symbole, Rest unter „Weitere ▾“ */
+body.nui .ent-acts .ent-ic{width:34px;height:34px;border-radius:999px;border:1px solid var(--n-line,#E5E5EA);background:#fff;display:inline-flex;align-items:center;justify-content:center;color:var(--n-t2,#55555a)}
+body.nui .ent-acts .ent-ic:hover{color:#7D1435;border-color:#7D1435}
+body.nui .ent-acts .newmenu{display:inline-flex}
+.emp-actions .drop .drop-btn{display:flex;width:100%;align-items:center;background:none;border:0;padding:7px 10px;border-radius:6px;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.emp-actions .drop .drop-btn:hover{background:var(--head,#f4f4f5)}
 body.nui .ent-acts .emp-head-r{margin:0}
 html body.nui .ent-head .tabs{border-bottom:0!important;background:none!important;border-top:1px solid var(--n-l)!important;margin:0 -22px!important;padding:0 10px!important;width:auto!important;max-width:none!important}
 body.nui .ent-chips .stage-pill{margin:0}
@@ -555,4 +561,9 @@ html body.nui main form input:not([type=checkbox]):not([type=radio]):not([type=h
 html body.nui main form[method="post" i] label{font-size:12px!important}
 html body.nui main .card{padding:14px 16px}
 }
+
+/* Zeiterfassung (Ahmed 13.12.): Ansicht + Mitarbeiter als kompakte Auswahl in einer Zeile */
+form.ze-pick{display:flex!important;gap:8px;flex-wrap:wrap;align-items:center;margin:0}
+form.ze-pick select{width:auto!important;max-width:360px;height:32px}
+form.ze-pick select.ze-mode{min-width:170px}
 `;

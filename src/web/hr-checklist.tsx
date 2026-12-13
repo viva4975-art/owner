@@ -18,34 +18,44 @@ export const EmployeeActions: FC<{
 }> = ({ id, canHr, exitDate, notStarted }) => {
   const base = `/personal/${id}`;
   if (!canHr) return null;
+  // Ahmed 13.12.: Kopf ruhiger – Ruhen, Austritt, Nicht angetreten unter „Weitere ▾“, sichtbar nur „Stammdaten bearbeiten“
+  const past = exitDate != null && exitDate < new Date().toISOString().slice(0, 10);
   return (
     <>
-      {!exitDate && (
-        <a class="btn sec" href={`${base}/ruhend`}>
-          <Icon name="pause" size={15} /> Ruhen
-        </a>
-      )}
-      {exitDate ? (
-        <a class="btn sec" href={`${base}#wiedereintritt`}>
-          {exitDate < new Date().toISOString().slice(0, 10)
-            ? 'Wiedereintritt'
-            : 'Austritt ändern / zurücknehmen'}
-        </a>
-      ) : (
-        <a class="btn sec danger-t" href={`${base}#austritt`}>
-          Austritt
-        </a>
-      )}
-      {notStarted && (
-        <form method="post" action={`${base}/nicht-angetreten`} style="display:inline">
-          <button
-            class="btn sec"
-            data-confirm={`${notStarted} ist nicht zur Arbeit erschienen?\n\nAustritt wird zum Eintrittstag erfasst, die Einsätze werden wieder offen. Nur möglich, solange keine Arbeitszeit erfasst ist.`}
-          >
-            Nicht angetreten
-          </button>
-        </form>
-      )}
+      <div class="newmenu emp-actions">
+        <details class="dd newmore">
+          <summary class="btn sec" title="Weitere Aktionen">
+            Weitere <Icon name="chevron" size={14} />
+          </summary>
+          <div class="drop right">
+            {!exitDate && (
+              <a href={`${base}/ruhend`}>
+                <Icon name="pause" size={15} /> Ruhen eintragen
+              </a>
+            )}
+            {exitDate ? (
+              <a href={`${base}#wiedereintritt`}>
+                {past ? 'Wiedereintritt' : 'Austritt ändern / zurücknehmen'}
+              </a>
+            ) : (
+              <a class="danger" href={`${base}#austritt`}>
+                Austritt erfassen
+              </a>
+            )}
+            {notStarted && (
+              <form method="post" action={`${base}/nicht-angetreten`} style="margin:0">
+                <button
+                  type="submit"
+                  class="drop-btn"
+                  data-confirm={`${notStarted} ist nicht zur Arbeit erschienen?\n\nAustritt wird zum Eintrittstag erfasst, die Einsätze werden wieder offen. Nur möglich, solange keine Arbeitszeit erfasst ist.`}
+                >
+                  Nicht angetreten
+                </button>
+              </form>
+            )}
+          </div>
+        </details>
+      </div>
       <a class="btn" href={`${base}/bearbeiten`}>
         <Icon name="pencil" size={15} /> Stammdaten bearbeiten
       </a>

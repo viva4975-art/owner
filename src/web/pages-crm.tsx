@@ -4,7 +4,7 @@ import type { Contact, Task } from '../services/crm.js';
 import type { CustomerBalance } from '../services/payments.js';
 import type { SearchResult } from '../services/search.js';
 import { Field } from './pages-masterdata.js';
-import { PageHead, dateDe, euro, initials } from './layout.js';
+import { PageHead, anz, dateDe, euro, initials } from './layout.js';
 import { InvoiceTable } from './pages-invoices.js';
 import { ABSENCE_LABEL, type AbsenceRow, type AbsentNow } from '../services/absences.js';
 import { hourBerlin } from '../domain/invoice/calc.js';
@@ -1036,15 +1036,13 @@ export const Dashboard: FC<{
                   <thead>
                     <tr>
                       <th>Kunde</th>
-                      <th class="r" title="Tage bis zur nächsten Fälligkeit (negativ = überfällig)">
-                        Tage
-                      </th>
+                      <th class="r">Fällig</th>
                       <th class="r">Offen</th>
                       <th class="r">Überfällig</th>
                       <th class="r">Summe</th>
                     </tr>
                     <tr class="op-tot">
-                      <th></th>
+                      <th>Gesamt</th>
                       <th></th>
                       <th class="r">
                         <span class="pill-ok">{euro(balances.reduce((s, b) => s + b.due_cents, 0n))}</span>
@@ -1070,8 +1068,16 @@ export const Dashboard: FC<{
                               {b.customer_name.split('\n')[0]}
                             </a>
                           </td>
-                          <td class={`r ${b.days < 0 ? 'bad' : 'ok'}`} data-l="Tage">
-                            {b.days}
+                          <td
+                            class={`r ${b.days < 0 ? 'bad' : 'ok'}`}
+                            data-l="Fällig"
+                            style="white-space:nowrap"
+                          >
+                            {b.days < 0
+                              ? `${-b.days} T. überfällig`
+                              : b.days === 0
+                                ? 'heute'
+                                : `in ${b.days} T.`}
                           </td>
                           <td class="r num" data-l="Offen">
                             {b.due_cents ? euro(b.due_cents) : '–'}
@@ -1094,7 +1100,7 @@ export const Dashboard: FC<{
               )}
               {todo.proposals > 0 && (
                 <a class="dash-more" href="/mahnungen">
-                  {todo.proposals} Mahnvorschläge ansehen →
+                  {anz(todo.proposals, 'Mahnvorschlag', 'Mahnvorschläge')} ansehen →
                 </a>
               )}
             </section>

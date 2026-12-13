@@ -368,7 +368,7 @@ export const EmployeeCalendarView: FC<{
     return (
       <div class={cls}>
         <a class="n" href={q('tag', d)}>
-          {WD[isoWeekday(d) - 1]} {Number(d.slice(8))}.{Number(d.slice(5, 7))}.{d.slice(2, 4)}
+          {WD[isoWeekday(d) - 1]} {dateDe(d)}
         </a>
         {hol && <span class="hn">{hol}</span>}
         {ab && (
@@ -418,7 +418,7 @@ export const EmployeeCalendarView: FC<{
               href={q('tag', d)}
               style="text-decoration:none;color:inherit"
             >
-              {WD[isoWeekday(d) - 1]} {Number(d.slice(8))}.{Number(d.slice(5, 7))}.{d.slice(2, 4)}
+              {WD[isoWeekday(d) - 1]} {dateDe(d)}
               {hol && <small>{hol}</small>}
               {absOn(d) && (
                 <small class={`gab ${absKind(absOn(d)!.kind)}`}>

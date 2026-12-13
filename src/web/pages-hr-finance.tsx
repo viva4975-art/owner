@@ -375,18 +375,42 @@ export const EmployeeShell: FC<{
             </div>
             <div class="ent-acts">
               {phone && (
-                <a class="btn sec sm" href={tel(phone)} title={phone}>
-                  <Icon name="phone" /> Anrufen
+                <a class="ic-btn ent-ic" href={tel(phone)} title={`Anrufen: ${phone}`} aria-label="Anrufen">
+                  <Icon name="phone" size={16} />
                 </a>
               )}
               {wa && (
-                <a class="btn sec sm" href={wa} target="_blank" rel="noopener">
-                  WhatsApp
+                <a
+                  class="ic-btn ent-ic"
+                  href={wa}
+                  target="_blank"
+                  rel="noopener"
+                  title="WhatsApp"
+                  aria-label="WhatsApp"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M20.5 11.6a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.6-4.3A8.5 8.5 0 1 1 20.5 11.6z" />
+                  </svg>
                 </a>
               )}
               {e.email && (
-                <a class="btn sec sm" href={`mailto:${e.email}`} title={e.email}>
-                  <Icon name="mail" /> E-Mail
+                <a
+                  class="ic-btn ent-ic"
+                  href={`mailto:${e.email}`}
+                  title={`E-Mail: ${e.email}`}
+                  aria-label="E-Mail"
+                >
+                  <Icon name="mail" size={16} />
                 </a>
               )}
               {head}
@@ -651,8 +675,19 @@ export const EmployeeOverview: FC<{
           </div>
           <div>
             <span>Resturlaub {leave?.year ?? ''}</span>
-            <b>{leave ? `${num(leave.rest)} Tage` : '–'}</b>
+            <b style={leave && leave.rest < 0 ? 'color:#B42323' : undefined}>
+              {leave
+                ? leave.rest < 0
+                  ? `${num(-leave.rest)} Tage zu viel`
+                  : `${num(leave.rest)} Tage`
+                : '–'}
+            </b>
             <small>
+              {leave && leave.rest < 0
+                ? e.entry_date > todayBerlin()
+                  ? 'Urlaub liegt vor dem Eintritt bzw. über dem Anspruch · '
+                  : 'mehr Urlaub eingetragen als Anspruch · '
+                : ''}
               {leave ? `Anspruch ${num(leave.entitlement)} · ` : ''}
               <a href={`/personal/${e.id}/abwesenheiten`}>Urlaubskonto →</a>
             </small>

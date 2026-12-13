@@ -340,6 +340,7 @@ html.glas details.calc-how[open]{background:var(--c-soft);border-radius:10px;pad
 html.glas .pb-legend{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 6px}
 html.glas .pb-legend .pb-ev{display:inline-block;font-size:12px;padding:3px 10px;cursor:default}
 html.glas .pb-legend .pb-lh{font-size:12px;color:var(--mut);padding:3px 10px;border-radius:6px;background:#e8f0f8}
+.pb-legend .pb-help{position:relative}.pb-legend .pb-help>summary{list-style:none;cursor:pointer;font-size:12px;color:var(--mut);padding:3px 10px;border:1px solid #e3e3e6;border-radius:6px;background:#fff}.pb-legend .pb-help>summary::-webkit-details-marker{display:none}.pb-legend .pb-help[open]>div{position:absolute;z-index:20;left:0;top:calc(100% + 6px);width:min(420px,80vw);background:#fff;border:1px solid #e3e3e6;border-radius:12px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
 html.glas .pb-ev .m{font-variant-numeric:tabular-nums}
 html.glas .ec .ev .tm{color:inherit}
 html.glas .eg .blk div{font-variant-numeric:tabular-nums}

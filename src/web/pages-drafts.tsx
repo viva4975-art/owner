@@ -260,10 +260,13 @@ const OrderLine: FC<{ o: BillableOrder; g: string }> = ({ o, g }) => {
  * Rechts: vorgemerkte Einzelleistungen und offene Einzelaufträge – je Monat des Leistungszeitraums (Ende), darin je
  * Kunde (Ahmed 09.10.: Einzelaufträge nicht separat, sondern unter dem Leistungszeitraum).
  */
-export const OpenExecutionsBox: FC<{ rows: OpenExecution[]; today: string; orders?: BillableOrder[] }> = ({
-  rows,
-  orders = [],
-}) => {
+export const OpenExecutionsBox: FC<{
+  rows: OpenExecution[];
+  today: string;
+  orders?: BillableOrder[];
+  /** ohne eigene Karte/Überschrift (im Kasten „Entwürfe erzeugen“) */
+  bare?: boolean;
+}> = ({ rows, orders = [], bare }) => {
   const execMonths = new Map(byMonth(rows));
   const orderMonths = new Map<string, BillableOrder[]>();
   for (const o of orders) orderMonths.set(o.month, [...(orderMonths.get(o.month) ?? []), o]);
@@ -274,8 +277,8 @@ export const OpenExecutionsBox: FC<{ rows: OpenExecution[]; today: string; order
     l.reduce((a, e) => a + amount(e.quantity_milli, e.unit_price_cents), 0n);
   const sumO = (l: BillableOrder[]) => l.reduce((a, o) => a + o.net_cents, 0n);
   return (
-    <section class="card dr-side" data-select-scope>
-      <h3>Aus Einzelleistungen erstellen</h3>
+    <section class={bare ? 'dr-pane' : 'card dr-side'} data-select-scope>
+      {!bare && <h3>Aus Einzelleistungen erstellen</h3>}
       {months.length === 0 ? (
         <p class="mut small" style="margin:0">
           Nichts offen. Einmalige Leistungen erscheinen hier automatisch, Leistungen „je Ausführung“
@@ -402,6 +405,7 @@ export const DRAFTS_CSS = `
 .dr-warn{color:#c77700;display:inline-flex;vertical-align:middle}
 .dr-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:end;padding:12px 8px;background:#f6f6f8;border-top:1px solid #e3e3e6}
 .dr-side h3{margin-top:0}
+.dr-gen-sw{display:flex!important;flex-wrap:nowrap!important;margin:0 0 12px}.dr-gen-sw>button{flex:1;justify-content:center;white-space:normal!important;padding:6px 8px!important}
 .ex-month{border-bottom:1px solid #e3e3e3;padding:6px 0}
 .ex-month>summary{display:flex;gap:8px;align-items:center;cursor:pointer;list-style:none;font-weight:600}
 .ex-month>summary::-webkit-details-marker{display:none}
@@ -516,14 +520,21 @@ export const DraftsBox: FC<{ rows: DraftRow[]; today: string; info: Map<string, 
                       <td class="dr-date">
                         <b>{i.planned_issue_date ? dateDe(i.planned_issue_date) : dateDe(today)}</b>
                         <span class="small faint">
-                          {i.kind === 'invoice'
-                            ? 'Re'
-                            : i.kind === 'partial'
-                              ? 'Abschlag'
+                          {/* Ahmed 13.12.: „Re“ unklar – normale Rechnungen ohne Zusatz, sonst ausgeschrieben */}
+                          {[
+                            i.kind === 'partial'
+                              ? 'Abschlagsrechnung'
                               : i.kind === 'final'
-                                ? 'Schluss'
-                                : 'Re'}
-                          {i.planned_issue_date && i.planned_issue_date > today ? ' · geplant' : ''}
+                                ? 'Schlussrechnung'
+                                : i.kind === 'cancellation'
+                                  ? 'Stornorechnung'
+                                  : i.kind === 'correction'
+                                    ? 'Rechnungskorrektur'
+                                    : '',
+                            i.planned_issue_date && i.planned_issue_date > today ? 'geplant' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
                       </td>
                       <td class="dr-rcp">

@@ -14,3 +14,11 @@ export function appVersion(): string {
   }
   return cached;
 }
+
+/** Kurzfassung für Mitarbeitende (Rundgang 13.12.): „Stand 13.12.2026 (e4841fb)“ ohne Technik-Text. */
+export function appVersionShort(): string {
+  const v = appVersion();
+  const m = /^(\w+) vom (\d{2}\.\d{2}\.\d{4})/.exec(v);
+  if (m) return `Stand ${m[2]} (${m[1]})`;
+  return v.startsWith('Entwicklung') ? 'Testversion' : v;
+}

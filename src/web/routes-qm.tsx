@@ -2,7 +2,7 @@ import { QM_GLUE_JS } from './qm-offline-js.js';
 import { PushCard } from './push-ui.js';
 import { GLASS_CSS, GLASS_HEAD_JS } from './glass-css.js';
 import { timeAnomalies } from '../services/time-anomalies.js';
-import { appVersion } from '../services/app-version.js';
+import { appVersionShort } from '../services/app-version.js';
 import {
   AboutBody,
   Avatar,
@@ -376,7 +376,7 @@ export function registerQmRoutes({ app, deps, back, page }: Ctx) {
       'Über die App',
       <>
         <ProfTop title="Über die App" back="/qm/profil" />
-        <AboutBody tx={tx} base="/qm" version={appVersion()} privacy="/m/datenschutz" />
+        <AboutBody tx={tx} base="/qm" version={appVersionShort()} privacy="/m/datenschutz" />
       </>,
     ),
   );

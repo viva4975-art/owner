@@ -4,10 +4,16 @@ import type { FC } from 'hono/jsx';
  * Knopf „Benachrichtigungen einschalten“ für die App (Mitarbeiter-Ansicht /m und Objektleitung/Büro /qm).
  * Erscheint nur, wo der Browser Web Push kann (Android/Chrome, iPhone ab iOS 16.4 als Home-Bildschirm-App).
  */
-export const PushCard: FC<{ save: string; on: string; done: string; blocked: string; later?: string }> = (
-  p,
-) => (
-  <div class="card" id="push" hidden data-save={p.save}>
+export const PushCard: FC<{
+  save: string;
+  on: string;
+  done: string;
+  blocked: string;
+  later?: string;
+  /** Text für „Ausblenden“ (Hinweis „gesperrt“ nur einmal) */
+  hide?: string;
+}> = (p) => (
+  <div class="card" id="push" hidden data-save={p.save} data-hide={p.hide}>
     <button type="button" class="big sec" hidden>
       {p.on}
     </button>
@@ -51,7 +57,9 @@ export const PUSH_JS = `(function(){
       .then(function(s){return save(s);});}
     return reg.pushManager.getSubscription().then(function(s){
       if(Notification.permission==='granted'){if(s)save(s);else sub().catch(function(){});done();return;}
-      if(Notification.permission==='denied'){pb.hidden=false;bl.hidden=false;return;}
+      // gesperrt: Hinweis nur einmal mit „Später“, danach steht er im Profil → App-Berechtigungen (Rundgang 13.12.)
+      if(Notification.permission==='denied'){var seen='';try{seen=localStorage.getItem('vd_push_bl')||'';}catch(e){}if(seen)return;
+        pb.hidden=false;bl.hidden=false;later.hidden=false;if(pb.dataset.hide)later.textContent=pb.dataset.hide;later.onclick=function(){try{localStorage.setItem('vd_push_bl','1');}catch(e){}done();};return;}
       ask();
       later.onclick=function(){try{localStorage.setItem('vd_push_later',today());}catch(e){}done();};
       btn.onclick=function(){

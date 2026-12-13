@@ -262,10 +262,17 @@ async function assertNoOverlap(
        and ${exceptId ? tx`t.id <> ${exceptId}` : tx`true`}
        and tstzrange(t.start_at, coalesce(t.end_at, 'infinity')) && tstzrange((${startSql as string}::text)::timestamptz, (${endSql as string}::text)::timestamptz)`;
   if (o) {
+    // mit Datum (Ahmed 13.12.: „05:30–10:20“ allein war unverständlich, wenn die Zeit an einem anderen Tag liegt)
+    const day = new Date(o.start_at).toLocaleDateString('de-DE', {
+      timeZone: 'Europe/Berlin',
+      day: '2-digit',
+      month: '2-digit',
+    });
+    const from = `${day}. ${clock(o.start_at)}`;
     throw new BusinessError(
-      `Überschneidet sich mit einer anderen Zeit (${o.site_name}, ${clock(o.start_at)}–${clock(o.end_at)})`,
+      `Überschneidet sich mit einer anderen Zeit (${o.site_name}, ${from}–${clock(o.end_at)})`,
       'overlap',
-      { site: o.site_name, from: clock(o.start_at), to: clock(o.end_at) },
+      { site: o.site_name, from, to: clock(o.end_at) },
     );
   }
 }
@@ -363,6 +370,13 @@ export async function clockIn(
     const [exists] = await tx`select 1 from app.time_entries where id = ${p.id}`;
     if (exists) return p.id; // gleiche Stempelung erneut gesendet
     await assertMaySite(tx, p.employeeId, p.siteId);
+    // vor dem Eintritt kein Stempeln (Rundgang 13.12.)
+    const [emp] = await tx<{ entry_date: string | null }[]>`
+      select entry_date from app.employees where id = ${p.employeeId}`;
+    if (emp?.entry_date && emp.entry_date > todayBerlin()) {
+      const d = emp.entry_date.split('-').reverse().join('.');
+      throw new BusinessError(`Dein erster Arbeitstag ist der ${d}.`, 'not_started', { date: d });
+    }
     await tx`select pg_advisory_xact_lock(hashtext(${'clock:' + p.employeeId}))`;
     const [run] = await tx<{ site_name: string; start_at: Date }[]>`
       select s.name as site_name, t.start_at from app.time_entries t join app.sites s on s.id = t.site_id
@@ -377,7 +391,15 @@ export async function clockIn(
         },
       );
     }
-    await assertNoOverlap(tx, p.employeeId, new Date().toISOString(), 'infinity', null);
+    // Einstempeln: nur „jetzt“ prüfen – eine laufende Zeit hat noch kein Ende; spätere Einträge (z. B. vorab
+    // erfasste Zeit an einem anderen Tag) dürfen das Starten nicht verhindern (Rundgang 13.12.)
+    await assertNoOverlap(
+      tx,
+      p.employeeId,
+      new Date().toISOString(),
+      new Date(Date.now() + 60_000).toISOString(),
+      null,
+    );
     await tx`
       insert into app.time_entries (id, employee_id, site_id, work_date, start_at, source, status, via_qr, created_by,
                                     break_minutes, break_start_at, break_auto)

@@ -25,6 +25,7 @@ import {
   ensureBootstrapAdmin,
   fullName,
   getUser,
+  linkedEmployee,
   managedSites,
 } from '../services/users.js';
 import type { Deps } from '../services/workflow.js';
@@ -541,6 +542,8 @@ export function createApp(deps: Deps) {
     const branches = u && canSwitchBranch(u.role) ? await listBranches(deps.sql).catch(() => []) : [];
     const inbox =
       u && c.get('uiNew') && !inAppFrame(c) ? await inboxCount(deps, c).catch(() => 0) : undefined;
+    // „Meine Zeiten“ nur bei Konten mit verknüpftem Mitarbeiter (Rundgang 13.12.: sonst Sackgasse)
+    const ownTime = u ? !!(await linkedEmployee(deps.sql, u.id).catch(() => null)) : false;
     return c.html(
       '<!doctype html>' +
         String(
@@ -553,6 +556,7 @@ export function createApp(deps: Deps) {
             noTabs={/^\/(qualitaet|qm\/audit|arbeitsscheine)(\/|$)/.test(c.req.path)}
             path={c.req.path}
             menuTop={c.get('menuTop') ?? false}
+            ownTime={ownTime}
             uiNew={c.get('uiNew') ?? false}
             oldMenu={c.get('oldMenu') ?? false}
             {...(inbox !== undefined ? { inbox } : {})}

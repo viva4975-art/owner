@@ -2,6 +2,7 @@ import { parseBody } from '../../services/instructions.js';
 import { GLASS_CSS, GLASS_HEAD_JS } from '../glass-css.js';
 import { Icon } from '../icons.js';
 import { createTicket } from '../../services/qm.js';
+import { saveStampedPhoto, uuidFrom } from '../../services/photo-stamp.js';
 import { PDF_JS, PUSH_JS, PushCard, SCOPE_JS, SW_PUSH } from '../push-ui.js';
 import { savePushSubscription, vapidKeys } from '../../services/push.js';
 import { listPayslips } from '../../services/payslips.js';
@@ -25,6 +26,7 @@ import {
   deleteAbsence,
   getAbsence,
   leaveBalance,
+  leaveDaysOf,
   listAbsences,
   requestAbsence,
 } from '../../services/absences.js';
@@ -67,7 +69,7 @@ import { getWorkReport, signWorkReport, workReportPdf } from '../../services/ord
 import { latestSignature, monthToSign, signTimesheet, timesheet } from '../../services/timesheet.js';
 import { type Lang, LANGS, LOCALE, isLang, t } from './i18n.js';
 import { Ic } from './icons.js';
-import { appVersion } from '../../services/app-version.js';
+import { appVersionShort } from '../../services/app-version.js';
 import {
   AboutBody,
   Avatar,
@@ -99,6 +101,8 @@ interface Me {
   office?: boolean;
   /** Art der Zeiterfassung (Zeiterfassung → Einstellungen): alle, nur bestätigen, Stoppuhr, Stoppuhr mit QR */
   timeMode: 'alle' | 'bestaetigen' | 'stoppuhr' | 'qr';
+  /** Eintrittsdatum (vorher kein Stempeln) */
+  entryDate: string | null;
 }
 
 export const CSS = `
@@ -275,6 +279,27 @@ h2{font-size:16px}
 .pk-row{display:flex;align-items:flex-start;gap:10px;color:#3a2e33;font-size:15px;padding:9px 0;border-top:1px solid var(--line)}
 .pk-row svg{width:18px;height:18px;color:var(--brand);flex:none;margin-top:2px}
 .pk-det .big{margin-top:18px}
+/* Rundgang 13.12.: Platz unter dem Stoppuhr-Knopf, Knopf beim Scrollen kurz ausblenden */
+body.mshell main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+.fab{transition:opacity .2s,transform .2s}body.fab-away .fab{opacity:0;transform:scale(.8);pointer-events:none}
+.bulk-ok{margin:0 0 4px}
+.pchips{display:flex;gap:8px;flex-wrap:wrap}.pchips label{margin:0;flex:1;min-width:60px}
+.pchips input{position:absolute;opacity:0;width:1px;height:1px}
+.pchips span{display:block;text-align:center;padding:10px 6px;border:1px solid #cfd4db;border-radius:10px;font-size:16px;color:var(--ink);background:#fff}
+.pchips input:checked+span{background:var(--brand);border-color:var(--brand);color:#fff}
+.cfm-q:has(details.adjust[open])>form{display:none}
+.kchips{display:flex;gap:8px;flex-wrap:wrap}.kchips label{margin:0}
+.kchips input{position:absolute;opacity:0;width:1px;height:1px}
+.kchips span{display:inline-block;padding:9px 14px;border:1px solid #cfd4db;border-radius:999px;font-size:16px;color:var(--ink);background:#fff}
+.kchips input:checked+span{background:var(--brand);border-color:var(--brand);color:#fff}
+.lv-cost{margin:10px 0 0;font-size:15px;color:var(--ink)}.lv-cost.bad{color:var(--err)}
+.legend{display:flex;flex-wrap:wrap;gap:10px 16px;font-size:13px;color:var(--mut);margin-top:10px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.tl{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.tl:first-child{border-top:0}
+.tl .r{text-align:right;white-space:nowrap}
+.mnav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mnav a{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-size:20px}
+.newb{display:inline-block;background:var(--brand);color:#fff;border-radius:999px;font-size:12px;font-weight:600;padding:2px 8px;margin-left:6px;vertical-align:middle}
 `;
 
 // Objekt wählen (Stoppuhr): Liste → Einsatzdetails → starten
@@ -335,11 +360,15 @@ const JS = `
   var els=[].slice.call(document.querySelectorAll('[data-since]')),el=els[0];
   if(el){var s=Number(el.getAttribute('data-since'));var tick=function(){var sec=Math.max(0,Math.floor((Date.now()-s)/1000)),m=Math.floor(sec/60);els.forEach(function(x){x.textContent=Math.floor(m/60)+':'+String(m%60).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')})};tick();setInterval(tick,1000);
     var br=document.getElementById('break'); if(br&&!br.dataset.touched){var m=(Date.now()-s)/60000; br.value=m>540?45:m>360?30:0; br.addEventListener('input',function(){br.dataset.touched='1'});}}
+  // Stoppuhr-Knopf beim Scrollen kurz ausblenden (verdeckte sonst Knöpfe darunter – Rundgang 13.12.)
+  var ft=null;window.addEventListener('scroll',function(){document.body.classList.add('fab-away');clearTimeout(ft);ft=setTimeout(function(){document.body.classList.remove('fab-away')},700)},{passive:true});
   // Installierbare App (Service Worker nur für Offline-Hinweis und Schrift/Logo – keine persönlichen Daten im Cache)
   if('serviceWorker' in navigator){navigator.serviceWorker.register('/m/sw.js',{scope:'/m'}).catch(function(){});}
   var standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone||window.Capacitor;
-  var inst=document.getElementById('install');
-  if(inst&&!standalone){
+  var inst=document.getElementById('install'),instOff='';try{instOff=localStorage.getItem('vd_install_hide')||'';}catch(e){}
+  // Hinweis „Als App auf den Startbildschirm“ nur bis „Später“ – danach im Profil → App-Berechtigungen (Rundgang 13.12.)
+  if(inst){var il=inst.querySelector('.inst-later');if(il)il.onclick=function(){try{localStorage.setItem('vd_install_hide','1');}catch(e){}inst.hidden=true;};}
+  if(inst&&!standalone&&!instOff){
     var ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
     if(ios){inst.hidden=false; inst.querySelector('.ios').hidden=false;}
     window.addEventListener('beforeinstallprompt',function(ev){ev.preventDefault(); inst.hidden=false; var b=inst.querySelector('button'); b.hidden=false; b.onclick=function(){ev.prompt(); inst.hidden=true;};});
@@ -548,9 +577,11 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
         app_language: string;
         status: string;
         time_mode: Me['timeMode'];
+        entry_date: string | null;
       }[]
     >`
-      select id, personnel_no, first_name, last_name, app_language, status, time_mode from app.employees where id = ${id}`;
+      select id, personnel_no, first_name, last_name, app_language, status, time_mode, entry_date
+        from app.employees where id = ${id}`;
     if (!e || e.status !== 'aktiv') return null;
     const sites = await sql<SiteOpt[]>`
       select s.id, s.name, s.site_no,
@@ -577,6 +608,7 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
       sites,
       office,
       timeMode: e.time_mode ?? 'alle',
+      entryDate: e.entry_date,
     };
   };
 
@@ -833,6 +865,14 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
           />
         </div>
         <PermissionsBody tx={tx} pushSave="/m/push/abo" />
+        <div class="card">
+          <b>{tx('install')}</b>
+          <p class="hint" style="margin:6px 0 0">
+            iPhone: {tx('install_ios')}
+            <br />
+            Android: Chrome → ⋮ → „{tx('install')}“
+          </p>
+        </div>
       </>,
     );
   });
@@ -848,7 +888,7 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
       me,
       <>
         <SubHead title={tx('pf_about')} back="/m/profil" />
-        <AboutBody tx={tx} base="/m" version={appVersion()} privacy="/m/datenschutz" />
+        <AboutBody tx={tx} base="/m" version={appVersionShort()} privacy="/m/datenschutz" />
       </>,
     );
   });
@@ -963,14 +1003,25 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
                   <input id={`at-${k}`} type="time" name="end" value={s.plan.end_time} required />
                 </div>
               </div>
-              <label for={`ab-${k}`}>{t(lang, 'break')}</label>
-              <select id={`ab-${k}`} name="break_minutes">
+              <label>{t(lang, 'break')}</label>
+              <div class="pchips" role="radiogroup">
                 {[0, 15, 30, 45, 60].map((m) => (
-                  <option value={String(m)} selected={m === (s.plan.break_minutes ?? 0)}>
-                    {m} Min.
-                  </option>
+                  <label>
+                    <input
+                      type="radio"
+                      name="break_minutes"
+                      value={String(m)}
+                      checked={
+                        m ===
+                        ([0, 15, 30, 45, 60].includes(s.plan.break_minutes ?? 0)
+                          ? (s.plan.break_minutes ?? 0)
+                          : 0)
+                      }
+                    />
+                    <span>{m} Min.</span>
+                  </label>
                 ))}
-              </select>
+              </div>
               <div style="height:10px" />
               <button class="big go">{t(lang, 'adjust_send')}</button>
             </form>
@@ -1361,7 +1412,8 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
       me,
       <>
         <div class="hello">
-          {t(lang, greetKey)} <b>{me.first_name}!</b>
+          {/* nur der erste Vorname (Rundgang 13.12.: Doppelnamen brauchten zwei Zeilen) */}
+          {t(lang, greetKey)} <b>{me.first_name.trim().split(/\s+/)[0]}!</b>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px">
           <a class="big sec" href="/m/krank" style="margin:0;font-size:14px;padding:10px 8px;color:#B42323">
@@ -1411,26 +1463,32 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
           </button>
         </div>
         <div id="clock" />
-        {(running || me.timeMode !== 'bestaetigen') && (
-          <ClockCard
-            geo={await geoCheckEnabled(sql)}
-            lang={lang}
-            me={me}
-            // Objekt nicht mehr wählen (Ahmed 15.10.): heutiger Einsatz bzw. einziges Objekt; nur ohne Einsatz fragen
-            siteId={presetSite ?? (me.sites.length === 1 ? me.sites[0]!.id : undefined)}
-            today={todays
-              .filter((x) => !x.entry)
-              .map((x) => ({
-                siteId: x.plan.site_id,
-                time: `${x.plan.start_time.slice(0, 5)}–${x.plan.end_time.slice(0, 5)}`,
-              }))}
-            recent={running ? [] : await recentSites(me.id)}
-            running={running}
-            planEnd={
-              running ? todays.find((x) => x.plan.site_id === running.site_id)?.plan.end_time : undefined
-            }
-          />
+        {!running && me.entryDate && me.entryDate > today && (
+          <div class="card">
+            {t(lang, 'not_started_card', { date: me.entryDate.split('-').reverse().join('.') })}
+          </div>
         )}
+        {(running || me.timeMode !== 'bestaetigen') &&
+          !(me.entryDate && me.entryDate > today && !running) && (
+            <ClockCard
+              geo={await geoCheckEnabled(sql)}
+              lang={lang}
+              me={me}
+              // Objekt nicht mehr wählen (Ahmed 15.10.): heutiger Einsatz bzw. einziges Objekt; nur ohne Einsatz fragen
+              siteId={presetSite ?? (me.sites.length === 1 ? me.sites[0]!.id : undefined)}
+              today={todays
+                .filter((x) => !x.entry)
+                .map((x) => ({
+                  siteId: x.plan.site_id,
+                  time: `${x.plan.start_time.slice(0, 5)}–${x.plan.end_time.slice(0, 5)}`,
+                }))}
+              recent={running ? [] : await recentSites(me.id)}
+              running={running}
+              planEnd={
+                running ? todays.find((x) => x.plan.site_id === running.site_id)?.plan.end_time : undefined
+              }
+            />
+          )}
         {sheetDue && (
           <a class="big go" href={`/m/stundenzettel?monat=${signMonth}`} style="font-size:18px">
             <Icon name="sign" size={16} /> {t(lang, 'sheet_sign_open', { month: monthName(lang, signMonth) })}
@@ -1464,24 +1522,6 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
                     {o.description}
                   </div>
                 )}
-              </div>
-            ))}
-          </>
-        )}
-        {pastToConfirm.length > 0 && (
-          <>
-            <div class="today">
-              <h2>{t(lang, 'confirm_open')}</h2>
-            </div>
-            {pastToConfirm.map((s) => (
-              <div class="shift open">
-                <div class="w">
-                  <span>
-                    {dayLabel(lang, s.date)} · {s.plan.start_time}–{s.plan.end_time}
-                  </span>
-                </div>
-                <div class="s">{s.plan.site_name}</div>
-                <ConfirmBox lang={lang} s={s} />
               </div>
             ))}
           </>
@@ -1535,12 +1575,46 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
             {mayConfirm && !s.entry && s.plan.end_time <= nowHm && <ConfirmBox lang={lang} s={s} />}
           </div>
         ))}
+        {pastToConfirm.length > 0 && (
+          <>
+            <div class="today">
+              <h2>{t(lang, 'confirm_open')}</h2>
+            </div>
+            {/* mehrere offene Tage auf einmal bestätigen (Rundgang 13.12.) */}
+            {pastToConfirm.length > 1 && (
+              <form
+                method="post"
+                action="/m/bestaetigen-alle"
+                class="bulk-ok"
+                data-net
+                onsubmit={`return confirm(${JSON.stringify(t(lang, 'confirm_all_q', { n: pastToConfirm.length }))})`}
+              >
+                {pastToConfirm.map((s) => (
+                  <input type="hidden" name="item" value={`${s.plan.id}|${s.date}`} />
+                ))}
+                <button class="big go">✓ {t(lang, 'confirm_all', { n: pastToConfirm.length })}</button>
+              </form>
+            )}
+            {pastToConfirm.map((s) => (
+              <div class="shift open">
+                <div class="w">
+                  <span>
+                    {dayLabel(lang, s.date)} · {s.plan.start_time}–{s.plan.end_time}
+                  </span>
+                </div>
+                <div class="s">{s.plan.site_name}</div>
+                <ConfirmBox lang={lang} s={s} />
+              </div>
+            ))}
+          </>
+        )}
         <PushCard
           save="/m/push/abo"
           on={t(lang, 'push_on')}
           done={t(lang, 'push_done')}
           blocked={t(lang, 'push_blocked')}
           later={t(lang, 'sheet_later')}
+          hide={t(lang, 'hide_btn')}
         />
         <script
           dangerouslySetInnerHTML={{
@@ -1565,6 +1639,9 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
           <p class="hint ios" hidden>
             {t(lang, 'install')}: {t(lang, 'install_ios')}
           </p>
+          <button type="button" class="link inst-later" style="width:100%;padding:10px;color:var(--mut)">
+            {t(lang, 'hide_btn')}
+          </button>
         </div>
       </>,
     );
@@ -1876,6 +1953,22 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
             </div>
           );
         })}
+        {/* Legende der Punkte (Rundgang 13.12.) */}
+        <div class="legend">
+          <span>
+            <i style="background:#c9b3bb" />
+            {t(lang, 'leg_planned')}
+          </span>
+          <span>
+            <i style="background:#15803d" />
+            {t(lang, 'leg_done')}
+          </span>
+          <span>
+            <i style="background:#d39b1c" />
+            {t(lang, 'leg_absent')}
+          </span>
+          <span style="color:#2b6cb0">{t(lang, 'leg_holiday')}</span>
+        </div>
       </>,
     );
   });
@@ -1887,27 +1980,83 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
     if (!me) return res!;
     const lang = langOf(c, me);
     const q = c.req.query('monat');
-    const month = q && /^\d{4}-\d{2}$/.test(q) ? q : monthToSign();
-    const sheet = await timesheet(sql, me.id, month);
-    const sig = await latestSignature(sql, me.id, month);
+    const today = todayBerlin();
+    // „Zeiten“ zeigt die eigenen Zeiten des Monats (Rundgang 13.12.); ohne Angabe der laufende Monat
+    const month = q && /^\d{4}-\d{2}$/.test(q) && q <= today.slice(0, 7) ? q : today.slice(0, 7);
+    const [sheet, sig, monthEntries] = await Promise.all([
+      timesheet(sql, me.id, month),
+      latestSignature(sql, me.id, month),
+      listEntries(sql, { employeeId: me.id, from: `${month}-01`, to: addDays(`${month}-28`, 4) }),
+    ]);
     const signedNow = sig?.sheet_hash === sheet.hash;
     const tt = sheet.totals;
-    const today = todayBerlin();
     // erst ab dem letzten Tag des Monats unterschreiben (Ahmed 15.10.)
     const complete = month < today.slice(0, 7) || monthToSign(today) === month;
-    const first = c.req.query('zuerst') === '1' && !signedNow && complete;
+    const hasData = sheet.rows.some((r) => r.workMinutes || r.absenceMinutes);
+    const first = c.req.query('zuerst') === '1' && !signedNow && complete && hasData;
+    // Nachträge mit Stand (wartet auf Freigabe / abgelehnt) – sonst sahen Mitarbeitende nicht, was daraus wurde
+    const pending = monthEntries.filter(
+      (e) => e.work_date.startsWith(month) && e.source === 'nachtrag' && e.status !== 'freigegeben',
+    );
+    const shiftMonth = (m: string, d: number) => {
+      const [y, mm] = m.split('-').map(Number) as [number, number];
+      const dt = new Date(Date.UTC(y, mm - 1 + d, 1));
+      return dt.toISOString().slice(0, 7);
+    };
+    const prev = shiftMonth(month, -1);
+    const next = shiftMonth(month, 1);
     return render(
       c,
       lang,
       me,
       <>
-        <h1>{t(lang, 'sheet_title', { month: monthName(lang, month) })}</h1>
+        {first ? (
+          <h1>{t(lang, 'sheet_title', { month: monthName(lang, month) })}</h1>
+        ) : (
+          <>
+            <h1>{t(lang, 'times_title')}</h1>
+            <div class="mnav">
+              <a href={`/m/stundenzettel?monat=${prev}`} aria-label={t(lang, 'month_prev')}>
+                ‹
+              </a>
+              <b>{monthName(lang, month)}</b>
+              {next <= today.slice(0, 7) ? (
+                <a href={`/m/stundenzettel?monat=${next}`} aria-label={t(lang, 'month_next')}>
+                  ›
+                </a>
+              ) : (
+                <span style="width:44px" />
+              )}
+            </div>
+          </>
+        )}
+        {pending.length > 0 && (
+          <div class="card">
+            <h2>{t(lang, 'nt_title')}</h2>
+            {pending.map((e) => (
+              <div class="tl">
+                <div>
+                  {dayLabel(lang, e.work_date)}
+                  <div class="small mut">
+                    {e.site_name} · {clock(e.start_at)}–{clock(e.end_at)}
+                  </div>
+                </div>
+                <div class="r">
+                  <span class={`pill ${e.status === 'beantragt' ? 'warn' : 'err'}`}>
+                    {t(lang, e.status === 'beantragt' ? 'nt_wait' : 'nt_rejected')}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         {first && (
           <div class="card note" style="font-size:17px">
             <b>{t(lang, 'sheet_must', { month: monthName(lang, month) })}</b>
           </div>
         )}
         <div class="card">
+          {!hasData && <div class="mut">{t(lang, 'no_times_month')}</div>}
           {sheet.rows
             .filter((r) => r.workMinutes || r.absenceMinutes || r.start)
             .map((r) => (
@@ -1972,7 +2121,7 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
               })}
             </b>
           </div>
-        ) : !complete ? (
+        ) : !hasData ? null : !complete ? (
           <p class="hint">{t(lang, 'sheet_from')}</p>
         ) : (
           <form method="post" action={`/m/stundenzettel?monat=${month}`} class="card">
@@ -2010,7 +2159,7 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
             {t(lang, 'back')}
           </a>
         )}
-        {!signedNow && complete && <script dangerouslySetInnerHTML={{ __html: SIGN_JS }} />}
+        {!signedNow && complete && hasData && <script dangerouslySetInnerHTML={{ __html: SIGN_JS }} />}
       </>,
       { full: first },
     );
@@ -2096,6 +2245,43 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
     });
   });
 
+  // Mehrere offene Tage auf einmal bestätigen (Rundgang 13.12.): jeder Tag wie „Ja, stimmt“, Fehler je Tag gesammelt
+  app.post('/m/bestaetigen-alle', async (c) => {
+    const { me, res } = await requireMe(c);
+    if (!me) return res!;
+    const lang = langOf(c, me);
+    const b = await c.req.parseBody({ all: true });
+    const items = ([] as unknown[])
+      .concat(b.item ?? [])
+      .map(String)
+      .slice(0, 40);
+    let ok = 0;
+    const errs: string[] = [];
+    for (const it of items) {
+      const [planId, date] = it.split('|');
+      if (!planId || !date || !/^[0-9a-f-]{36}$/.test(planId) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      try {
+        await confirmPlanned(sql, {
+          employeeId: me.id,
+          planId,
+          date,
+          confirmed: true,
+          actor: `m:${me.personnel_no}`,
+        });
+        ok++;
+      } catch (err) {
+        if (!(err instanceof BusinessError)) throw err;
+        errs.push(
+          `${dayLabel(lang, date)}: ${err.code ? t(lang, `e_${err.code}`, err.params) : err.message}`,
+        );
+      }
+    }
+    return back(c, '/m', {
+      ...(ok ? { ok: t(lang, 'msg_confirmed_n', { n: ok }) } : {}),
+      ...(errs.length ? { fehler: errs.join(' · ') } : {}),
+    });
+  });
+
   // ---------------------------------------------------------------- Nachtrag
 
   // Nachtragen nur noch über die Objektleitung (Ahmed 15.10.) – in der App „Zeit anpassen“ am Einsatz
@@ -2119,16 +2305,36 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
       lang,
       me,
       <>
-        <h1>{t(lang, 'absence')}</h1>
-        <div class="card">{t(lang, 'leave_rest', { year, n: String(bal.rest).replace('.', ',') })}</div>
-        <form method="post" action="/m/abwesenheit" class="card" data-net>
+        <h1>{t(lang, 'leave_title')}</h1>
+        <div class="card">
+          {bal.rest < 0
+            ? t(lang, 'leave_rest_neg', { year, n: String(-bal.rest).replace('.', ',') })
+            : t(lang, 'leave_rest', { year, n: String(bal.rest).replace('.', ',') })}
+        </div>
+        {/* Krank nur noch über „Krank melden“ (Rundgang 13.12.: war doppelt) */}
+        <a class="big sec" href="/m/krank" style="color:#B42323;min-height:48px;font-size:16px">
+          {t(lang, 'sick_report')} →
+        </a>
+        <form
+          method="post"
+          action="/m/abwesenheit"
+          class="card"
+          data-net
+          id="lv-form"
+          data-rest={String(bal.rest)}
+        >
           <input type="hidden" name="id" value={randomUUID()} />
-          <label for="kind">{t(lang, 'kind')}</label>
-          <select id="kind" name="kind">
-            {(Object.keys(ABSENCE_LABEL) as AbsenceKind[]).map((k) => (
-              <option value={k}>{t(lang, k)}</option>
-            ))}
-          </select>
+          <label>{t(lang, 'kind')}</label>
+          <div class="kchips" role="radiogroup">
+            {(Object.keys(ABSENCE_LABEL) as AbsenceKind[])
+              .filter((k) => k !== 'krank')
+              .map((k, i) => (
+                <label>
+                  <input type="radio" name="kind" value={k} checked={i === 0} />
+                  <span>{t(lang, k)}</span>
+                </label>
+              ))}
+          </div>
           <div class="two">
             <div>
               <label for="from">{t(lang, 'from')}</label>
@@ -2143,10 +2349,25 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
             <input type="checkbox" id="half" name="half_day" value="1" />
             <label for="half">{t(lang, 'half_day')}</label>
           </div>
-          <p class="hint">{t(lang, 'sick_hint')}</p>
+          <p class="lv-cost" id="lv-cost" hidden />
           <div style="height:14px" />
           <button class="big go">{t(lang, 'send')}</button>
         </form>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){var f=document.getElementById('lv-form');if(!f)return;var o=document.getElementById('lv-cost'),seq=0;
+var T=${JSON.stringify({
+              cost: t(lang, 'leave_cost', { n: '{n}', rest: '{rest}' }),
+              neg: t(lang, 'leave_cost_neg', { n: '{n}', rest: '{rest}' }),
+            })};
+function u(){var k=(f.querySelector('input[name=kind]:checked')||{}).value,a=f.start.value,b=f.end.value||a,h=f.half_day.checked?1:0;
+if(k!=='urlaub'||!a){o.hidden=true;return}var my=++seq;
+fetch('/m/abwesenheit/tage?von='+a+'&bis='+b+'&halb='+h,{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){if(my!==seq)return;
+var rest=Number(f.dataset.rest)-d.days;var fmt=function(n){return String(n).replace('.',',')};
+o.textContent=(rest<0?T.neg:T.cost).replace('{n}',fmt(d.days)).replace('{rest}',fmt(rest<0?-rest:rest));o.className='lv-cost'+(rest<0?' bad':'');o.hidden=false}).catch(function(){o.hidden=true})}
+f.addEventListener('change',u);f.addEventListener('input',u);})();`,
+          }}
+        />
         <div class="card">
           <h2>{t(lang, 'my_absences')}</h2>
           {list.length === 0 && <div class="mut">{t(lang, 'none')}</div>}
@@ -2183,6 +2404,17 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
         </a>
       </>,
     );
+  });
+
+  // Urlaubstage eines Zeitraums für die Anzeige „kostet n Urlaubstage“ (Rundgang 13.12.)
+  app.get('/m/abwesenheit/tage', async (c) => {
+    const me = await loadMe(c);
+    if (!me) return c.json({ days: 0 }, 401);
+    const von = c.req.query('von') ?? '';
+    const bis = c.req.query('bis') ?? von;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(von) || !/^\d{4}-\d{2}-\d{2}$/.test(bis)) return c.json({ days: 0 });
+    const days = await leaveDaysOf(sql, me.id, von, bis, c.req.query('halb') === '1');
+    return c.json({ days });
   });
 
   app.post('/m/abwesenheit', async (c) => {
@@ -2319,13 +2551,22 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
     const { me, res } = await requireMe(c);
     if (!me) return res!;
     const lang = langOf(c, me);
+    // eigene Meldungen der letzten 60 Tage mit Stand (Rundgang 13.12.)
+    const mine = await sql<
+      { number: string; title: string; status: string; site_name: string; day: string }[]
+    >`select t.number, t.title, t.status::text as status, s.name as site_name,
+             to_char(t.created_at at time zone 'Europe/Berlin', 'YYYY-MM-DD') as day
+        from app.site_tickets t join app.sites s on s.id = t.site_id
+       where t.created_by = ${`m:${me.personnel_no}`} and t.created_at > now() - interval '60 days'
+       order by t.created_at desc limit 20`;
     return render(
       c,
       lang,
       me,
       <>
         <h1>{t(lang, 'problem_report')}</h1>
-        <form method="post" action="/m/problem" class="card" data-net>
+        {/* ohne data-net: Fotos gehen mit (Rundgang 13.12.) */}
+        <form method="post" action="/m/problem" class="card" enctype="multipart/form-data">
           <input type="hidden" name="id" value={randomUUID()} />
           <label for="site">{t(lang, 'problem_site')}</label>
           <select id="site" name="site_id" required>
@@ -2346,9 +2587,36 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
             required
             placeholder={t(lang, 'problem_ph')}
           />
+          <label for="pfoto" style="margin-top:10px">
+            {t(lang, 'problem_photo')}
+          </label>
+          <input id="pfoto" type="file" name="foto" accept="image/*" multiple />
           <div style="height:12px" />
           <button class="big go">{t(lang, 'problem_send')}</button>
         </form>
+        {mine.length > 0 && (
+          <div class="card">
+            <h2>{t(lang, 'problem_mine')}</h2>
+            {mine.map((r) => (
+              <div class="tl">
+                <div>
+                  {r.title}
+                  <div class="small mut">
+                    {r.number} · {r.site_name} · {dayLabel(lang, r.day)}
+                  </div>
+                </div>
+                <div class="r">
+                  <span class={`pill ${r.status === 'erledigt' ? 'ok' : 'warn'}`}>
+                    {t(
+                      lang,
+                      r.status === 'erledigt' ? 'tk_done' : r.status === 'in_arbeit' ? 'tk_work' : 'tk_open',
+                    )}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         <a class="big sec" href="/m">
           {t(lang, 'back')}
         </a>
@@ -2360,26 +2628,63 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
     const { me, res } = await requireMe(c);
     if (!me) return res!;
     const lang = langOf(c, me);
-    const b = await c.req.parseBody();
+    const b = await c.req.parseBody({ all: true });
     return guard(c, lang, '/m/problem', async () => {
       const siteId = String(b.site_id ?? '');
-      if (!me.sites.some((x) => x.id === siteId))
-        throw new BusinessError('Objekt nicht gefunden', 'bad_range');
+      const site = me.sites.find((x) => x.id === siteId);
+      if (!site) throw new BusinessError('Objekt nicht gefunden', 'bad_range');
       const text = String(b.text ?? '').trim();
       const title = text.split('\n')[0]!.slice(0, 120) || 'Meldung aus der App';
+      const ticketId = typeof b.id === 'string' && /^[0-9a-f-]{36}$/.test(b.id) ? b.id : randomUUID();
+      const photos = ([] as unknown[])
+        .concat(b.foto ?? [])
+        .filter((f): f is File => f instanceof File && f.size > 0)
+        .slice(0, 5);
       await createTicket(
         sql,
-        typeof b.id === 'string' && /^[0-9a-f-]{36}$/.test(b.id) ? b.id : randomUUID(),
+        ticketId,
         {
           siteId,
           roomId: null,
           title,
-          description: `${text}\n— gemeldet von ${me.first_name} ${me.last_name} (App)`,
+          description: `${text}\n— gemeldet von ${me.first_name} ${me.last_name} (App)${
+            photos.length ? `\nFotos: ${photos.length} (Objekt → Dokumente → Fotos)` : ''
+          }`,
           priority: 'normal',
         },
         `m:${me.personnel_no}`,
       );
-      return back(c, '/m', { ok: t(lang, 'msg_problem') });
+      // Fotos mit Stempel (Objekt, Zeit, Name) beim Objekt unter „Fotos“; feste ID je Meldung + Foto
+      for (const [i, f] of photos.entries()) {
+        await saveStampedPhoto(
+          sql,
+          { dir: deps.env.FILES_DIR, maxBytes: deps.env.UPLOAD_MAX_BYTES },
+          {
+            id: uuidFrom(`problem:${ticketId}:${i}`),
+            data: new Uint8Array(await f.arrayBuffer()),
+            name: `Meldung_${i + 1}.jpg`,
+            type: f.type,
+            link: { type: 'site', id: siteId },
+            category: 'Fotos',
+            source: 'foto',
+            siteId,
+            info: {
+              site: `${site.site_no} · ${site.name}`,
+              address: site.address || null,
+              at: new Date(),
+              by: `${me.first_name} ${me.last_name}`,
+              geo: null,
+              distanceM: null,
+              lat: null,
+              lng: null,
+              note: title,
+            },
+            accuracy: null,
+            actor: `m:${me.personnel_no}`,
+          },
+        ).catch(() => undefined);
+      }
+      return back(c, '/m/problem', { ok: t(lang, 'msg_problem') });
     });
   });
 
@@ -2506,17 +2811,17 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
                 style="color:inherit;text-decoration:none"
               >
                 <div>
-                  {s.month.slice(5)}/{s.month.slice(0, 4)}
+                  {monthName(lang, s.month)}
+                  {!s.viewed_at && <span class="newb">{t(lang, 'badge_new')}</span>}
                 </div>
-                <div class="r">
-                  {s.viewed_at ? <span class="pill ok">✓</span> : <span class="pill warn">●</span>}
-                </div>
+                <div class="r">{s.viewed_at ? <span class="pill ok">✓</span> : null}</div>
               </a>
             ))}
           </div>
         )}
-        <div class="card">
-          {docs.length === 0 && <div class="mut">{t(lang, 'none')}</div>}
+        {slips.length === 0 && docs.length === 0 && <div class="card mut">{t(lang, 'docs_none')}</div>}
+        <div class="card" hidden={docs.length === 0}>
+          <b>{t(lang, 'docs_sign')}</b>
           {docs.map((d) => (
             <a class="row" href={`/m/dokumente/${d.id}`} style="color:inherit;text-decoration:none">
               <div>

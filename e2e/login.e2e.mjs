@@ -205,7 +205,7 @@ check(
 check('Zeiten heute erreichbar', (await admin.goto(B + '/qm/zeiten')).status() === 200);
 const d20 = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
 await phone.goto(B + '/m/abwesenheit');
-await phone.selectOption('#kind', 'sonstiges');
+await phone.check('input[name=kind][value=sonstiges]');
 await phone.fill('#from', d20);
 await phone.fill('#to', d20);
 await Promise.all([phone.waitForNavigation(), phone.click('form[action="/m/abwesenheit"] button')]);

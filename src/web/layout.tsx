@@ -2194,6 +2194,8 @@ export const Layout: FC<{
   /** Niederlassungen zum Wechseln (nur Büro-Rollen) und die gewählte (null = alle) */
   branches?: { id: string; name: string }[];
   branch?: string | null;
+  /** Benutzer ist mit einem Mitarbeiter verknüpft → Knopf „Meine Zeiten“ */
+  ownTime?: boolean;
   flash?: { ok?: string | undefined; err?: string | undefined };
   children?: Child;
 }> = ({
@@ -2210,6 +2212,7 @@ export const Layout: FC<{
   uiNew,
   oldMenu,
   inbox,
+  ownTime,
   branches,
   branch,
   flash,
@@ -2470,7 +2473,7 @@ export const Layout: FC<{
                       </div>
                     </details>
                   )}
-                  {user && (
+                  {user && ownTime && (
                     <a
                       class="btn sm sec mytime"
                       href="/zeiterfassung/meine"

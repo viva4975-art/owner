@@ -6699,3 +6699,23 @@ Testadresse.
   besetzt ist; Bedienhinweise hinter „? So geht’s“. Offene Posten: Kürzungsbelege unter „Weitere Aktionen“, „Eingetragene
   Zahlungen buchen“ erst sichtbar, wenn ein Teilbetrag eingetragen ist. Browser-Tests planung/zeit (Einsatz-Formular),
   personal (Filter) und rechte (Verbandbuch) scheitern unabhängig davon schon vorher – noch zu klären.
+- 2026-12-13: **Rundgang Mitarbeiter-App – alle 16 Punkte + PC 1 und 17** (Ahmed):
+  - Stoppuhr: Einstempeln prüft nur „jetzt“ (vorher blockierte jede spätere Zeit, z. B. an einem anderen Tag); Meldung
+    „überschneidet sich“ nennt das Datum. Vor dem Eintrittstag kein Stempeln (Server `not_started`, in der App Hinweis
+    „Dein erster Arbeitstag ist der …“ statt Stoppuhr).
+  - Startseite: Begrüßung nur mit dem ersten Vornamen; erst „Heute“, dann „Noch zu bestätigen“ mit **„Alle n Tage stimmen“**
+    (`POST /m/bestaetigen-alle`, je Tag wie „Ja, stimmt“, Fehler je Tag gesammelt); mehr Platz unten, Stoppuhr-Knopf
+    blendet beim Scrollen kurz aus. Zeit bearbeiten: „Ja, stimmt“ verschwindet, Pause als Knöpfe 0/15/30/45/60.
+  - **Zeiten** (`/m/stundenzettel`): eigene Zeiten des Monats mit Monat blättern (Standard laufender Monat), Summe,
+    „Geänderte Zeiten“ mit Stand wartet auf Freigabe / abgelehnt; Unterschreiben nur, wenn fällig und Zeiten da sind.
+    Push „Zeit freigegeben / abgelehnt“ bei Entscheidung über einen Nachtrag (`runPushNotifier`, `ntdec:`).
+  - Urlaub: Titel „Urlaub beantragen“, Krank nur noch über „Krank melden“ (Link), Art als Knöpfe, Anzeige „Kostet n
+    Urlaubstage · Rest danach …“ (`GET /m/abwesenheit/tage`, `leaveDaysOf`), negativer Rest als verständlicher Satz.
+  - Kalender mit Legende; Hinweise „Benachrichtigungen gesperrt“ und „Als App installieren“ nur bis „Ausblenden“ (danach
+    unter Profil → App-Berechtigungen); Dokumente: Lohnabrechnungen mit Monatsname und Schild „neu“; Profil-Version kurz
+    („Stand 13.12.2026 (abc1234)“, `appVersionShort`).
+  - Problem melden mit bis zu 5 Fotos (mit Stempel beim Objekt unter Dokumente → Fotos, feste IDs) und „Meine Meldungen“
+    (60 Tage, Stand offen/in Arbeit/erledigt).
+  - PC: „Meine Zeiten“ nur bei Konten mit verknüpftem Mitarbeiter; Einstellungen mit Suchfeld (Enter öffnet den ersten Treffer).
+  - Tests: e2e app 20, login 47 (angepasst auf Art-Knöpfe); time/push/runde18-DB grün. runde10 (Seitenleisten-Logo) scheitert
+    unabhängig davon.

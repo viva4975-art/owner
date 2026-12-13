@@ -326,5 +326,22 @@ export async function runPushNotifier(sql: Sql, env: KeyEnv & Pick<Env, 'APP_ENV
       `absdec:${a.id}`,
     );
 
+  // Entscheidung über den eigenen Nachtrag (Rundgang 13.12.: Mitarbeitende sahen nicht, ob freigegeben)
+  for (const n of await sql<{ id: string; employee_id: string; status: string; work_date: string }[]>`
+    select id, employee_id, status::text, work_date::text from app.time_entries
+     where source = 'nachtrag' and status in ('freigegeben', 'abgelehnt') and decided_at > ${win}`)
+    await sendPush(
+      sql,
+      env,
+      { employeeIds: [n.employee_id] },
+      {
+        title: n.status === 'freigegeben' ? 'Zeit freigegeben' : 'Zeit abgelehnt',
+        body: dm(n.work_date),
+        url: `/m/stundenzettel?monat=${n.work_date.slice(0, 7)}`,
+        tag: `ntdec-${n.id}`,
+      },
+      `ntdec:${n.id}`,
+    );
+
   await pushBreakReminders(sql, env);
 }

@@ -548,6 +548,18 @@ export function registerSettingsRoutes({ app, deps, page, back }: Ctx) {
         <p class="small mut" style="margin-top:-6px">
           App-Stand: {appVersion()}
         </p>
+        {/* Suche (Rundgang 13.12.: Seite ist sehr lang) – filtert Einträge nach Name und Beschreibung */}
+        <input
+          id="set-q"
+          type="search"
+          placeholder="Einstellung suchen … (z. B. Lohnart, Mahnung, Vorlage)"
+          aria-label="Einstellung suchen"
+          autocomplete="off"
+          style="max-width:480px;margin:0 0 14px"
+        />
+        <p class="mut small" id="set-none" hidden>
+          Keine Einstellung gefunden.
+        </p>
         <div class="set-wrap">
           <div class="set-main">
             {sections.map((s) => (
@@ -569,6 +581,16 @@ export function registerSettingsRoutes({ app, deps, page, back }: Ctx) {
             ))}
           </aside>
         </div>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){var q=document.getElementById('set-q'),none=document.getElementById('set-none');if(!q)return;
+var n=function(x){return x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')};
+q.addEventListener('input',function(){var w=n(q.value).split(' ').filter(Boolean),any=false;
+document.querySelectorAll('.set-sec').forEach(function(sec){var vis=0;sec.querySelectorAll('.set-item').forEach(function(a){var ok=w.every(function(t){return n(a.textContent).indexOf(t)>=0||n(sec.querySelector('h2').textContent).indexOf(t)>=0});a.hidden=!ok;if(ok)vis++});sec.hidden=!vis;if(vis)any=true});
+none.hidden=any||!w.length;});
+q.addEventListener('keydown',function(e){if(e.key==='Enter'){var a=document.querySelector('.set-item:not([hidden])');if(a){e.preventDefault();location.href=a.href}}});})();`,
+          }}
+        />
       </>,
     );
   });

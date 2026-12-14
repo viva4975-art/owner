@@ -380,6 +380,17 @@ export function registerReminderRoutes({ app, deps, page, back }: Ctx) {
               <input id="person_email" name="person_email" value={sg.person_email} />
             </div>
           </div>
+          <h4>Zentrale und Sitz</h4>
+          <div class="grid">
+            <div>
+              <label for="hq_title">Überschrift Zentrale</label>
+              <input id="hq_title" name="hq_title" value={sg.hq_title} placeholder="Zentrale München" />
+            </div>
+            <div>
+              <label for="seat">Sitz der Gesellschaft (laut Handelsregister)</label>
+              <input id="seat" name="seat" value={sg.seat} placeholder="München" />
+            </div>
+          </div>
           <h4>Niederlassung (leer = keine)</h4>
           <div class="grid">
             <div>
@@ -482,6 +493,8 @@ export function registerReminderRoutes({ app, deps, page, back }: Ctx) {
       person_title: t('person_title'),
       person_mobile: t('person_mobile'),
       person_email: t('person_email'),
+      hq_title: t('hq_title'),
+      seat: t('seat'),
       branch_title: t('branch_title'),
       branch_address: t('branch_address'),
       branch_email: t('branch_email'),

@@ -28,6 +28,10 @@ export interface SignatureSettings {
   person_title: string;
   person_mobile: string;
   person_email: string;
+  /** Überschrift der Zentrale (Ahmed 14.12.: „Zentrale München“, auch wenn das Büro in Gilching ist) */
+  hq_title: string;
+  /** Sitz der Gesellschaft laut Handelsregister (§ 35a GmbHG); leer = Ort der Firmendaten */
+  seat: string;
   branch_title: string;
   branch_address: string;
   branch_email: string;
@@ -42,6 +46,8 @@ export const SIGNATURE_DEFAULTS: SignatureSettings = {
   person_title: '',
   person_mobile: '',
   person_email: 'buchhaltung@viva-deluxe-reinigung.de',
+  hq_title: 'Zentrale München',
+  seat: 'München',
   branch_title: 'Niederlassung Stuttgart',
   branch_address: 'Königstr. 5 · 70173 Stuttgart',
   branch_email: 'stuttgart@viva-deluxe-reinigung.de',
@@ -82,12 +88,14 @@ export function parseSignature(raw: string | null | undefined): SignatureSetting
 }
 
 /** Pflichtangaben § 35a GmbHG (Fußzeile der Signatur). */
-export function legalLines(c: CompanySig): string[] {
+export function legalLines(c: CompanySig, seat?: string): string[] {
   const reg = c.register_number
     ? `${c.register_court ? `${/amtsgericht/i.test(c.register_court) ? '' : 'Amtsgericht '}${c.register_court}, ` : ''}${c.register_number}`
     : null;
   return [
-    [c.legal_name, c.city ? `Sitz der Gesellschaft: ${c.city}` : null, reg].filter(Boolean).join(' · '),
+    [c.legal_name, seat || c.city ? `Sitz der Gesellschaft: ${seat || c.city}` : null, reg]
+      .filter(Boolean)
+      .join(' · '),
     [
       c.managing_director ? `Geschäftsführer: ${c.managing_director}` : null,
       c.vat_id ? `USt-ID: ${c.vat_id}` : null,
@@ -118,14 +126,15 @@ const head = (t: string) =>
 /** Signatur als Text und HTML (mit eingebetteten Bildern). */
 export function buildSignature(c: CompanySig, s: SignatureSettings): MailSignature {
   const hq = [c.street, [c.postal_code, c.city].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
-  const legal = legalLines(c);
+  const legal = legalLines(c, s.seat);
+  const hqTitle = s.hq_title || `Zentrale ${c.city ?? ''}`.trim();
   const text = [
     s.person_name,
     s.person_title,
     s.person_mobile ? `Mobil: ${s.person_mobile}` : '',
     s.person_email ? `E-Mail: ${s.person_email}` : '',
     '',
-    `ZENTRALE ${(c.city ?? '').toUpperCase()}`.trim(),
+    hqTitle.toUpperCase(),
     c.legal_name,
     hq,
     c.phone ? `Telefon: ${c.phone}` : '',
@@ -152,7 +161,7 @@ export function buildSignature(c: CompanySig, s: SignatureSettings): MailSignatu
 ${s.person_name ? `<div style="color:${BORDEAUX};font-weight:700;font-size:17px;margin-bottom:2px">${esc(s.person_name)}</div>` : ''}
 <div style="color:#444">${line(s.person_title)}${line(s.person_mobile, 'Mobil', tel)}${line(s.person_email, 'E-Mail', mail)}</div>
 <div style="margin:16px 0 18px">${img('logo', `${c.legal_name} – Gebäudedienstleister · Meisterbetrieb`)}</div>
-${head(`Zentrale ${c.city ?? ''}`.trim())}
+${head(hqTitle)}
 <div>${line(c.legal_name)}${line(hq)}${line(c.phone, 'Telefon', tel)}${line(c.email, 'E-Mail', mail)}${line(c.website, 'Web', web)}</div>
 ${
   s.branch_title

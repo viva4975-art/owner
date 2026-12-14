@@ -6719,3 +6719,8 @@ Testadresse.
   - PC: „Meine Zeiten“ nur bei Konten mit verknüpftem Mitarbeiter; Einstellungen mit Suchfeld (Enter öffnet den ersten Treffer).
   - Tests: e2e app 20, login 47 (angepasst auf Art-Knöpfe); time/push/runde18-DB grün. runde10 (Seitenleisten-Logo) scheitert
     unabhängig davon.
+- 2026-12-14: **Signatur „Zentrale München“, Sitz München** (Ahmed): E-Mail-Signatur hat neue Felder „Überschrift Zentrale“
+  (Standard „Zentrale München“, Anschrift darunter weiter aus den Firmendaten = Gilching) und „Sitz der Gesellschaft“
+  (Standard München, Pflichtangabe § 35a GmbHG; leer = Ort der Firmendaten) unter Einstellungen → E-Mail-Versand.
+  Gilt für Rechnungs-/Mahnungs-Mails, Glückwünsche, Erinnerungen. Persönliche Outlook-Signatur Verena Müller
+  (Objektleiterin) als HTML erzeugt, nicht im Repo.

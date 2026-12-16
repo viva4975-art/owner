@@ -83,7 +83,7 @@ describe.skipIf(!available)('Plan-Kalkulation (Soll)', () => {
     expect(x.gross).toBe(3000n);
   });
 
-  it('Objektleitung zählt nicht bei den Objekten; Festgehalt nur als Gehalt (keine Stunden/Zuschläge)', async () => {
+  it('Objektleitung: Gehalt nur beim Büro, ohne Stunden; Festgehalt nur als Gehalt (keine Stunden/Zuschläge)', async () => {
     const ol = randomUUID();
     const user = randomUUID();
     const fest = randomUUID();
@@ -101,7 +101,11 @@ describe.skipIf(!available)('Plan-Kalkulation (Soll)', () => {
       await sql`insert into app.shift_plans (id, employee_id, site_id, weekday, start_time, end_time, break_minutes, valid_from, holiday_work)
                 values (${randomUUID()}, ${e}, ${s3}, 7, '22:00', '23:30', 0, '2026-01-01', true)`;
     const { rows, employees } = await planCosting(sql, { from: '2026-11', to: '2026-11' });
-    expect(employees.find((e) => e.employee_id === ol)).toBeUndefined();
+    const o = employees.find((e) => e.employee_id === ol)!;
+    expect(o.gross).toBe(300000n);
+    expect(o.minutes).toBe(0);
+    const [office] = await sql<{ id: string }[]>`select id from app.sites where site_no = 'INT-BUERO'`;
+    expect(rows.find((x) => x.site_id === office!.id)!.gross).toBeGreaterThanOrEqual(300000n);
     const f = employees.find((e) => e.employee_id === fest)!;
     expect(f.gross).toBe(280000n);
     expect(f.minutes).toBe(0);

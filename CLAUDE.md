@@ -6734,3 +6734,9 @@ Testadresse.
   „Speichern & PDF drucken“: Briefpapier, Kunde/Objekt/Adresse/Termin-Regel, je Termin Zeile Datum · Arbeiten ·
   ☐ ja · Unterschrift, ab Monat, 3/6/12 Monate. Mit Schulferien ergeben sich für Gräfelfing 2026 dieselben Termine wie im
   Excel (12.06., 03.07., 18.09., 02.10.). Test `cyclic-tasks.test.ts`.
+- 2026-12-16: **Objektleitung in Nach-/Plan-Kalkulation beim Büro** (Ahmed: „Zeit soll nicht rein, nur das Gehalt soll im
+  Büro rein“): Lohn bzw. Gehalt der Objektleitungen (Tag „Objektleitung“ oder Benutzer der Rolle, mit Mitarbeiter
+  verknüpft) steht jetzt komplett beim internen Objekt „Büro“ (INT-BUERO) – ohne Stunden, nie bei Kunden-Objekten
+  (`laborFromPayroll` Standard in `costing-labor.ts`; Ist- und Plan-Stunden der Objektleitungen zählen nirgends,
+  `costing.ts`). Vorher zählte nur Zeit, die am Büro gestempelt/geplant war; Festgehalt ohne Zeit dort fehlte ganz.
+  Seite „Objektleitung (% vom Umsatz)“ und Budget (Gemeinkosten „Objektleitung“) unverändert.

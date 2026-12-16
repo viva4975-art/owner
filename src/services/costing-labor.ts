@@ -35,8 +35,8 @@ export interface LaborShare {
 }
 
 /**
- * Objektleitungen (Ahmed 16.11.): ihre Kosten stecken in den Bürokosten – in Nach-/Plan-Kalkulation nicht noch einmal
- * auf die Kunden-Objekte. Standard: Anteile von Objektleitungen nur an internen Objekten (Büro …). „only“ = nur die
+ * Objektleitungen (Ahmed 16.11./16.12.): nie bei Kunden-Objekten. Standard: ihr ganzer Lohn bzw. ihr Gehalt beim
+ * internen Objekt „Büro“, ohne Stunden. „only“ = nur die
  * Objektleitungen (Seite „Objektleitung“: Kosten in % vom Umsatz ihrer Objekte).
  */
 type LeadMode = 'exclude' | 'only';
@@ -80,13 +80,34 @@ export function laborFromPayroll(
   return rawLabor(sql, from, to, opts).then(async (rows) => {
     if (opts.leads === 'only') return rows.filter((r) => r.lead);
     if (!rows.some((r) => r.lead)) return rows;
-    const internal = new Set(
-      (
-        await sql<{ id: string }[]>`
-          select s.id from app.sites s join app.customers c on c.id = s.customer_id where c.is_internal`
-      ).map((x) => x.id),
-    );
-    return rows.filter((r) => !r.lead || internal.has(r.site_id));
+    // Ahmed 16.12.: Lohn/Gehalt der Objektleitungen komplett beim internen Objekt „Büro“ (INT-BUERO) – ohne Stunden,
+    // nie bei Kunden-Objekten
+    const [office] = await sql<{ id: string }[]>`
+      select s.id from app.sites s join app.customers c on c.id = s.customer_id
+       where c.is_internal order by (s.site_no = 'INT-BUERO') desc, s.site_no limit 1`;
+    const site = office?.id ?? '';
+    const out = rows.filter((r) => !r.lead);
+    const byEmp = new Map<string, LaborShare>();
+    for (const r of rows) {
+      if (!r.lead) continue;
+      const x = byEmp.get(r.employee_id) ?? {
+        ...r,
+        site_id: site,
+        minutes: 0,
+        gross: 0n,
+        cost: 0n,
+        holiday: 0n,
+      };
+      x.gross += r.gross;
+      x.cost += r.cost;
+      x.holiday += r.holiday;
+      byEmp.set(r.employee_id, x);
+    }
+    for (const x of byEmp.values()) {
+      x.overhead_bp = x.gross > 0n ? Number(((x.cost - x.gross) * 10000n) / x.gross) : 0;
+      out.push(x);
+    }
+    return out;
   });
 }
 

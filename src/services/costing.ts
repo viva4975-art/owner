@@ -557,7 +557,7 @@ export async function siteCosting(
         from app.time_entries t join app.employees e on e.id = t.employee_id
         join app.sites st on st.id = t.site_id join app.customers cu on cu.id = st.customer_id
        where t.status in ('erfasst', 'freigegeben') and t.work_date between ${from} and ${to}
-         and (cu.is_internal or not ${LEAD_SQL(sql)})
+         and not ${LEAD_SQL(sql)}
        group by t.site_id`,
     sql<{ site_id: string; cost: bigint }[]>`
       select site_id, coalesce(sum(cost), 0)::bigint as cost from (
@@ -628,10 +628,7 @@ export async function siteCosting(
       manager_user_id: s.manager_user_id,
       revenue: rev,
       planned_minutes: shifts
-        .filter(
-          (x) =>
-            x.plan.site_id === s.id && !x.absence && (s.internal || !leadIds.has(x.plan.employee_id ?? '')),
-        )
+        .filter((x) => x.plan.site_id === s.id && !x.absence && !leadIds.has(x.plan.employee_id ?? ''))
         .reduce((a, x) => a + x.minutes, 0),
       actual_minutes: l?.minutes ?? 0,
       labor: laborCents,

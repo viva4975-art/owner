@@ -1635,6 +1635,7 @@ export function registerMasterdataRoutes(ctx: Ctx) {
                     <a href={`/kunden/${cust.id}/vertrag?art=aue`}>Arbeitnehmerüberlassungsvertrag</a>
                     <a href="#dok-uebersicht">Objekt- und Personalübersicht (PDF)</a>
                     <a href="#dok-anwesenheit">Anwesenheitsliste</a>
+                    <a href={`/zyklisch?kunde=${cust.id}`}>Zyklische Arbeiten (Liste zum Abzeichnen)</a>
                     {allowed === null && (
                       <a href={`/kunden/${cust.id}/personaleinsatzliste`}>
                         Personaleinsatzliste + Mindestlohnbestätigung

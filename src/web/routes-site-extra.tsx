@@ -508,6 +508,13 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
               </>
             )}
           </div>
+          {c.get('user').role !== 'objektleitung' && (
+            <div class="actions" style="margin-top:0">
+              <a class="btn sm sec" href={`/zyklisch?kunde=${s.customer_id}&objekt=${s.id}`}>
+                Zyklische Arbeiten (Liste zum Abzeichnen)
+              </a>
+            </div>
+          )}
           <details class="card doc-cat">
             <summary>
               <b>Anwesenheitsliste drucken</b>{' '}

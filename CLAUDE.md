@@ -6724,3 +6724,13 @@ Testadresse.
   (Standard München, Pflichtangabe § 35a GmbHG; leer = Ort der Firmendaten) unter Einstellungen → E-Mail-Versand.
   Gilt für Rechnungs-/Mahnungs-Mails, Glückwünsche, Erinnerungen. Persönliche Outlook-Signatur Verena Müller
   (Objektleiterin) als HTML erzeugt, nicht im Repo.
+- 2026-12-16: **Zyklische Arbeiten zum Abzeichnen** (Ahmed, Vorlage Gemeinde Gräfelfing): Kunde → Dokumente →
+  „Dokument erstellen ▾“ → „Zyklische Arbeiten“ bzw. Objekt → Dokumente (nur Büro; `/zyklisch?kunde=&objekt=`,
+  `routes-cyclic.tsx`, `src/services/cyclic-tasks.ts`). Je Kunde oder Objekt gespeichert (`app.cyclic_sheets`, Migration
+  `20270230000001`): Arbeiten (eine Zeile je Bereich), Termin „erster … letzter“ Mo–Fr im Monat (Standard erster
+  Freitag), Häkchen „nicht in den Schulferien (Bayern)“, Monate ohne Termin. Fällt der Termin auf einen Feiertag
+  (Region des Objekts), eine Schließzeit des Objekts oder – gewählt – in die Schulferien, gilt derselbe Wochentag eine
+  Woche später (beim „letzten“ eine Woche früher); fällt er dadurch aus dem Monat, entfällt der Monat (z. B. August).
+  „Speichern & PDF drucken“: Briefpapier, Kunde/Objekt/Adresse/Termin-Regel, je Termin Zeile Datum · Arbeiten ·
+  ☐ ja · Unterschrift, ab Monat, 3/6/12 Monate. Mit Schulferien ergeben sich für Gräfelfing 2026 dieselben Termine wie im
+  Excel (12.06., 03.07., 18.09., 02.10.). Test `cyclic-tasks.test.ts`.

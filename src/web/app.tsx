@@ -71,7 +71,6 @@ import { registerPeekRoutes } from './routes-peek.js';
 import { registerHrRequiredRoutes } from './routes-hr-required.js';
 import { registerSubcontractorRoutes } from './routes-subcontractors.js';
 import { registerNuBillingRoutes } from './routes-nu-billing.js';
-import { registerBudgetRoutes } from './routes-budget.js';
 import { registerSettingsRoutes } from './routes-settings.js';
 import { registerPosterRoutes } from './routes-posters.js';
 import { appVersion } from '../services/app-version.js';
@@ -798,7 +797,9 @@ export function createApp(deps: Deps) {
   registerInboxRoutes(ctx);
   registerPeekRoutes(ctx);
   registerNuBillingRoutes(ctx);
-  registerBudgetRoutes(ctx);
+  // Budgetplanung entfernt (16.12.2026) – alte Adressen führen zur Plan-Kalkulation
+  ctx.app.get('/auswertungen/budget', (c) => c.redirect('/auswertungen/plankalkulation'));
+  ctx.app.get('/auswertungen/budget/*', (c) => c.redirect('/auswertungen/plankalkulation'));
   registerSubcontractorRoutes(ctx);
   registerSettingsRoutes(ctx);
   registerPosterRoutes(ctx);

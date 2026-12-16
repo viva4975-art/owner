@@ -194,7 +194,7 @@ export const MonthSelect: FC<{
     return d.toISOString().slice(0, 7);
   };
   const months: string[] = [];
-  for (let i = future ? 15 : 3; i >= -24; i--) if (!min || add(now, i) >= min) months.push(add(now, i));
+  for (let i = future ? 36 : 3; i >= -24; i--) if (!min || add(now, i) >= min) months.push(add(now, i));
   if (value && !months.includes(value)) months.push(value);
   return (
     <select
@@ -3995,6 +3995,8 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
       ['Nächster Monat', nextM, nextM],
       ['Nächste 3 Monate', curM, in3],
       [String(y), `${y}-01`, `${y}-12`],
+      [String(y + 1), `${y + 1}-01`, `${y + 1}-12`],
+      [String(y + 2), `${y + 2}-01`, `${y + 2}-12`],
     ];
     const mLabel = (m: string) => `${MONTHS_DE[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
     const canEdit = ['admin', 'buchhaltung'].includes(c.get('user').role);

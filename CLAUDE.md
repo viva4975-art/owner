@@ -6745,3 +6745,9 @@ Testadresse.
   Leistungszeitraums (über Monatsgrenzen tageweise verteilt) – zusätzlich zu Pauschalen/ausgestellten Rechnungen.
   Nach dem Ausstellen zählen sie über die Rechnung (nicht doppelt). „Kosten aufschlüsseln“ zeigt sie als „vorgemerkt,
   noch nicht abgerechnet“. Budget unverändert (rechnet nur aus regelmäßigen Leistungen).
+- 2026-12-16: **Budgetplanung entfernt, Plan-Kalkulation für ganze Jahre** (Ahmed: „Budgetplanung weg, bei der
+  Soll-Kalkulation einfach nächstes Jahr, 2027, 2028 auswählen – ist ja dasselbe“): Menüpunkt, Seiten
+  (`routes-budget.tsx`, `pdf/budget-overview.ts`) und stündliche Neuberechnung entfernt; `/auswertungen/budget…` leitet
+  auf die Plan-Kalkulation. **Tabellen und gespeicherte Budgets bleiben in der Datenbank** (`services/budget.ts` +
+  Test bleiben; Löschen nur nach Rückfrage). Plan-Kalkulation: Schnellwahl laufendes Jahr, +1, +2 (Jan–Dez),
+  Monatsauswahl bis 36 Monate voraus.

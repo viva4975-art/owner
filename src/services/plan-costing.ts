@@ -333,6 +333,55 @@ export async function planCosting(
       if (net > plan) row(site).revenue += net - plan;
     }
   }
+  // Vorgemerkte Einzelleistungen (Ahmed 16.12.: „für den Abrechnungsmonat sollten sie berücksichtigt werden“):
+  // verrichtete Leistungen ohne ausgestellte Rechnung (offen oder nur im Entwurf) zählen zusätzlich im Monat ihres
+  // Leistungszeitraums (mehrere Monate: tageweise verteilt). Ausgestellte stecken schon in den Rechnungen oben.
+  if (months.length) {
+    const { start } = monthBounds(months[0]!);
+    const { end } = monthBounds(months[months.length - 1]!);
+    const execs = await sql<
+      {
+        service_id: string;
+        site_id: string;
+        title: string;
+        date_from: string;
+        date_to: string;
+        qty: string;
+        price: string;
+      }[]
+    >`
+      select x.service_id, x.site_id, sv.description as title, x.date_from::text, x.date_to::text,
+             x.quantity_milli::text as qty, x.unit_price_cents::text as price
+        from app.service_executions x join app.site_services sv on sv.id = x.service_id
+        left join app.invoices i on i.id = x.invoice_id
+       where (x.invoice_id is null or i.status = 'draft') and x.date_to >= ${start} and x.date_from <= ${end}`;
+    const dayMs = 86_400_000;
+    for (const x of execs) {
+      if (!siteMap.has(x.site_id)) continue;
+      const net = lineNet(BigInt(x.qty) as Quantity, BigInt(x.price) as Cents) as bigint;
+      const a = Date.parse(x.date_from);
+      const total = Math.round((Date.parse(x.date_to) - a) / dayMs) + 1;
+      let given = 0n;
+      for (const m of months) {
+        const b = monthBounds(m);
+        const lo = Math.max(a, Date.parse(b.start));
+        const hi = Math.min(Date.parse(x.date_to), Date.parse(b.end));
+        if (hi < lo) continue;
+        const days = Math.round((hi - lo) / dayMs) + 1;
+        const last = hi === Date.parse(x.date_to);
+        const share = last ? net - given : (net * BigInt(days)) / BigInt(total);
+        if (!last) given += share;
+        row(x.site_id).revenue += share;
+        const d = detail(x.site_id).revenue;
+        const it = d.find((y) => y.service_id === x.service_id && y.cycle === 'vorgemerkt');
+        if (it) {
+          it.amount += share;
+          it.months += 1;
+        } else
+          d.push({ service_id: x.service_id, title: x.title, cycle: 'vorgemerkt', months: 1, amount: share });
+      }
+    }
+  }
   // Lohn wie Lohnarten / Nachkalkulation (Ahmed 30.10.): je Einsatz Ist, sonst Plan; Zeiten ohne Einsatz zählen mit,
   // Urlaub/Krank/Feiertagslohn und Zuschläge wie im Lohnexport. Arbeitgeberkosten je Person und Monat nach Lohnhöhe.
   const empMap = new Map(emps.map((e) => [e.id, e]));

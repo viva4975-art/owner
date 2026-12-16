@@ -261,4 +261,19 @@ describe.skipIf(!available)('Plan-Kalkulation (Soll)', () => {
         from app.sites s where s.id = ${s2}`;
     expect(x).toEqual({ s: false, n: 0 });
   });
+
+  it('vorgemerkte Einzelleistungen zählen im Monat ihres Leistungszeitraums, bis sie ausgestellt sind', async () => {
+    const s8 = randomUUID();
+    const svc = randomUUID();
+    await sql`insert into app.sites (id, customer_id, site_no, name) values (${s8}, ${DEMO.company}, '2990276', 'Vormerk-Objekt')`;
+    await sql`insert into app.site_services (id, site_id, kind, description, unit_code, quantity_milli,
+                unit_price_cents, vat_rate_bp, valid_from, billing_cycle)
+              values (${svc}, ${s8}, 'special', 'Grundreinigung', 'LS', 1000, 50000, 1900, '2026-01-01', 'je_ausfuehrung')`;
+    await sql`insert into app.service_executions (id, service_id, site_id, date_from, date_to, quantity_milli, unit_price_cents, created_by)
+              values (${randomUUID()}, ${svc}, ${s8}, '2026-11-30', '2026-12-01', 1000, 50000, 't')`;
+    const { rows } = await planCosting(sql, { from: '2026-11', to: '2026-12' });
+    expect(rows.find((x) => x.site_id === s8)!.revenue).toBe(50000n);
+    const nov = await planCosting(sql, { from: '2026-11', to: '2026-11' });
+    expect(nov.rows.find((x) => x.site_id === s8)!.revenue).toBe(25000n);
+  });
 });

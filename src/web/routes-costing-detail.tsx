@@ -333,6 +333,7 @@ export function registerCostingDetailRoutes(ctx: Ctx) {
       quartalsweise: 'quartalsweise (anteilig)',
       halbjaehrlich: 'halbjährlich (anteilig)',
       jaehrlich: 'jährlich (anteilig)',
+      vorgemerkt: 'vorgemerkt, noch nicht abgerechnet',
     };
     return page(
       c,

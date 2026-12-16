@@ -6740,3 +6740,8 @@ Testadresse.
   (`laborFromPayroll` Standard in `costing-labor.ts`; Ist- und Plan-Stunden der Objektleitungen zählen nirgends,
   `costing.ts`). Vorher zählte nur Zeit, die am Büro gestempelt/geplant war; Festgehalt ohne Zeit dort fehlte ganz.
   Seite „Objektleitung (% vom Umsatz)“ und Budget (Gemeinkosten „Objektleitung“) unverändert.
+- 2026-12-16: **Plan-Kalkulation mit vorgemerkten Einzelleistungen** (Ahmed): Verrichtete Leistungen („Leistungen
+  verrichten“), die noch keine ausgestellte Rechnung haben (offen oder nur im Entwurf), zählen als Erlös im Monat ihres
+  Leistungszeitraums (über Monatsgrenzen tageweise verteilt) – zusätzlich zu Pauschalen/ausgestellten Rechnungen.
+  Nach dem Ausstellen zählen sie über die Rechnung (nicht doppelt). „Kosten aufschlüsseln“ zeigt sie als „vorgemerkt,
+  noch nicht abgerechnet“. Budget unverändert (rechnet nur aus regelmäßigen Leistungen).

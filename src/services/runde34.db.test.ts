@@ -5,7 +5,12 @@ import { requestAbsence } from './absences.js';
 import { subcontractEstimates } from './costing.js';
 import { listTasks } from './crm.js';
 import { DEMO } from './seed.js';
-import { addSubcontractHours, deleteSubcontractHours, listSubcontractHours } from './subcontract-hours.js';
+import {
+  addSubcontractHours,
+  addSubcontractHoursRange,
+  deleteSubcontractHours,
+  listSubcontractHours,
+} from './subcontract-hours.js';
 import { dbAvailable, freshDatabase } from './testing.js';
 
 const available = await dbAvailable();
@@ -91,6 +96,44 @@ describe.skipIf(!available)('Objektleitung-Aufgaben, NU-Stundennachweis (Datenba
     expect(Number(row!.amount_cents)).toBe(8550);
     const est = await subcontractEstimates(sql, '2026-10-01', '2026-10-31', DEMO.siteSchool);
     expect(est.reduce((a, e) => a + Number(e.cost), 0)).toBe(100000 + 8550);
+  });
+  it('Stunden für mehrere Tage: Wochentage im Zeitraum, Feiertage auslassen, doppelt absenden legt nichts doppelt an', async () => {
+    const before = (await listSubcontractHours(sql, sc)).length;
+    const p = {
+      formId: randomUUID(),
+      subcontractId: sc,
+      from: '2026-11-01',
+      to: '2026-11-30',
+      weekdays: [1],
+      skipHolidays: true,
+      persons: 2,
+      minutesPerPerson: 180,
+      note: 'jeden Montag',
+      actor: 'b',
+    };
+    expect(await addSubcontractHoursRange(sql, p)).toEqual({ added: 5, skipped: 0 });
+    await addSubcontractHoursRange(sql, p); // doppelt absenden
+    let rows = await listSubcontractHours(sql, sc);
+    expect(rows.length - before).toBe(5);
+    expect(
+      rows
+        .filter((r) => r.note === 'jeden Montag')
+        .map((r) => r.work_date)
+        .sort(),
+    ).toEqual(['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30']);
+    // Dezember Mo–Fr: 23 Werktage, 1. Weihnachtstag (Fr) fällt weg
+    const r = await addSubcontractHoursRange(sql, {
+      ...p,
+      formId: randomUUID(),
+      from: '2026-12-01',
+      to: '2026-12-31',
+      weekdays: [1, 2, 3, 4, 5],
+      note: 'Dezember',
+    });
+    expect(r).toEqual({ added: 22, skipped: 1 });
+    rows = await listSubcontractHours(sql, sc);
+    expect(rows.some((x) => x.note === 'Dezember' && x.work_date === '2026-12-25')).toBe(false);
+    await expect(addSubcontractHoursRange(sql, { ...p, weekdays: [] })).rejects.toThrow(/Wochentag/);
   });
   it('Krank im Urlaub: Urlaub wird an den Kranktagen gekürzt bzw. geteilt (§ 9 BUrlG)', async () => {
     const emp = randomUUID();

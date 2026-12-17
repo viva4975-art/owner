@@ -6751,3 +6751,14 @@ Testadresse.
   auf die Plan-Kalkulation. **Tabellen und gespeicherte Budgets bleiben in der Datenbank** (`services/budget.ts` +
   Test bleiben; Löschen nur nach Rückfrage). Plan-Kalkulation: Schnellwahl laufendes Jahr, +1, +2 (Jan–Dez),
   Monatsauswahl bis 36 Monate voraus.
+- 2026-12-17: **Regiestunden für mehrere Tage auf einmal** (Ahmed: „ganzen Monat jeden Montag oder alle Tage gleich, Tag
+  auswählen und eine Uhrzeit für alles“): **Arbeitsschein** → unter den Regiestunden „+ Mehrere Tage auf einmal“
+  (`src/web/regie-bulk.tsx`): Name(n) (mehrere mit Komma), ggf. Regiestundensatz, von–bis, Wochentage (Standard Mo–Fr),
+  „Feiertage auslassen“ (Feiertage der Region des Objekts), Uhrzeit von–bis + Pause oder Stunden je Tag → legt im
+  Browser je Tag und Person eine normale Stundenzeile an (danach einzeln änder-/löschbar, Speichern wie bisher) und
+  erweitert den Zeitraum des Arbeitsscheins, falls nötig; höchstens 400 Zeilen. **NU-Bestellung → Regiestunden /
+  Stundennachweis:** Feld „bis (mehrere Tage)“ – dann erscheinen Wochentage und „Feiertage auslassen“, je passendem Tag
+  ein Eintrag (`addSubcontractHoursRange` in `subcontract-hours.ts`, feste ID aus Formular + Datum → doppelt absenden
+  legt nichts doppelt an; Tage außerhalb der Bestellung werden übersprungen und gemeldet). Statt „Std. je Person“ auch
+  Uhrzeit von–bis + Pause (über Mitternacht möglich). Test in `runde34.db.test.ts`. Browser-Tests `e2e:auftrag` und
+  `e2e:nachunternehmer` scheitern unabhängig davon (Formulare öffnen seit 02.12. im Eingabefenster) – noch anzupassen.

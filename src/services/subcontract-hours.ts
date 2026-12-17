@@ -1,5 +1,8 @@
 import type { Sql } from '../db/client.js';
+import { createHash } from 'node:crypto';
 import { BusinessError } from './errors.js';
+import { siteRegions } from './branches.js';
+import { addDays, holidayName, isoWeekday } from '../domain/time/holidays.js';
 
 /**
  * Stundennachweis zu NU-Bestellungen „je Stunde“ (Ahmed 09.10.): je Tag Anzahl Personen × Stunden je Person.
@@ -155,4 +158,70 @@ export async function hoursByMonth(
      where h.subcontract_id = any(${ids}::uuid[])
      group by 1, 2, 3`;
   return rows.map((r) => ({ ...r, amount: BigInt(r.amount) }));
+}
+
+/** Feste UUID aus Formular-ID und Datum (doppelt absenden legt nichts doppelt an). */
+function dayId(formId: string, date: string): string {
+  const h = createHash('md5').update(`${formId}:${date}`).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/**
+ * Stunden für mehrere Tage auf einmal (Ahmed 17.12.: „ganzen Monat jeden Montag oder alle Tage gleich, eine Uhrzeit
+ * für alles“): je passendem Tag im Zeitraum ein Eintrag mit denselben Angaben. Tage außerhalb der Bestellung und –
+ * wenn gewählt – Feiertage werden übersprungen.
+ */
+export async function addSubcontractHoursRange(
+  sql: Sql,
+  p: {
+    formId: string;
+    subcontractId: string;
+    from: string;
+    to: string;
+    /** 1 = Montag … 7 = Sonntag */
+    weekdays: number[];
+    skipHolidays: boolean;
+    persons: number;
+    minutesPerPerson: number;
+    note: string | null;
+    actor: string;
+    regie?: boolean;
+    siteId?: string | null;
+  },
+): Promise<{ added: number; skipped: number }> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.from) || !/^\d{4}-\d{2}-\d{2}$/.test(p.to))
+    throw new BusinessError('Bitte Zeitraum von und bis angeben');
+  if (p.to < p.from) throw new BusinessError('„Bis“ liegt vor „von“');
+  const days = new Set(p.weekdays.filter((n) => n >= 1 && n <= 7));
+  if (!days.size) throw new BusinessError('Bitte mindestens einen Wochentag wählen');
+  const [sc] = await sql<{ valid_from: string; valid_to: string | null; site_id: string | null }[]>`
+    select valid_from::text, valid_to::text, site_id from app.subcontracts where id = ${p.subcontractId}`;
+  if (!sc) throw new BusinessError('Bestellung nicht gefunden');
+  const regionSite = p.siteId ?? sc.site_id;
+  const region = regionSite ? ((await siteRegions(sql)).get(regionSite) ?? 'BY') : 'BY';
+  const dates: string[] = [];
+  let skipped = 0;
+  for (let d = p.from, i = 0; d <= p.to; d = addDays(d, 1), i++) {
+    if (i > 400) throw new BusinessError('Zeitraum höchstens ein Jahr');
+    if (!days.has(isoWeekday(d))) continue;
+    if ((p.skipHolidays && holidayName(d, region)) || d < sc.valid_from || (sc.valid_to && d > sc.valid_to)) {
+      skipped++;
+      continue;
+    }
+    dates.push(d);
+  }
+  if (!dates.length) throw new BusinessError('Im Zeitraum liegt kein passender Tag innerhalb der Bestellung');
+  for (const d of dates)
+    await addSubcontractHours(sql, {
+      id: dayId(p.formId, d),
+      subcontractId: p.subcontractId,
+      workDate: d,
+      persons: p.persons,
+      minutesPerPerson: p.minutesPerPerson,
+      note: p.note,
+      actor: p.actor,
+      regie: !!p.regie,
+      siteId: p.siteId ?? null,
+    });
+  return { added: dates.length, skipped };
 }

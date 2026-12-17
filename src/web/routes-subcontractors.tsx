@@ -11,6 +11,7 @@ import { signSession, verifySession } from '../services/employee-auth.js';
 import { ADVANCE_METHOD, deleteAdvance, listAdvances, saveAdvance } from '../services/advances.js';
 import { listIncoming } from '../services/purchasing.js';
 import { BusinessError } from '../services/errors.js';
+import { WeekdayChecks } from './regie-bulk.js';
 import { listHandovers } from '../services/handovers.js';
 import {
   WEEKDAYS,
@@ -108,6 +109,7 @@ import {
 import { listServiceTypes } from '../services/masterdata.js';
 import {
   addSubcontractHours,
+  addSubcontractHoursRange,
   deleteSubcontractHours,
   hoursOfMonth,
   listSubcontractHours,
@@ -3120,8 +3122,12 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
               >
                 <input type="hidden" name="id" value={randomUUID()} />
                 <div>
-                  <label for="h-date">Datum</label>
+                  <label for="h-date">Datum (von)</label>
                   <input id="h-date" type="date" name="work_date" value={todayBerlin()} required />
+                </div>
+                <div>
+                  <label for="h-to">bis (mehrere Tage)</label>
+                  <input id="h-to" type="date" name="date_to" />
                 </div>
                 <div>
                   <label for="h-p">Personen</label>
@@ -3137,15 +3143,33 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
                   />
                 </div>
                 <div>
-                  <label for="h-h">Std. je Person</label>
+                  <label for="h-tf">Uhrzeit von</label>
+                  <input id="h-tf" type="time" name="time_from" style="max-width:110px" />
+                </div>
+                <div>
+                  <label for="h-tt">bis</label>
+                  <input id="h-tt" type="time" name="time_to" style="max-width:110px" />
+                </div>
+                <div>
+                  <label for="h-brk">Pause (Min.)</label>
+                  <input id="h-brk" name="break" inputmode="numeric" placeholder="0" style="max-width:80px" />
+                </div>
+                <div>
+                  <label for="h-h">oder Std. je Person</label>
                   <input
                     id="h-h"
                     name="hours"
                     inputmode="decimal"
                     placeholder="2,5 oder 2:30"
-                    required
                     style="max-width:120px"
                   />
+                </div>
+                <div id="h-days" class="full" hidden style="flex-basis:100%">
+                  <label>Wochentage im Zeitraum</label>
+                  <WeekdayChecks name="weekday" idPrefix="h-wd" />
+                  <label class="check" style="margin-top:4px">
+                    <input type="checkbox" name="skip_holidays" value="1" checked /> Feiertage auslassen
+                  </label>
                 </div>
                 {sc.billing === 'stunde' ? (
                   hasRegie && (
@@ -3178,6 +3202,11 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
                 <button class="btn sm">Stunden erfassen</button>
               </form>
             )}
+            <script
+              dangerouslySetInnerHTML={{
+                __html: `(function(){var t=document.getElementById('h-to'),d=document.getElementById('h-days'),f=document.getElementById('h-date');if(!t||!d)return;function u(){d.hidden=!(t.value&&f&&t.value>f.value)}t.addEventListener('change',u);f&&f.addEventListener('change',u);u();})();`,
+              }}
+            />
             {maxMin !== null &&
               !isRecurringOrder(sc.frequency) &&
               hours.reduce((a, h) => a + (h.regie ? 0 : h.total_minutes), 0) > maxMin && (
@@ -3971,17 +4000,34 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
   app.post(`/nachunternehmer/auftraege/:id{${UUID}}/stunden`, async (c) => {
     const id = c.req.param('id');
     const b = (await c.req.parseBody()) as Record<string, string>;
-    await addSubcontractHours(sql, {
-      id: /^[0-9a-f-]{36}$/i.test(b.id ?? '') ? b.id! : randomUUID(),
+    const all = await c.req.parseBody({ all: true });
+    const weekdays = ([] as unknown[]).concat(all.weekday ?? []).map((v) => Number(v));
+    const formId = /^[0-9a-f-]{36}$/i.test(b.id ?? '') ? b.id! : randomUUID();
+    const common = {
       subcontractId: id,
-      workDate: b.work_date ?? '',
       persons: Number(b.persons),
-      minutesPerPerson: parseHours(b.hours ?? '', 'Std. je Person'),
+      minutesPerPerson: hourMinutes(b),
       regie: b.regie === '1',
       siteId: /^[0-9a-f-]{36}$/i.test(b.site_id ?? '') ? b.site_id! : null,
       note: b.note?.trim() || null,
       actor: c.get('actor'),
-    });
+    };
+    const from = b.work_date ?? '';
+    const to = b.date_to ?? '';
+    if (to && to > from) {
+      const r = await addSubcontractHoursRange(sql, {
+        ...common,
+        formId,
+        from,
+        to,
+        weekdays,
+        skipHolidays: b.skip_holidays === '1',
+      });
+      return back(c, `/nachunternehmer/auftraege/${id}#stunden`, {
+        ok: `Stunden für ${r.added} Tage erfasst${r.skipped ? ` (${r.skipped} Tage übersprungen: Feiertag oder außerhalb der Bestellung)` : ''}.`,
+      });
+    }
+    await addSubcontractHours(sql, { ...common, id: formId, workDate: from });
     return back(c, `/nachunternehmer/auftraege/${id}#stunden`, { ok: 'Stunden erfasst.' });
   });
 
@@ -4492,4 +4538,28 @@ function SubcontractTable({
       </table>
     </div>
   );
+}
+
+/** Minuten je Person aus Uhrzeit von–bis minus Pause (über Mitternacht möglich), sonst aus „Std. je Person“. */
+function hourMinutes(b: Record<string, string>): number {
+  const tf = (b.time_from ?? '').trim();
+  const tt = (b.time_to ?? '').trim();
+  if (tf || tt) {
+    const m = (t: string) => {
+      const x = /^(\d{1,2}):(\d{2})$/.exec(t);
+      if (!x) throw new BusinessError('Bitte Uhrzeit von und bis angeben');
+      return Number(x[1]) * 60 + Number(x[2]);
+    };
+    let diff = m(tt) - m(tf);
+    if (diff === 0) throw new BusinessError('Beginn und Ende sind gleich – bitte Uhrzeit prüfen');
+    if (diff < 0) diff += 1440;
+    const brk = (b.break ?? '').trim();
+    const brkMin = /^\d{1,2}:\d{2}$/.test(brk) ? m(brk) : Number(brk || 0);
+    if (!Number.isFinite(brkMin) || brkMin < 0) throw new BusinessError('Pause bitte in Minuten angeben');
+    if (brkMin >= diff) throw new BusinessError('Pause ist länger als die Arbeitszeit');
+    return diff - brkMin;
+  }
+  const h = parseHours(b.hours ?? '', 'Std. je Person');
+  if (!h) throw new BusinessError('Bitte Uhrzeit von–bis oder Stunden je Person angeben');
+  return h;
 }

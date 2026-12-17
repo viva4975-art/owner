@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { SiteOptions } from './site-options.js';
 import type { Child, FC } from 'hono/jsx';
 import { todayBerlin } from '../domain/invoice/calc.js';
+import { holidaysAround, RegieBulkPanel, REGIE_BULK_JS } from './regie-bulk.js';
+import { siteRegions } from '../services/branches.js';
 import { unitLabel } from '../domain/invoice/types.js';
 import { parseQuantity } from '../domain/money/money.js';
 import { BusinessError } from '../services/errors.js';
@@ -1645,6 +1647,7 @@ export function registerOrderRoutes({ app, deps, page, back, shells }: Ctx) {
     const customers =
       !siteId && !scope ? (await listCustomers(sql)).filter((k) => !k.is_internal && k.active) : [];
     const staff = w ? await activeStaff() : [];
+    const holidayList = holidaysAround(siteId ? ((await siteRegions(sql)).get(siteId) ?? 'BY') : 'BY');
     return page(
       c,
       w ? `Arbeitsschein ${w.number}` : 'Neuer Arbeitsschein',
@@ -1867,6 +1870,9 @@ export function registerOrderRoutes({ app, deps, page, back, shells }: Ctx) {
                 <button type="button" class="btn sm sec" id="wr-regie-add">
                   + Person
                 </button>
+                <button type="button" class="btn sm sec" id="wb-open">
+                  + Mehrere Tage auf einmal
+                </button>
                 <span class="small mut">
                   Uhrzeit von–bis und Pause sind freiwillig – dann werden die Stunden ausgerechnet, sonst nur
                   Stunden eintragen. Angehakte Mitarbeiter werden als Zeile übernommen, Stunden aus
@@ -1878,6 +1884,7 @@ export function registerOrderRoutes({ app, deps, page, back, shells }: Ctx) {
                       : 'Am Objekt ist noch kein Regiestundensatz hinterlegt (Leistungen & Preise → Regiestundensätze).'}
                 </span>
               </div>
+              <RegieBulkPanel rates={regieRates} showPrices={showPrices} holidays={holidayList} />
               <div class="grid">
                 <div>
                   <label for="materials">Material</label>
@@ -1902,6 +1909,7 @@ export function registerOrderRoutes({ app, deps, page, back, shells }: Ctx) {
                 </button>
               </div>
               <script dangerouslySetInnerHTML={{ __html: WR_LINES_JS }} />
+              <script dangerouslySetInnerHTML={{ __html: REGIE_BULK_JS }} />
             </form>
             <div>
               {w && (

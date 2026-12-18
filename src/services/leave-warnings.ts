@@ -74,5 +74,5 @@ export async function ackLeaveWarning(sql: Sql, employeeId: string, year: number
 
 export const warningText = (w: LeaveWarning) =>
   w.entitlement === 0 && w.rest === 0
-    ? `${w.name}: kein Urlaubsanspruch hinterlegt (${w.year})`
+    ? `${w.name}: Urlaubsanspruch ${w.year} = 0 Tage (nur volle Beschäftigungsmonate zählen, z. B. Eintritt im laufenden Monat)`
     : `${w.name}: ${w.rest < 0 ? `${String(w.rest).replace('.', ',')} Tage Urlaub (überzogen)` : 'kein Urlaub mehr'} (${w.year})`;

@@ -625,7 +625,10 @@ export function createApp(deps: Deps) {
           string,
         ][];
         const ref = c.req.header('referer');
-        const backTo = ref ? new URL(ref).pathname + new URL(ref).search : '/';
+        // nach einer Rückfrage ist der Referer die Rückfrage selbst → ursprüngliche Formularseite mitführen
+        const prev = typeof body._formref === 'string' && body._formref.startsWith('/') ? body._formref : '';
+        const refPath = ref ? new URL(ref).pathname + new URL(ref).search : '';
+        const backTo = prev || (refPath && new URL(ref!).pathname !== c.req.path ? refPath : '') || '/';
         const lines = overlap ? err.message.split(' – ').slice(1).join(' – ').split(' · ') : [];
         // Person und Zeitraum nennen (Prüfdurchgang 02.12.)
         const fv = (k: string) => fields.find(([n]) => n === k)?.[1] ?? '';
@@ -651,7 +654,7 @@ export function createApp(deps: Deps) {
                 nav=""
                 env={env.APP_ENV}
               >
-                <div class="card" style="max-width:680px;border-left:4px solid var(--err)">
+                <div class="card" data-dlg-stay style="max-width:680px;border-left:4px solid var(--err)">
                   {overlap ? (
                     <>
                       <h2 style="margin-top:0">Trotzdem genehmigen / eintragen?</h2>
@@ -696,8 +699,19 @@ export function createApp(deps: Deps) {
                       <input type="hidden" name={k} value={v} />
                     ))}
                     <input type="hidden" name={flag} value="1" />
+                    {!fields.some(([k]) => k === '_formref') && (
+                      <input type="hidden" name="_formref" value={backTo} />
+                    )}
                     <div class="actions">
                       <button class="btn">Ja, trotzdem</button>
+                      {!overlap &&
+                        fv('kind') === 'urlaub' &&
+                        fv('half_day') !== '1' &&
+                        /^\/(urlaub|personal\/[0-9a-f-]{36}\/abwesenheiten)$/.test(c.req.path) && (
+                          <button class="btn sec" name="rest_unbezahlt" value="1" formnovalidate>
+                            Nur Resturlaub als Urlaub, Rest unbezahlt
+                          </button>
+                        )}
                       <a class="btn sec" href={backTo}>
                         Abbrechen
                       </a>
@@ -717,12 +731,19 @@ export function createApp(deps: Deps) {
       // Zurück auf die Seite, von der das Formular kam (inkl. Parameter). Eingaben stellt das
       // Browser-Skript aus dem Tab-Speicher wieder her.
       const ref = c.req.header('referer');
-      const target = ref
+      let target = ref
         ? (() => {
             const u = new URL(ref);
             return u.pathname + u.search;
           })()
         : '/';
+      // Formular kam von einer Rückfrage-Seite (gleiche Adresse wie das Ziel) → zurück zur ursprünglichen Formularseite
+      if (c.req.method === 'POST' && ref && new URL(ref).pathname === c.req.path)
+        return (async () => {
+          const body = (await c.req.parseBody().catch(() => ({}))) as Record<string, unknown>;
+          if (typeof body._formref === 'string' && /^\/[^/]/.test(body._formref)) target = body._formref;
+          return back(c, target, { fehler: err.message });
+        })();
       return back(c, target, { fehler: err.message });
     }
     console.error(err);

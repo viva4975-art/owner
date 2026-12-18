@@ -495,6 +495,81 @@ export async function requestAbsence(
   for (const v of changed) await applyAbsenceHours(sql, v);
 }
 
+/**
+ * Urlaub nur bis zum Resturlaub, Rest automatisch „Unbezahlt frei“ (Ahmed 18.12.). Tag für Tag: solange der Resturlaub
+ * des Jahres reicht Urlaub, danach unbezahlt (je Jahr; im neuen Jahr gilt der neue Anspruch). Tage ohne Arbeit
+ * (Wochenende, Feiertag) gehören zum vorigen Abschnitt. Erste Abwesenheit bekommt `p.id`, weitere feste IDs daraus.
+ */
+export async function requestVacationUpToLeave(
+  sql: Sql,
+  p: Parameters<typeof requestAbsence>[1],
+): Promise<{ kind: AbsenceKind; start: string; end: string; days: number }[]> {
+  if (p.kind !== 'urlaub' || p.halfDay) {
+    await requestAbsence(sql, p);
+    return [];
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.start) || !/^\d{4}-\d{2}-\d{2}$/.test(p.end) || p.end < p.start)
+    throw new BusinessError('Zeitraum ungültig', 'bad_range');
+  if (addDays(p.start, 400) < p.end)
+    throw new BusinessError('Zeitraum zu lang (höchstens 400 Tage)', 'bad_range');
+  const pieceId = (i: number) => (i === 0 ? p.id : uuidOf(`abs-rest:${p.id}:${i}`));
+  const [dup] = await sql`select 1 from app.absences where id = ${p.id}`;
+  if (dup) return [];
+  const wd = p.hours?.days ?? null;
+  const rest = new Map<number, number>();
+  const used = new Map<number, number>();
+  const cum = new Map<number, number>();
+  const pieces: { kind: AbsenceKind; start: string; end: string; days: number }[] = [];
+  const exhausted = new Set<number>();
+  for (let d = p.start; d <= p.end; d = addDays(d, 1)) {
+    const y = Number(d.slice(0, 4));
+    if (!rest.has(y)) rest.set(y, (await leaveBalance(sql, p.employeeId, y)).rest);
+    const yStart = p.start > `${y}-01-01` ? p.start : `${y}-01-01`;
+    const total = await leaveDaysOf(sql, p.employeeId, yStart, d, false, wd);
+    const cost = total - (cum.get(y) ?? 0);
+    cum.set(y, total);
+    let kind: AbsenceKind;
+    if (cost <= 0) kind = pieces.at(-1)?.kind ?? ((rest.get(y) ?? 0) > 0 ? 'urlaub' : 'unbezahlt');
+    else if (!exhausted.has(y) && (used.get(y) ?? 0) + cost <= (rest.get(y) ?? 0)) {
+      kind = 'urlaub';
+      used.set(y, (used.get(y) ?? 0) + cost);
+    } else {
+      exhausted.add(y);
+      kind = 'unbezahlt';
+    }
+    const last = pieces.at(-1);
+    if (last && last.kind === kind) {
+      last.end = d;
+      last.days += Math.max(0, cost);
+    } else pieces.push({ kind, start: d, end: d, days: Math.max(0, cost) });
+  }
+  // Urlaubs-Abschnitt ohne Arbeitstag (z. B. nur Wochenende vor dem unbezahlten Teil) → unbezahlt, zusammenfassen
+  for (const x of pieces) if (x.kind === 'urlaub' && x.days === 0) x.kind = 'unbezahlt';
+  for (let i = pieces.length - 1; i > 0; i--)
+    if (pieces[i]!.kind === pieces[i - 1]!.kind) {
+      pieces[i - 1]!.end = pieces[i]!.end;
+      pieces[i - 1]!.days += pieces[i]!.days;
+      pieces.splice(i, 1);
+    }
+  if (p.approved && !p.allowOverlap)
+    await assertLeaveOverlap(sql, { employeeId: p.employeeId, kind: 'urlaub', start: p.start, end: p.end });
+  for (const [i, x] of pieces.entries())
+    await requestAbsence(sql, {
+      ...p,
+      id: pieceId(i),
+      kind: x.kind,
+      start: x.start,
+      end: x.end,
+      allowNoLeave: false,
+      allowOverlap: true,
+      note:
+        x.kind === 'unbezahlt'
+          ? [p.note, 'Rest ohne Urlaubsanspruch (unbezahlt)'].filter(Boolean).join(' · ')
+          : p.note,
+    });
+  return pieces;
+}
+
 function checkHours(h: { weeklyMinutes: number; days: number } | null | undefined) {
   if (!h) return;
   if (!Number.isInteger(h.weeklyMinutes) || h.weeklyMinutes < 1 || h.weeklyMinutes > 4800)

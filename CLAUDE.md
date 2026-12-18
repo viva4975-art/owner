@@ -6792,3 +6792,15 @@ Testadresse.
   „+ Abwesenheit eintragen“ in der Kalenderleiste führte auf die Liste „Offene Anträge“ statt ins Eingabefenster. Entfernt;
   oben steht auf allen Urlaub-Seiten „+ Abwesenheit erstellen“ (öffnet das Fenster). Nach dem Speichern geht es zurück
   auf genau die Ansicht, von der aus geöffnet wurde (inkl. Woche/Monat/Filter, vorher ohne Filter).
+- 2026-12-18: **Urlaub nur bis zum Anspruch, Rest unbezahlt + Rückfrage im Fenster** (Ahmed): Abwesenheit erstellen →
+  bei Art Urlaub Häkchen „Urlaub nur so weit, wie Anspruch besteht – den Rest automatisch als „Unbezahlt frei“
+  eintragen“; auch als Knopf „Nur Resturlaub als Urlaub, Rest unbezahlt“ auf der Rückfrage „Wirklich Urlaub
+  eintragen?“. `requestVacationUpToLeave` (absences.ts): Tag für Tag Urlaub, solange der Resturlaub des Jahres reicht,
+  danach unbezahlt (je Jahr neu), Wochenenden/Feiertage zum vorigen Abschnitt, erste Abwesenheit = Formular-ID, weitere
+  feste IDs (`abs-rest:`) → doppelt absenden legt nichts doppelt an; Meldung nennt die Abschnitte. Nicht bei halben
+  Tagen. **Fund:** Rückfragen (kein Urlaub mehr, zu viele gleichzeitig abwesend) erschienen im Eingabefenster nicht –
+  das Fenster schloss sich und die Seite sprang auf die Liste, eingetragen wurde nichts. Jetzt bleibt das Fenster
+  offen (`data-dlg-stay`), und ein Fehler nach der Rückfrage führt zurück ins Formular (`_formref`). Hinweis „kein
+  Urlaubsanspruch hinterlegt“ heißt jetzt „Urlaubsanspruch = 0 Tage (nur volle Beschäftigungsmonate zählen)“.
+  **Rechtlich:** unbezahlte Freistellung nur mit Vereinbarung; > 1 Monat ohne Entgelt → SV-Abmeldung
+  (§ 7 Abs. 3 SGB IV). Test `leave-split.db.test.ts`.

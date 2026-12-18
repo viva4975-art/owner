@@ -2052,7 +2052,8 @@ ov=document.createElement('div');ov.className='vdlg-ov';var su=new URL(href,loca
 fr=ov.querySelector('iframe');ov.querySelector('.vdlg-x').onclick=function(){close()};
 ov.addEventListener('mousedown',function(e){if(e.target===ov)close()});
 fr.addEventListener('load',function(){loads++;var w,u;try{w=fr.contentWindow;u=new URL(w.location.href)}catch(e){return}
-if(!want(u)){close(u.href);return}
+var stay=false;try{stay=!!w.document.querySelector('[data-dlg-stay]')}catch(e){}
+if(!want(u)&&!stay){close(u.href);return}
 try{var d=w.document;ov.querySelector('.vdlg').classList.remove('loading');var h=d.querySelector('.pagehead h1,h1');if(h)ov.querySelector('.vdlg').setAttribute('aria-label',h.textContent);
 d.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
 d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a');if(!a)return;

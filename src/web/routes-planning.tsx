@@ -29,6 +29,7 @@ import {
   listLeaveExtra,
   listLeavePayouts,
   requestAbsence,
+  requestVacationUpToLeave,
   plannedAtSites,
   applicationDate,
 } from '../services/absences.js';
@@ -600,6 +601,15 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
           <label class="chk" style="margin-top:10px">
             <input type="checkbox" id="half_day" name="half_day" value="1" /> halber Tag
           </label>
+          <label class="chk" id="rest-unbezahlt" style="margin-top:6px">
+            <input type="checkbox" name="rest_unbezahlt" value="1" /> Urlaub nur so weit, wie Anspruch besteht
+            – den Rest automatisch als „Unbezahlt frei“ eintragen
+          </label>
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `(function(){var f=document.currentScript.closest('form'),l=f.querySelector('#rest-unbezahlt');function u(){var k=f.querySelector('[name=kind]:checked');var on=!!k&&k.value==='urlaub';l.style.display=on?'':'none';if(!on)l.querySelector('input').checked=false}f.addEventListener('change',function(e){if(e.target.name==='kind')u()});u()})();`,
+            }}
+          />
         </div>
       </section>
       <section>
@@ -1506,7 +1516,8 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
     await assertOlEmployee(c, employeeId);
     const kind = String(b.kind) as AbsenceKind;
     if (!(kind in ABSENCE_LABEL)) throw new BusinessError('Art ungültig');
-    await requestAbsence(sql, {
+    const upToLeave = b.rest_unbezahlt === '1' && kind === 'urlaub' && b.half_day !== '1';
+    const pieces = await (upToLeave ? requestVacationUpToLeave : requestAbsence)(sql, {
       id: typeof b.id === 'string' && /^[0-9a-f-]{36}$/.test(b.id) ? b.id : randomUUID(),
       employeeId,
       kind,
@@ -1524,9 +1535,22 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
       siteId: hrs.siteId,
       holidayLfz: b.holiday_lfz_f === '1' ? b.holiday_lfz === '1' : true,
     });
+    const de = (d: string) => d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4);
+    const split =
+      upToLeave && Array.isArray(pieces) && pieces.length
+        ? 'Eingetragen: ' +
+          pieces
+            .map(
+              (x) =>
+                `${x.kind === 'urlaub' ? 'Urlaub' : 'Unbezahlt frei'} ${de(x.start)}–${de(x.end)} (${String(x.days).replace('.', ',')} ${x.days === 1 ? 'Tag' : 'Tage'})`,
+            )
+            .join(', ') +
+          (pieces.every((x) => x.kind === 'urlaub') ? ' – Resturlaub reicht für den ganzen Zeitraum.' : '.')
+        : '';
     return back(c, redirect(employeeId), {
-      ok:
-        b.replace_vacation === '1' && kind === 'krank'
+      ok: split
+        ? split
+        : b.replace_vacation === '1' && kind === 'krank'
           ? 'Krankheit erfasst – Urlaub an diesen Tagen gekürzt (Urlaubstage wieder gutgeschrieben).'
           : 'Abwesenheit erfasst.',
     });

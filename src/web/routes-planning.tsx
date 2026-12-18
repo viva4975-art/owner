@@ -812,7 +812,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
       'disposition',
       <>
         <PageHead title="Urlaub & Abwesenheiten">
-          <NewAbsenceBtn back={c.req.path} />
+          <NewAbsenceBtn back={c.req.path + (new URL(c.req.url).search || '')} />
         </PageHead>
         <Tabs tabs={tabs} active={active} />
         {body}
@@ -1147,9 +1147,6 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
             </span>
           </div>
           <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
-            <a class="btn sm" href="/urlaub">
-              + Abwesenheit eintragen
-            </a>
             <a class="btn sec sm" href={`/urlaub/kalender.pdf?${qsOf(d)}`} target="_blank">
               PDF
             </a>

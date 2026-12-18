@@ -6788,3 +6788,7 @@ Testadresse.
   Bei Urlaub und Krankheit ist der Feiertag geschuldet (§ 2 EFZG, § 3 Abs. 2 BUrlG, § 4 Abs. 2 EFZG); bei unbezahlter
   Freistellung über den Feiertag hinweg besteht in der Regel kein Anspruch (BAG – Arbeit fiele nicht allein wegen des
   Feiertags aus), die Zahlung ist dann freiwillig – bei Bedarf Häkchen abwählen. Test `payroll-holiday-absence.db.test.ts`.
+- 2026-12-18: **Fund „Abwesenheit eintragen“ im Kalender** (Ahmed: „komme in den Abwesenheitskalender“): Der Knopf
+  „+ Abwesenheit eintragen“ in der Kalenderleiste führte auf die Liste „Offene Anträge“ statt ins Eingabefenster. Entfernt;
+  oben steht auf allen Urlaub-Seiten „+ Abwesenheit erstellen“ (öffnet das Fenster). Nach dem Speichern geht es zurück
+  auf genau die Ansicht, von der aus geöffnet wurde (inkl. Woche/Monat/Filter, vorher ohne Filter).

@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
 import type { Child, FC } from 'hono/jsx';
 import { todayBerlin } from '../domain/invoice/calc.js';
-import { addDays, holidayName, isoWeekday } from '../domain/time/holidays.js';
+import { addDays, holidayName, isoWeekday, mondayOf } from '../domain/time/holidays.js';
 import {
   type AbsenceKind,
   type AbsenceRow,
@@ -940,17 +940,24 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
 
   /** Urlaubskalender-Daten (Monat, Filter Art/Suche/nur mit Abwesenheit) – auch für PDF/CSV. */
   const calendarData = async (c: Context<AppEnv>) => {
-    const month = isMonth(c.req.query('monat')) ? c.req.query('monat')! : todayBerlin().slice(0, 7);
+    // Wochenansicht (Ahmed 18.12.): ?woche=JJJJ-MM-TT → Mo–So dieser Woche
+    const wq = c.req.query('woche') ?? '';
+    const week = /^\d{4}-\d{2}-\d{2}$/.test(wq) ? mondayOf(wq) : '';
+    const month = week
+      ? week.slice(0, 7)
+      : isMonth(c.req.query('monat'))
+        ? c.req.query('monat')!
+        : todayBerlin().slice(0, 7);
     const kind = (c.req.query('art') ?? '') as AbsenceKind | '';
     const q = (c.req.query('q') ?? '').trim().toLowerCase();
     // Standard: nur Personen mit Abwesenheit im Monat (bei 200+ Mitarbeitenden sonst eine leere Liste)
     const onlyAbsent = c.req.query('alle') !== '1' || c.req.query('nur') === '1';
     const withRequested = c.req.query('beantragt') !== '0';
-    const from = `${month}-01`;
-    const to = addDays(`${addDays(from, 32).slice(0, 7)}-01`, -1);
+    const from = week || `${month}-01`;
+    const to = week ? addDays(week, 6) : addDays(`${addDays(from, 32).slice(0, 7)}-01`, -1);
     // Aktueller Monat: Anzeige bis Ende des Folgemonats, Start beim heutigen Tag (frühere Tage nach links scrollen)
     const viewTo =
-      month === todayBerlin().slice(0, 7) ? addDays(`${addDays(to, 32).slice(0, 7)}-01`, -1) : to;
+      !week && month === todayBerlin().slice(0, 7) ? addDays(`${addDays(to, 32).slice(0, 7)}-01`, -1) : to;
     // Filter Kunde/Objekt (Ahmed 24.11.): nur Leute, die im Zeitraum dort eingeplant sind, + Engpass-Zeile je Objekt
     const olSites = c.get('sites');
     const siteList = (
@@ -1020,12 +1027,15 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
       }
       return t;
     };
-    const label = new Date(`${from}T12:00:00Z`).toLocaleDateString('de-DE', {
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
-    });
+    const label = week
+      ? `KW ${isoWeekOf(week).week} · ${dateDe(week).slice(0, 6)}–${dateDe(to)}`
+      : new Date(`${from}T12:00:00Z`).toLocaleDateString('de-DE', {
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC',
+        });
     return {
+      week,
       month,
       kind,
       q,
@@ -1049,8 +1059,14 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
       maxAbsent,
     };
   };
-  const qsOf = (d: Awaited<ReturnType<typeof calendarData>>, monat = d.month) => {
-    const p = new URLSearchParams({ monat });
+  const qsOf = (
+    d: Awaited<ReturnType<typeof calendarData>>,
+    monat: string | null = d.week ? null : d.month,
+    woche: string | null = monat ? null : d.week,
+  ) => {
+    const p = new URLSearchParams();
+    if (woche) p.set('woche', woche);
+    else p.set('monat', monat ?? d.month);
     if (d.kind) p.set('art', d.kind);
     if (d.q) p.set('q', d.q);
     if (!d.onlyAbsent) p.set('alle', '1');
@@ -1064,9 +1080,12 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
   app.get('/urlaub/kalender', async (c) => {
     const d = await calendarData(c);
     const { from, viewTo, viewDays, emps, cell, off, totals } = d;
-    const prev = addDays(from, -1).slice(0, 7);
-    const next = addDays(d.to, 1).slice(0, 7);
     const today = todayBerlin();
+    const thisWeek = mondayOf(today);
+    const nextWeek = addDays(thisWeek, 7);
+    const prevQs = d.week ? qsOf(d, null, addDays(d.week, -7)) : qsOf(d, addDays(from, -1).slice(0, 7));
+    const nextQs = d.week ? qsOf(d, null, addDays(d.week, 7)) : qsOf(d, addDays(d.to, 1).slice(0, 7));
+    const per = d.week ? 'in der Woche' : 'im Monat';
     const open = d.abs.filter((a) => a.status === 'beantragt').length;
     const sum = (k: AbsenceKind[]) =>
       emps.reduce((s, e) => s + k.reduce((x, kk) => x + (totals(e.id)[kk] ?? 0), 0), 0);
@@ -1081,18 +1100,35 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
       <>
         <div class="uk-bar">
           <div class="uk-nav">
-            <a class="btn sec sm" href={`/urlaub/kalender?${qsOf(d, prev)}`} aria-label="Vormonat">
+            <a
+              class="btn sec sm"
+              href={`/urlaub/kalender?${prevQs}`}
+              aria-label={d.week ? 'Vorwoche' : 'Vormonat'}
+            >
               ←
             </a>
             <b>{d.label}</b>
-            <a class="btn sec sm" href={`/urlaub/kalender?${qsOf(d, next)}`} aria-label="Folgemonat">
+            <a
+              class="btn sec sm"
+              href={`/urlaub/kalender?${nextQs}`}
+              aria-label={d.week ? 'Folgewoche' : 'Folgemonat'}
+            >
               →
             </a>
-            {d.month !== today.slice(0, 7) && (
-              <a class="btn sec sm" href={`/urlaub/kalender?${qsOf(d, today.slice(0, 7))}`}>
-                Heute
+            <span class="seg uk-range">
+              <a class={d.week === thisWeek ? 'on' : ''} href={`/urlaub/kalender?${qsOf(d, null, thisWeek)}`}>
+                Diese Woche
               </a>
-            )}
+              <a class={d.week === nextWeek ? 'on' : ''} href={`/urlaub/kalender?${qsOf(d, null, nextWeek)}`}>
+                Nächste Woche
+              </a>
+              <a
+                class={!d.week && d.month === today.slice(0, 7) ? 'on' : ''}
+                href={`/urlaub/kalender?${qsOf(d, today.slice(0, 7))}`}
+              >
+                Monat
+              </a>
+            </span>
           </div>
           <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
             <a class="btn sm" href="/urlaub">
@@ -1112,11 +1148,11 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
             <b>{absentToday}</b>
           </div>
           <div>
-            <span>Urlaubstage im Monat</span>
+            <span>Urlaubstage {per}</span>
             <b>{fmtDays(sum(['urlaub'])) || '0'}</b>
           </div>
           <div>
-            <span>Krankheitstage im Monat</span>
+            <span>Krankheitstage {per}</span>
             <b>{fmtDays(sum(['krank', 'kind_krank'])) || '0'}</b>
           </div>
           <div>
@@ -1125,7 +1161,11 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
           </div>
         </div>
         <form method="get" class="uk-filter">
-          <input type="hidden" name="monat" value={d.month} />
+          {d.week ? (
+            <input type="hidden" name="woche" value={d.week} />
+          ) : (
+            <input type="hidden" name="monat" value={d.month} />
+          )}
           <input name="q" value={d.q} placeholder="Name oder Pers.-Nr." aria-label="Suche" />
           <select name="kunde" onchange="this.form.objekt.value='';this.form.submit()" aria-label="Kunde">
             <option value="">Alle Kunden</option>
@@ -1191,7 +1231,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
             <div class="empty">
               {d.abs.length === 0 ? (
                 <>
-                  Im {d.label} sind keine Abwesenheiten erfasst.
+                  {d.week ? `In ${d.label}` : `Im ${d.label}`} sind keine Abwesenheiten erfasst.
                   <div class="small mut" style="margin-top:6px">
                     Aus Fortytools kommen nur die Summen (Urlaubskonten, Krankheitstage) – einzelne Tage erst,
                     wenn sie hier oder in der Handy-App eingetragen werden.{' '}
@@ -1228,10 +1268,10 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
                         {x.slice(8) === '01' && x !== from ? `.${Number(x.slice(5, 7))}.` : ''}
                       </th>
                     ))}
-                    <th class="r" title="Urlaubstage im Monat">
+                    <th class="r" title={`Urlaubstage ${per}`}>
                       U
                     </th>
-                    <th class="r" title="Krankheitstage im Monat">
+                    <th class="r" title={`Krankheitstage ${per}`}>
                       K
                     </th>
                   </tr>
@@ -1370,7 +1410,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
     return new Response(`\uFEFF${lines.join('\r\n')}\r\n`, {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="urlaubskalender-${d.month}.csv"`,
+        'Content-Disposition': `attachment; filename="urlaubskalender-${d.week ? `KW${isoWeekOf(d.week).week}-${d.week.slice(0, 4)}` : d.month}.csv"`,
       },
     });
   });

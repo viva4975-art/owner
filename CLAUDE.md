@@ -6772,3 +6772,7 @@ Testadresse.
   sich jetzt ankreuzen → „Markierte als bezahlt“ = verrechnet (Hinweis unter dem Betrag). Eigene Rechnungen: Buchung
   „Verrechnung“ mit Minusbetrag, Rechnungen vor der Umstellung: als erledigt markiert; nur der volle Betrag, feste ID,
   Protokoll `credit_settled` (`settleCredit` in `payments.ts`). Test `credit-settle.db.test.ts`.
+- 2026-12-18: **Urlaubskalender je Woche** (Ahmed: „nur diese oder nächste Woche sehen“): Urlaub & Abwesenheiten →
+  Kalender oben Umschalter **Diese Woche · Nächste Woche · Monat** (`?woche=JJJJ-MM-TT` = Mo–So der Woche, ← → blättern
+  dann wochenweise, Titel „KW 52 · 21.12.–27.12.2026“). Filter (Kunde, Objekt, Art, Suche …), Engpass-Zeile je Objekt,
+  Kennzahlen („… in der Woche“), PDF und CSV gelten für die gewählte Woche. Ohne `woche` wie bisher je Monat.

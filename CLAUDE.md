@@ -6776,3 +6776,15 @@ Testadresse.
   Kalender oben Umschalter **Diese Woche · Nächste Woche · Monat** (`?woche=JJJJ-MM-TT` = Mo–So der Woche, ← → blättern
   dann wochenweise, Titel „KW 52 · 21.12.–27.12.2026“). Filter (Kunde, Objekt, Art, Suche …), Engpass-Zeile je Objekt,
   Kennzahlen („… in der Woche“), PDF und CSV gelten für die gewählte Woche. Ohne `woche` wie bisher je Monat.
+- 2026-12-18: **Feiertag in Urlaub/unbezahlt frei = Feiertagslohn** (Ahmed): Liegt ein Feiertag in einer genehmigten
+  Abwesenheit (Urlaub, unbezahlt frei, krank, sonstiges), zählt er als Lohnart „Feiertag (Entgeltfortzahlung)“ – nach
+  dem Einsatzplan der abwesenden Person (auch bei eingetragener Vertretung/Ausfall), bei „Stunden ohne Einsatz“
+  Wochenstunden ÷ Tage (Mo, Di … der Reihe nach), ohne Plan Wochenstunden ÷ 5 (Mo–Fr); halber Tag = Hälfte
+  (`payrollMonth`, wirkt auf Stundenliste & Lohnarten, Lohnexport, Nach-/Plan-Kalkulation). Vorher bekam der Tag gar
+  nichts (Abwesenheitsstunden lassen Feiertage aus, Feiertagslohn ließ Abwesenheitstage aus). Einsätze „auch an Sonn-
+  und Feiertagen“ bleiben Abwesenheitstag (Urlaub/unbezahlt wie bisher). Häkchen an der Abwesenheit (Erfassen/Ändern)
+  „Feiertage im Zeitraum als Feiertag bezahlen“, Standard an, abwählbar → Feiertag nicht bezahlt
+  (`absences.holiday_lfz`, Migration `20270231000001`). Urlaubstage zählen Feiertage weiterhin nicht. **Rechtlich:**
+  Bei Urlaub und Krankheit ist der Feiertag geschuldet (§ 2 EFZG, § 3 Abs. 2 BUrlG, § 4 Abs. 2 EFZG); bei unbezahlter
+  Freistellung über den Feiertag hinweg besteht in der Regel kein Anspruch (BAG – Arbeit fiele nicht allein wegen des
+  Feiertags aus), die Zahlung ist dann freiwillig – bei Bedarf Häkchen abwählen. Test `payroll-holiday-absence.db.test.ts`.

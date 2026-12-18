@@ -353,6 +353,87 @@ export async function payrollMonth(
   }
   for (const h of absHours)
     if (!h.shift_plan_id) planBase.set(h.employee_id, (planBase.get(h.employee_id) ?? 0) + h.minutes);
+  // Feiertag in einer Abwesenheit (Urlaub, unbezahlt frei, krank …) = Feiertagslohn (Ahmed 18.12.): Der Feiertag ist kein
+  // Urlaubs-/Abwesenheitstag (Stunden ohne Feiertage), bezahlt wird er als Entgeltfortzahlung – nach dem Einsatzplan der
+  // abwesenden Person (auch wenn eine Vertretung eingetragen ist), bei „Stunden ohne Einsatz“ Wochenstunden ÷ Tage, ohne
+  // Plan Wochenstunden ÷ 5 (Mo–Fr). Einsätze „auch an Sonn- und Feiertagen“ haben keinen Feiertag – dort zählt der Tag
+  // als Abwesenheit. Je Abwesenheit abwählbar (holiday_lfz).
+  const absHol = (
+    await sql<
+      {
+        id: string;
+        employee_id: string;
+        start_date: string;
+        end_date: string;
+        half_day: boolean;
+        hours_weekly_minutes: number | null;
+        hours_days: string | null;
+        site_id: string | null;
+        weekly_hours: string | null;
+      }[]
+    >`
+      select a.id, a.employee_id, a.start_date::text, a.end_date::text, a.half_day, a.hours_weekly_minutes,
+             a.hours_days::text, a.site_id, e.weekly_hours::text
+        from app.absences a join app.employees e on e.id = a.employee_id
+       where a.status = 'genehmigt' and a.holiday_lfz and a.start_date <= ${to} and a.end_date >= ${from}
+         and ${employeeId ? sql`a.employee_id = ${employeeId}` : sql`true`}`
+  ).filter((a) => {
+    for (
+      let d = a.start_date < from ? from : a.start_date;
+      d <= (a.end_date > to ? to : a.end_date);
+      d = addDays(d, 1)
+    )
+      if (holidayName(d)) return true;
+    return false;
+  });
+  if (absHol.length) {
+    const before = new Set(lfzDays);
+    const orig = await plannedShifts(sql, {
+      from,
+      to,
+      originalAssignee: true,
+      ...(employeeId ? { employeeId } : {}),
+    });
+    for (const a of absHol) {
+      const s0 = a.start_date < from ? from : a.start_date;
+      const e0 = a.end_date > to ? to : a.end_date;
+      const half = (m: number) => (a.half_day ? Math.round(m / 2) : m);
+      const pay = (date: string, site: string | null, min: number) => {
+        const key = `${a.employee_id}|${date}`;
+        if (min <= 0 || before.has(key)) return;
+        holidayPay.set(a.employee_id, (holidayPay.get(a.employee_id) ?? 0) + min);
+        addSite(holidaySite, a.employee_id, site, min);
+        lfzDays.add(key);
+      };
+      const wkMin = Number(a.hours_weekly_minutes ?? 0);
+      const wkDays = Number(a.hours_days ?? 0);
+      const region = a.site_id ? regions.get(a.site_id) : undefined;
+      if (wkMin > 0 && wkDays > 0) {
+        const full = Math.floor(wkDays);
+        const halfWd = wkDays - full >= 0.5 ? full + 1 : 0;
+        const perDay = Math.round(wkMin / wkDays);
+        for (let d = s0; d <= e0; d = addDays(d, 1)) {
+          if (!holidayName(d, region)) continue;
+          const wd = isoWeekday(d);
+          if (wd <= full) pay(d, a.site_id, half(perDay));
+          else if (wd === halfWd) pay(d, a.site_id, half(Math.round(perDay / 2)));
+        }
+        continue;
+      }
+      const mine = orig.filter(
+        (x) => x.plan.employee_id === a.employee_id && x.date >= s0 && x.date <= e0 && x.minutes > 0,
+      );
+      if (mine.length) {
+        for (const x of mine) if (x.holiday) pay(x.date, x.plan.site_id, half(x.minutes));
+        continue;
+      }
+      if (Number(a.weekly_hours) > 0) {
+        const perDay = Math.round((Number(a.weekly_hours) * 60) / 5);
+        for (let d = s0; d <= e0; d = addDays(d, 1))
+          if (isoWeekday(d) <= 5 && holidayName(d, region)) pay(d, a.site_id, half(perDay));
+      }
+    }
+  }
   // Abwesenheitsminuten je Einsatz und Tag (für halbe Tage in der Vorab-Abrechnung)
   const absOnShift = new Map<string, number>();
   for (const h of absHours)

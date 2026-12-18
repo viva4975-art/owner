@@ -52,6 +52,7 @@ export interface Absence {
   hours_days?: string | number | null;
   /** Objekt/Kostenstelle für Stunden ohne Einsatz */
   site_id?: string | null;
+  holiday_lfz?: boolean;
 }
 export type AbsenceRow = Absence & { employee_name: string; personnel_no: string; days: number };
 
@@ -399,6 +400,8 @@ export async function requestAbsence(
     hours?: { weeklyMinutes: number; days: number } | null;
     /** Objekt/Kostenstelle für Stunden ohne Einsatz */
     siteId?: string | null;
+    /** Feiertage im Zeitraum als Feiertagslohn bezahlen (Standard ja) */
+    holidayLfz?: boolean;
   },
 ) {
   checkAppliedOn(p.appliedOn);
@@ -478,10 +481,11 @@ export async function requestAbsence(
       );
     await tx`
       insert into app.absences (id, employee_id, kind, start_date, end_date, half_day, status, note, requested_by,
-                                decided_by, decided_at, auto_school, applied_on, hours_weekly_minutes, hours_days, site_id)
+                                decided_by, decided_at, auto_school, applied_on, hours_weekly_minutes, hours_days, site_id, holiday_lfz)
       values (${p.id}, ${p.employeeId}, ${p.kind}, ${p.start}, ${p.end}, ${p.halfDay}, ${p.approved ? 'genehmigt' : 'beantragt'},
               ${p.note}, ${p.actor}, ${p.approved ? p.actor : null}, ${p.approved ? tx`now()` : null}, ${p.autoSchool ?? false},
-              ${p.appliedOn || null}, ${p.hours?.weeklyMinutes ?? null}, ${p.hours?.days ?? null}, ${p.siteId || null})`;
+              ${p.appliedOn || null}, ${p.hours?.weeklyMinutes ?? null}, ${p.hours?.days ?? null}, ${p.siteId || null},
+              ${p.holidayLfz ?? true})`;
     if (p.allowNoLeave && p.kind === 'urlaub' && !p.autoSchool)
       await tx`insert into app.audit_log (actor, action, entity, entity_id, details)
                values (${p.actor}, 'create', 'absence', ${p.id}, ${tx.json({ urlaub_ohne_anspruch: true })})`;
@@ -537,6 +541,8 @@ export async function updateAbsence(
     /** undefined = unverändert, null = nach Einsatzplan */
     hours?: { weeklyMinutes: number; days: number } | null;
     siteId?: string | null;
+    /** Feiertage im Zeitraum als Feiertagslohn bezahlen (Standard ja) */
+    holidayLfz?: boolean;
   },
   actor: string,
 ) {
@@ -601,7 +607,8 @@ export async function updateAbsence(
                half_day = ${p.halfDay}, note = ${p.note}
                ${p.appliedOn === undefined ? tx`` : tx`, applied_on = ${p.appliedOn || null}`}
                ${p.hours === undefined ? tx`` : tx`, hours_weekly_minutes = ${p.hours?.weeklyMinutes ?? null}, hours_days = ${p.hours?.days ?? null}`}
-               ${p.siteId === undefined ? tx`` : tx`, site_id = ${p.siteId || null}`} where id = ${id}`;
+               ${p.siteId === undefined ? tx`` : tx`, site_id = ${p.siteId || null}`}
+               ${p.holidayLfz === undefined ? tx`` : tx`, holiday_lfz = ${p.holidayLfz}`} where id = ${id}`;
     await tx`delete from app.absence_hours where absence_id = ${id}`;
     await tx`insert into app.audit_log (actor, action, entity, entity_id, details)
              values (${actor}, 'update', 'absence', ${id},

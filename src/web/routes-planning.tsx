@@ -472,8 +472,24 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
     days?: string | null;
     siteId?: string | null;
     disabled?: boolean;
-  }> = ({ sites, on, weekly, days, siteId, disabled }) => (
+    holidayLfz?: boolean;
+  }> = ({ sites, on, weekly, days, siteId, disabled, holidayLfz }) => (
     <div style="margin-top:10px">
+      <input type="hidden" name="holiday_lfz_f" value="1" />
+      <div class="chk" style="margin-bottom:6px">
+        <input
+          type="checkbox"
+          id="holiday_lfz"
+          name="holiday_lfz"
+          value="1"
+          checked={holidayLfz !== false}
+          disabled={disabled}
+        />
+        <label for="holiday_lfz">
+          Feiertage im Zeitraum als Feiertag bezahlen (Lohnfortzahlung) – abwählen, wenn der Feiertag nicht
+          bezahlt wird. Einsätze „auch an Sonn- und Feiertagen“ zählen ohnehin als Abwesenheitstag.
+        </label>
+      </div>
       <div class="chk">
         <input
           type="checkbox"
@@ -1509,6 +1525,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
       appliedOn: typeof b.applied_on === 'string' ? b.applied_on : null,
       hours: hrs.hours,
       siteId: hrs.siteId,
+      holidayLfz: b.holiday_lfz_f === '1' ? b.holiday_lfz === '1' : true,
     });
     return back(c, redirect(employeeId), {
       ok:
@@ -1658,6 +1675,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
             days={a.hours_days != null ? String(a.hours_days) : (editEmp?.days ?? null)}
             siteId={a.site_id ?? null}
             disabled={!editable}
+            holidayLfz={a.holiday_lfz !== false}
           />
           <div class="formfoot">
             <a class="btn sec" href={ret}>
@@ -1747,6 +1765,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
       {
         hours: hrs.hours,
         siteId: hrs.siteId,
+        ...(b.holiday_lfz_f === '1' ? { holidayLfz: b.holiday_lfz === '1' } : {}),
         kind: String(b.kind) as AbsenceKind,
         start: String(b.start ?? ''),
         end: String(b.end ?? ''),

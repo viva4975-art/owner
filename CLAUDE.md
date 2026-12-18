@@ -6767,3 +6767,8 @@ Testadresse.
   der Mail den Absatz „Da zwischen den Feiertagen viele Büros nicht besetzt sind, erhalten Sie die Rechnung für Dezember
   bereits vorab. Die Leistungen erbringen wir wie gewohnt bis zum Monatsende.“ (`DECEMBER_NOTE`/`isDecemberAdvance` in
   `workflow.ts`). Gilt jedes Jahr automatisch nur für Dezember; PDF/E-Rechnung unverändert.
+- 2026-12-18: **Guthaben in den Offenen Posten ausbuchen** (Ahmed: „Gutschrift drin, schon verrechnet, kann sie nicht als
+  bezahlt markieren“): Posten mit negativem offenen Betrag (Korrektur/Gutschrift größer als der Rest, Überzahlung) lassen
+  sich jetzt ankreuzen → „Markierte als bezahlt“ = verrechnet (Hinweis unter dem Betrag). Eigene Rechnungen: Buchung
+  „Verrechnung“ mit Minusbetrag, Rechnungen vor der Umstellung: als erledigt markiert; nur der volle Betrag, feste ID,
+  Protokoll `credit_settled` (`settleCredit` in `payments.ts`). Test `credit-settle.db.test.ts`.

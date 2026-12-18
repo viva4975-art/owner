@@ -371,7 +371,7 @@ export async function settleOpenItem(
   },
 ) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) throw new BusinessError('Zahlungsdatum fehlt');
-  if (p.amount < 0n) throw new BusinessError('Betrag darf nicht negativ sein');
+  if (p.amount < 0n) return settleCredit(sql, p);
   if (p.rest === 'kuerzung' && !p.reason?.trim())
     throw new BusinessError('Bitte den Grund der Kürzung angeben (z. B. „Kunde zieht Mängel ab“)');
   const restMethod = p.rest === 'kuerzung' ? 'kuerzung' : 'skonto';
@@ -431,6 +431,53 @@ export async function settleOpenItem(
              values (${p.actor}, 'payment', 'legacy_invoice', ${p.invoiceId},
                      ${tx.json({ amount_cents: String(p.amount), rest: p.rest, rest_cents: String(rest) })})`;
     return { paid: p.amount, skonto: p.rest !== 'offen' ? rest : 0n };
+  });
+}
+
+/**
+ * Guthaben-Posten (negativ offen: Gutschrift/Korrektur, die der Kunde schon mit einer anderen Rechnung verrechnet hat)
+ * als erledigt ausbuchen. Nur der volle offene Betrag; eigene Rechnungen bekommen eine Buchung „Verrechnung“ mit
+ * Minusbetrag, Rechnungen vor der Umstellung werden als erledigt markiert. Feste ID → doppelt absenden bucht nichts doppelt.
+ */
+async function settleCredit(
+  sql: Sql,
+  p: {
+    batchId: string;
+    invoiceId: string;
+    legacy: boolean;
+    amount: bigint;
+    date: string;
+    reference: string | null;
+    actor: string;
+  },
+) {
+  const id = idFrom(`${p.batchId}:${p.invoiceId}:verrechnet`);
+  const ref = p.reference && p.reference !== 'als bezahlt markiert' ? p.reference : 'Guthaben verrechnet';
+  return sql.begin(async (tx) => {
+    if (!p.legacy) {
+      await tx`select 1 from app.invoices where id = ${p.invoiceId} for update`;
+      const [done] = await tx`select 1 from app.payments where id = ${id}`;
+      if (done) return { paid: 0n, skonto: 0n };
+      const [o] = await tx<{ open_cents: bigint }[]>`
+        select open_cents from app.open_items where invoice_id = ${p.invoiceId}`;
+      if (!o || o.open_cents >= 0n || o.open_cents !== p.amount)
+        throw new BusinessError('Guthaben ist nicht (mehr) offen');
+      await tx`insert into app.payments (id, invoice_id, amount_cents, paid_on, method, reference, created_by)
+               values (${id}, ${p.invoiceId}, ${p.amount}, ${p.date}, 'verrechnung', ${ref}, ${p.actor})`;
+    } else {
+      await tx`select 1 from app.legacy_invoices where id = ${p.invoiceId} for update`;
+      const [o] = await tx<{ open_cents: bigint }[]>`
+        select open_cents from app.legacy_open_items where invoice_id = ${p.invoiceId}`;
+      if (!o) return { paid: 0n, skonto: 0n };
+      if (o.open_cents >= 0n || o.open_cents !== p.amount)
+        throw new BusinessError('Guthaben ist nicht (mehr) offen');
+      await tx`update app.legacy_invoices set paid = true, paid_at = ${p.date}, paid_marked_by = ${p.actor}
+                where id = ${p.invoiceId}`;
+    }
+    await tx`insert into app.audit_log (actor, action, entity, entity_id, details)
+             values (${p.actor}, 'credit_settled', ${p.legacy ? 'legacy_invoice' : 'invoice'}, ${p.invoiceId},
+                     ${tx.json({ amount_cents: String(p.amount), reference: ref })})`;
+    return { paid: p.amount, skonto: 0n };
   });
 }
 

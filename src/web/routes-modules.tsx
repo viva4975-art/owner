@@ -1262,7 +1262,7 @@ export function registerModuleRoutes(ctx: Ctx) {
     const errors: string[] = [];
     for (const id of ids) {
       const it = items.get(id);
-      if (!it || it.open_cents <= 0n) {
+      if (!it || it.open_cents === 0n) {
         errors.push('Eine markierte Rechnung ist nicht (mehr) offen');
         continue;
       }
@@ -1598,6 +1598,11 @@ export function registerModuleRoutes(ctx: Ctx) {
                               </td>
                               <td class="r" data-l="Offen">
                                 <b>{euro(i.open_cents)}</b>
+                                {i.open_cents < 0n && (
+                                  <div class="small mut">
+                                    Guthaben – schon verrechnet? Ankreuzen → „Markierte als bezahlt“
+                                  </div>
+                                )}
                               </td>
                               <td data-l="Zahlung">
                                 <details class="op2-p">

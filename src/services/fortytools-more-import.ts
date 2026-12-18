@@ -999,9 +999,9 @@ async function applyAbsences(sql: Sql, plans: AbsencePlan[], actor: string) {
       if (ov) return false;
       await tx`
         insert into app.absences (id, employee_id, kind, start_date, end_date, half_day, status, note, requested_by,
-                                  decided_by, decided_at)
+                                  decided_by, decided_at, ft_import)
         values (${p.id}, ${p.employee_id}, ${p.kind}, ${p.start}, ${p.end}, false, 'genehmigt', null, ${actor},
-                ${actor}, now())
+                ${actor}, now(), true)
         on conflict (id) do nothing`;
       await tx`
         insert into app.absence_hours (id, absence_id, employee_id, work_date, site_id, minutes, paid, manual)

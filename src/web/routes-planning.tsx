@@ -1911,7 +1911,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
               <div class="v">{String(bal.entitlement).replace('.', ',')}</div>
               <div class="s">
                 {bal.openingAsOf
-                  ? `nach Einsätzen gerechnet · genommener Urlaub bis ${dateDe(bal.openingAsOf)} aus Fortytools, danach aus der App`
+                  ? `nach Einsätzen gerechnet · genommener Urlaub bis ${dateDe(bal.openingAsOf)} aus Fortytools, danach und in der App nachgetragener aus der App`
                   : 'Tage (anteilig bei Ein-/Austritt)'}
                 {bal.extra !== 0 && ` · darin ${bal.extra > 0 ? '+' : ''}${num(bal.extra)} zusätzlich`}
               </div>

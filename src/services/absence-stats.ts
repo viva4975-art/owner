@@ -132,12 +132,22 @@ export async function absenceStats(
      where entry_date <= ${to} and (exit_date is null or exit_date >= ${yFrom})
      order by last_name, first_name`;
   const abs = await sql<
-    { employee_id: string; kind: string; start_date: string; end_date: string; half_day: boolean }[]
+    {
+      employee_id: string;
+      kind: string;
+      start_date: string;
+      end_date: string;
+      half_day: boolean;
+      late: boolean;
+    }[]
   >`
-    select employee_id, kind::text, start_date::text, end_date::text, half_day
-      from app.absences
-     where status = 'genehmigt' and kind in ('urlaub', 'krank', 'kind_krank')
-       and start_date <= ${to} and end_date >= ${yFrom}`;
+    select a.employee_id, a.kind::text, a.start_date::text, a.end_date::text, a.half_day,
+           (not a.ft_import and o.as_of is not null
+             and (a.decided_at at time zone 'Europe/Berlin')::date > o.as_of) as late
+      from app.absences a
+      left join app.leave_openings o on o.employee_id = a.employee_id and o.year = ${year}
+     where a.status = 'genehmigt' and a.kind in ('urlaub', 'krank', 'kind_krank')
+       and a.start_date <= ${to} and a.end_date >= ${yFrom}`;
   const openings = await sql<
     {
       employee_id: string;
@@ -169,7 +179,8 @@ export async function absenceStats(
     let cases = 0;
     for (const a of byEmp.get(e.id) ?? []) {
       if (a.kind === 'urlaub') {
-        vacation += absenceDays(a, vacCut ? addDays(vacCut, 1) : from, end);
+        // nach dem Stichtag in der App nachgetragener Urlaub zählt auch davor (steckt nicht im übernommenen Stand)
+        vacation += absenceDays(a, vacCut && !a.late ? addDays(vacCut, 1) : from, end);
       } else {
         const d = absenceDays(a, sickCut ? addDays(sickCut, 1) : from, end);
         if (d <= 0) continue;

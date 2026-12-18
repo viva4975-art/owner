@@ -46,8 +46,9 @@ describe.skipIf(!available)('Urlaub/Krankheit übernehmen (Datenbank)', () => {
 
   it('Stand zum Stichtag: Rest wie Fortytools, App-Urlaub zählt erst danach, nichts doppelt', async () => {
     // Urlaub in der App vor dem Stichtag (steckt schon in Fortytools) und danach
+    const pre = randomUUID();
     await requestAbsence(sql, {
-      id: randomUUID(),
+      id: pre,
       employeeId: b,
       kind: 'urlaub',
       start: '2026-09-07',
@@ -57,6 +58,8 @@ describe.skipIf(!available)('Urlaub/Krankheit übernehmen (Datenbank)', () => {
       actor: 't',
       approved: true,
     }).catch(() => undefined); // ohne Stand ggf. kein Anspruch – egal
+    // im Parallelbetrieb vor dem Stichtag eingetragen
+    await sql`update app.absences set decided_at = '2026-09-01' where id = ${pre}`;
     const sheet = parseLeaveSheet(
       csv(
         'Mitarbeiter;Personalnummer;Resturlaub Vorjahr;Anspruch Aktuell;Genommene Urlaubstage;Verfügbare Urlaubstage\n' +

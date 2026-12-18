@@ -6804,3 +6804,12 @@ Testadresse.
   Urlaubsanspruch hinterlegt“ heißt jetzt „Urlaubsanspruch = 0 Tage (nur volle Beschäftigungsmonate zählen)“.
   **Rechtlich:** unbezahlte Freistellung nur mit Vereinbarung; > 1 Monat ohne Entgelt → SV-Abmeldung
   (§ 7 Abs. 3 SGB IV). Test `leave-split.db.test.ts`.
+- 2026-12-18: **Nachgetragener Urlaub vor dem Fortytools-Stichtag zählt** (Ahmed: „Februar nachgetragen, wird nicht bei
+  genommen gerechnet“): Bei übernommenem Urlaubsstand (Stichtag, z. B. 09.10.2026) zählten App-Abwesenheiten nur nach
+  dem Stichtag. Jetzt zählt Urlaub mit Datum vor dem Stichtag auch, wenn er **nach dem Stichtag** in der App eingetragen
+  bzw. genehmigt wurde (beantragte immer) – er kann nicht im Fortytools-Stand stecken. Nicht gezählt: Abwesenheiten
+  aus dem Fortytools-Zeitbericht (neu gekennzeichnet `absences.ft_import`, Migration `20270232000001` markiert den
+  Bestand über die feste Import-ID) und im Parallelbetrieb vor dem Stichtag in der App erfasste (stehen auch in
+  Fortytools). Gilt für Urlaubskonto, Anspruchsprüfung, Auswertung Ausfallzeiten. **Risiko:** Wird ein Urlaub, der in
+  Fortytools schon als genommen stand, jetzt noch einmal in der App nachgetragen, zählt er doppelt – dann wieder löschen.
+  Test `leave-ft-backfill.db.test.ts`.

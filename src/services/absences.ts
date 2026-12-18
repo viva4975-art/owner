@@ -50,6 +50,8 @@ export interface Absence {
   /** „Stunden ohne Einsatz“: Wochenstunden in Minuten und Tage je Woche (leer = nach Einsatzplan) */
   hours_weekly_minutes?: number | null;
   hours_days?: string | number | null;
+  /** aus dem Fortytools-Zeitbericht übernommen (steckt im übernommenen Urlaubsstand) */
+  ft_import?: boolean;
   /** Objekt/Kostenstelle für Stunden ohne Einsatz */
   site_id?: string | null;
   holiday_lfz?: boolean;
@@ -926,6 +928,50 @@ async function baseBalance(sql: Sql, employeeId: string, year: number, countFrom
       if (a.start_date <= `${year}-03-31`)
         takenQ1 += await inYear(a, to < `${year}-03-31` ? to : `${year}-03-31`);
     } else if (a.status === 'beantragt') requested += await inYear(a);
+  }
+  // Ahmed 18.12.: in der App nachgetragener Urlaub vor dem Fortytools-Stichtag zählt auch – nur die aus dem
+  // Fortytools-Zeitbericht übernommenen (ft_import) stecken schon im übernommenen Stand.
+  if (countFrom && countFrom > yStart0) {
+    const before = addDays(countFrom, -1);
+    const until = before < to ? before : to;
+    // nur, was nach dem Stichtag eingetragen/genehmigt wurde – davor in der App erfasster Urlaub (Parallelbetrieb)
+    // steht auch in Fortytools
+    const late = new Set(
+      (
+        await sql<{ id: string }[]>`
+          select id from app.absences
+           where employee_id = ${employeeId} and kind = 'urlaub' and not ft_import
+             and start_date < ${countFrom} and end_date >= ${yStart0}
+             and (status = 'beantragt' or (decided_at at time zone 'Europe/Berlin')::date >= ${countFrom})`
+      ).map((r) => r.id),
+    );
+    const early = late.size
+      ? (await listAbsences(sql, { employeeId, from: yStart0, to: until })).filter(
+          (a) => late.has(a.id) && a.start_date <= until,
+        )
+      : [];
+    for (const a of early) {
+      const d = await leaveDaysOf(
+        sql,
+        employeeId,
+        a.start_date < yStart0 ? yStart0 : a.start_date,
+        a.end_date > until ? until : a.end_date,
+        a.half_day,
+        a.hours_days,
+      );
+      if (a.status === 'genehmigt') {
+        taken += d;
+        if (a.start_date <= `${year}-03-31`)
+          takenQ1 += await leaveDaysOf(
+            sql,
+            employeeId,
+            a.start_date < yStart0 ? yStart0 : a.start_date,
+            [a.end_date, until, `${year}-03-31`].sort()[0]!,
+            a.half_day,
+            a.hours_days,
+          );
+      } else if (a.status === 'beantragt') requested += d;
+    }
   }
   return { entitlement, taken, requested, takenQ1, extra };
 }

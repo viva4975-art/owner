@@ -6762,3 +6762,8 @@ Testadresse.
   legt nichts doppelt an; Tage außerhalb der Bestellung werden übersprungen und gemeldet). Statt „Std. je Person“ auch
   Uhrzeit von–bis + Pause (über Mitternacht möglich). Test in `runde34.db.test.ts`. Browser-Tests `e2e:auftrag` und
   `e2e:nachunternehmer` scheitern unabhängig davon (Formulare öffnen seit 02.12. im Eingabefenster) – noch anzupassen.
+- 2026-12-18: **Dezember-Hinweis in der Rechnungs-Mail** (Ahmed: „wir verschicken Dezember früher wegen der Feiertage“):
+  Rechnungen (nicht Storno/Korrektur) mit Leistungszeitraum im Dezember, die vor dessen Ende ausgestellt werden, haben in
+  der Mail den Absatz „Da zwischen den Feiertagen viele Büros nicht besetzt sind, erhalten Sie die Rechnung für Dezember
+  bereits vorab. Die Leistungen erbringen wir wie gewohnt bis zum Monatsende.“ (`DECEMBER_NOTE`/`isDecemberAdvance` in
+  `workflow.ts`). Gilt jedes Jahr automatisch nur für Dezember; PDF/E-Rechnung unverändert.

@@ -406,6 +406,18 @@ export async function listDeliveries(sql: Sql, invoiceId: string) {
   >`select * from app.invoice_deliveries where invoice_id = ${invoiceId} order by created_at`;
 }
 
+/** Hinweis in der Mail, wenn die Rechnung für Dezember schon vor Monatsende verschickt wird (Feiertage). */
+export const DECEMBER_NOTE =
+  'Da zwischen den Feiertagen viele Büros nicht besetzt sind, erhalten Sie die Rechnung für Dezember bereits vorab. ' +
+  'Die Leistungen erbringen wir wie gewohnt bis zum Monatsende.';
+
+/** Rechnung (keine Storno/Korrektur) mit Leistungszeitraum im Dezember, ausgestellt vor dessen Ende. */
+export function isDecemberAdvance(doc: InvoiceDocument): boolean {
+  if (doc.kind === 'cancellation' || doc.kind === 'correction') return false;
+  const end = doc.periodEnd ?? doc.periodStart;
+  return !!end && end.slice(5, 7) === '12' && doc.issueDate <= end;
+}
+
 /** Text der Rechnungs-Mail (ohne Grußformel/Signatur – die setzt composeMail). */
 export function invoiceMailBody(doc: InvoiceDocument): string {
   const title = KIND_TITLES[doc.kind];
@@ -415,6 +427,7 @@ export function invoiceMailBody(doc: InvoiceDocument): string {
     `anbei erhalten Sie unsere ${title} ${doc.number} vom ${formatDateDe(doc.issueDate)}` +
       (doc.buyer.site ? ` für das Objekt ${doc.buyer.site.name}` : '') +
       '.',
+    ...(isDecemberAdvance(doc) ? ['', DECEMBER_NOTE] : []),
     '',
     `Betrag: ${formatEuro(doc.payableTotal)}` +
       (doc.payableTotal > 0n ? `, zahlbar bis ${formatDateDe(doc.dueDate)}.` : '.'),

@@ -6843,3 +6843,7 @@ Testadresse.
   Schlüssel“ zählt die Nummer hoch (`KeyRowsInput` in `src/web/key-rows.tsx`, speichert über `/schluessel/bund`).
   Feld „Bund (optional)“ überall entfernt (Spalte `keys.bundle` bleibt ungenutzt); ohne Beschreibung heißt der
   Schlüssel „Schlüssel <Nummer>“. Schlüsselbuch-Knopf heißt „Mehrere Schlüssel“.
+- 2026-12-19: **Internes Objekt „Objekt unbekannt“** (Ahmed): Migration `20270235000001` legt beim internen Kunden
+  „Viva-Deluxe intern“ das Objekt „Objekt unbekannt“ (`INT-UNBEK`, feste ID `md5('intern:unbekannt')`) an – z. B. für
+  Schlüssel, deren Objekt nicht bekannt ist (interne Nummern S-INT-UNBEK-NN). Keine Rechnungen; später über
+  „Objekt“ im Schlüssel dem richtigen Objekt zuordnen (bekommt dann eine neue interne Nummer).

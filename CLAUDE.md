@@ -6857,3 +6857,5 @@ Testadresse.
   der Notiz; `createKeyBundle(..., mode)`, feste ID je Formular). Zeilen mit „+ weiterer Schlüssel“. „Mehrere
   Schlüssel“ und das eingebettete Formular am Objekt entfallen; `/schluessel/bund` (GET) und Links auf einen neuen
   `/schluessel/<uuid>` leiten auf `/schluessel/neu`. Test in `keys-transfer.db.test.ts`.
+- 2026-12-19: Schlüssel erfassen: Speichern führt zurück auf die Seite, von der aus geöffnet wurde (Schlüsselbuch inkl.
+  Filter, Objekt → Schlüssel, Mitarbeiter → Übergaben); vorher landete man aus dem Schlüsselbuch immer beim Objekt.

@@ -56,7 +56,7 @@ const Check = ({ name, label, checked }: { name: string; label: string; checked:
 /** Rücksprung auf die Schlüssel-Seite eines Objekts (nur diese Adresse wird akzeptiert). */
 const siteBack = (v: unknown) =>
   typeof v === 'string' &&
-  /^(\/objekte\/[0-9a-f-]{36}\/schluessel|\/schluessel|\/personal\/[0-9a-f-]{36}\/uebergaben\/schluessel)$/.test(
+  /^(\/objekte\/[0-9a-f-]{36}\/schluessel|\/schluessel|\/personal\/[0-9a-f-]{36}\/uebergaben\/schluessel)(\?[^#\s]*)?$/.test(
     v,
   )
     ? v
@@ -782,7 +782,11 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
       'inventar',
       <>
         <PageHead title="Schlüsselbuch">
-          <a class="btn" href="/schluessel/neu" style="margin-left:auto">
+          <a
+            class="btn"
+            href={`/schluessel/neu?zurueck=${encodeURIComponent('/schluessel' + new URL(c.req.url).search)}`}
+            style="margin-left:auto"
+          >
             <Icon name="plus" /> Schlüssel erfassen
           </a>
         </PageHead>
@@ -1022,7 +1026,7 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
     ]);
     const pre = c.req.query('objekt') ?? '';
     const preEmp = c.req.query('mitarbeiter') ?? '';
-    const backTo = siteBack(c.req.query('zurueck'));
+    const backTo = siteBack(c.req.query('zurueck')) ?? (pre ? undefined : '/schluessel');
     const fixedSite = pre ? sites.find((s) => s.id === pre) : undefined;
     return page(
       c,

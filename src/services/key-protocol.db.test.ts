@@ -179,9 +179,9 @@ describe.skipIf(!available)('Schlüsselprotokoll einlesen', () => {
     const b = '00000000-0000-4000-8000-00000000ce31';
     await saveKey(sql, b, { site_id: DEMO.siteSchool, description: 'Keller', quantity: '1' }, null, 't');
     await keyAction(sql, b, 'ausgabe', EMP, '2026-10-21', null, 't');
-    await expect(deleteKey(sql, b, 't')).rejects.toThrow(/zuerst Rückgabe/);
-    await keyAction(sql, b, 'rueckgabe', null, '2026-10-21', null, 't');
+    // ausgegeben: Rückgabe wird beim Löschen automatisch gebucht
     await deleteKey(sql, b, 't');
+    expect((await keyLog(sql, b)).some((l) => l.action === 'rueckgabe')).toBe(true);
     const [d] = await sql`select deleted_at from app.keys where id = ${b}`;
     expect(d!.deleted_at).not.toBeNull();
     expect(await nextKeyNo(sql, DEMO.siteSchool)).toBe('S-2990101-04');

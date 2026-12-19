@@ -3,6 +3,7 @@ import type { Sql, Tx } from '../db/client.js';
 import { parseEuro, parseQuantity } from '../domain/money/money.js';
 import { assertVersion } from './crm.js';
 import { BusinessError } from './errors.js';
+import { todayBerlin } from '../domain/invoice/calc.js';
 
 /*
  * Lieferanten & Nachunternehmer, Artikel mit Bestand/Nachbestellung, Geräte mit Prüfterminen, Schlüsselbuch.
@@ -440,6 +441,8 @@ export interface KeyRow {
   holder_supplier_id: string | null;
   issued_at: string | null;
   notes: string | null;
+  /** Platz im Schlüsselkasten im Büro (Haken-/Fach-Nr.) */
+  box_slot: string | null;
   version: number;
   /** Als verloren gemeldet (nicht ausgebbar, bis „gefunden“ gebucht ist) */
   lost_at: string | null;
@@ -453,6 +456,10 @@ export const keyInput = z.object({
   description: z.string().trim().min(1, 'Beschreibung fehlt (z. B. Haupteingang, Generalschlüssel)'),
   quantity: z.coerce.number().int().min(1),
   notes: optText,
+  box_slot: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
+    z.string().trim().max(40, 'Schlüsselkasten-Nr. zu lang').nullable().default(null),
+  ),
 });
 
 export async function listKeys(sql: Sql) {
@@ -503,8 +510,9 @@ export async function deleteKey(sql: Sql, id: string, actor: string) {
       (KeyRow & { deleted_at: Date | null })[]
     >`select * from app.keys where id = ${id} for update`;
     if (!k || k.deleted_at) throw new BusinessError('Schlüssel nicht gefunden');
+    // Ausgegebene (z. B. Test-Schlüssel) werden vor dem Löschen automatisch zurückgebucht
     if (k.holder_employee_id || k.holder_supplier_id)
-      throw new BusinessError(`Schlüssel ${k.key_no} ist ausgegeben – zuerst Rückgabe buchen`);
+      await keyActionTx(tx, id, 'rueckgabe', null, todayBerlin(), 'Rückgabe beim Löschen', actor);
     const [{ n }] =
       (await tx`select count(*)::int as n from app.key_log where key_id = ${id}`) as unknown as [
         { n: number },
@@ -532,12 +540,14 @@ export async function saveKey(
   actor: string,
 ) {
   const data = parse(keyInput, body);
-  if (!data.key_no) {
-    const [cur] = await sql<
-      { key_no: string; site_id: string }[]
-    >`select key_no, site_id from app.keys where id = ${id}`;
+  const [cur] = await sql<
+    { key_no: string; site_id: string; box_slot: string | null }[]
+  >`select key_no, site_id, box_slot from app.keys where id = ${id}`;
+  if (!data.key_no)
     data.key_no = cur && cur.site_id === data.site_id ? cur.key_no : await nextKeyNo(sql, data.site_id);
-  }
+  // Formulare ohne das Feld (z. B. ältere) lassen den Kasten-Platz unverändert
+  const hasSlot = !!body && typeof body === 'object' && 'box_slot' in (body as object);
+  if (!hasSlot && cur) data.box_slot = cur.box_slot;
   await upsert(sql, 'keys', id, data, expectedVersion, 'Der Schlüssel', actor);
 }
 
@@ -609,6 +619,77 @@ export async function keyActionTx(
   }
   await tx`insert into app.key_log (key_id, action, employee_id, supplier_id, at, note, created_by)
            values (${keyId}, ${action}, ${employeeId}, ${employeeId ? null : supplierId}, ${at}, ${note}, ${actor})`;
+}
+
+/**
+ * Mehrere Schlüssel auf einmal einer anderen Person übergeben (z. B. Objektleitung ausgeschieden):
+ * je Schlüssel Rückgabe vom bisherigen Inhaber (falls ausgegeben) und Ausgabe an die neue Person –
+ * beides im Protokoll. Verlorene Schlüssel werden übersprungen. Alles in einer Transaktion.
+ */
+export async function transferKeys(
+  sql: Sql,
+  keyIds: string[],
+  employeeId: string | null,
+  supplierId: string | null,
+  at: string,
+  actor: string,
+): Promise<{ moved: number; skipped: string[] }> {
+  if (!employeeId && !supplierId) throw new BusinessError('Bitte wählen, wer die Schlüssel bekommt');
+  if (!keyIds.length) throw new BusinessError('Bitte mindestens einen Schlüssel markieren');
+  const [to] = employeeId
+    ? await sql<
+        { name: string }[]
+      >`select first_name || ' ' || last_name as name from app.employees where id = ${employeeId}`
+    : await sql<{ name: string }[]>`select name from app.suppliers where id = ${supplierId}`;
+  if (!to) throw new BusinessError('Empfänger nicht gefunden');
+  const skipped: string[] = [];
+  let moved = 0;
+  await sql.begin(async (tx) => {
+    for (const id of [...new Set(keyIds)]) {
+      const [k] = await tx<
+        (KeyRow & { deleted_at: Date | null; from_name: string | null })[]
+      >`select k.*, coalesce(e.first_name || ' ' || e.last_name, sp.name) as from_name
+          from app.keys k left join app.employees e on e.id = k.holder_employee_id
+          left join app.suppliers sp on sp.id = k.holder_supplier_id
+         where k.id = ${id}`;
+      if (!k || k.deleted_at) continue;
+      if (k.lost_at) {
+        skipped.push(`${k.key_no} (verloren)`);
+        continue;
+      }
+      if (
+        (employeeId && k.holder_employee_id === employeeId) ||
+        (supplierId && k.holder_supplier_id === supplierId)
+      ) {
+        skipped.push(`${k.key_no} (hat ${to.name} schon)`);
+        continue;
+      }
+      if (k.holder_employee_id || k.holder_supplier_id)
+        await keyActionTx(tx, id, 'rueckgabe', null, at, `Übergabe an ${to.name}`, actor);
+      await keyActionTx(
+        tx,
+        id,
+        'ausgabe',
+        employeeId,
+        at,
+        k.from_name ? `übernommen von ${k.from_name}` : null,
+        actor,
+        supplierId,
+      );
+      moved++;
+    }
+  });
+  return { moved, skipped };
+}
+
+/** Platz im Schlüsselkasten setzen (z. B. bei der Rückgabe), mit Protokoll. */
+export async function setKeyBoxSlot(sql: Sql, keyId: string, slot: string | null, actor: string) {
+  const v = slot?.trim() ? slot.trim().slice(0, 40) : null;
+  const [k] = await sql<{ box_slot: string | null }[]>`select box_slot from app.keys where id = ${keyId}`;
+  if (!k || k.box_slot === v) return;
+  await sql`update app.keys set box_slot = ${v} where id = ${keyId}`;
+  await sql`insert into app.audit_log (actor, action, entity, entity_id, details)
+            values (${actor}, 'update', 'keys', ${keyId}, ${sql.json({ box_slot_alt: k.box_slot, box_slot: v })})`;
 }
 
 export async function keyLog(sql: Sql, keyId: string) {

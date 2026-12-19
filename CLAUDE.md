@@ -6813,3 +6813,16 @@ Testadresse.
   Fortytools). Gilt für Urlaubskonto, Anspruchsprüfung, Auswertung Ausfallzeiten. **Risiko:** Wird ein Urlaub, der in
   Fortytools schon als genommen stand, jetzt noch einmal in der App nachgetragen, zählt er doppelt – dann wieder löschen.
   Test `leave-ft-backfill.db.test.ts`.
+- 2026-12-19: **Schlüsselbuch: Schlüsselkasten-Nr., Sammel-Übergabe, Löschen** (Ahmed: „nicht ausgegeben = liegt im Büro,
+  Nummer vom Schlüsselkasten“, „alle markieren und jemand anderem zuordnen – Objektleiter ausgeschieden, Schlüssel hat
+  Frau Dittmann“, „Test-Schlüssel löschen“): Feld **Schlüsselkasten-Nr.** (`keys.box_slot`, Migration `20270233000001`)
+  beim Schlüssel und in „Schlüssel erfassen“ am Objekt; Listen (Schlüsselbuch, Objekt → Schlüssel) zeigen bei „im Büro“
+  „Kasten Nr. 12“ bzw. gelb „Kasten-Nr. fehlt“, Ausgabe-Auswahl beim Mitarbeiter „· Kasten 12“. Bei Rückgabe/Wiedergefunden
+  Feld „Zurück in Schlüsselkasten Nr.“ (vorbelegt, Änderung im Protokoll, `setKeyBoxSlot`); Formulare ohne das Feld lassen
+  es unverändert. **Schlüsselbuch:** Filter „Bei“ (Person/NU mit Anzahl, im Büro, verloren), Häkchen je Schlüssel + „alle“,
+  **„Markierte übergeben an …“** (`transferKeys`: je Schlüssel Rückgabe beim bisherigen Inhaber „Übergabe an …“ + Ausgabe
+  „übernommen von …“, eine Transaktion, verlorene/schon bei der Person übersprungen) und **„Markierte löschen“**.
+  Mitarbeiter → Übergaben → Schlüssel: „Alle an andere Person übergeben“ (Schlüsselbuch gefiltert auf die Person).
+  **Löschen** geht jetzt auch bei ausgegebenen Schlüsseln: Rückgabe wird automatisch gebucht, mit Protokoll nur
+  ausgeblendet (Nachweis bleibt). Neue Empfangsbestätigung für die neue Person unter Übergaben drucken. Test
+  `keys-transfer.db.test.ts`.

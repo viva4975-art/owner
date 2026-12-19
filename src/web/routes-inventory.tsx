@@ -25,6 +25,8 @@ import {
   saveArticle,
   saveDevice,
   saveKey,
+  setKeyBoxSlot,
+  transferKeys,
   saveSupplier,
   suggestArticleNo,
   suggestInventoryNo,
@@ -66,6 +68,17 @@ var m=JSON.parse(f.getAttribute('data-next')||'{}'),auto=f.value===''||Object.va
 f.addEventListener('input',function(){auto=f.value===''});
 s.addEventListener('change',function(){if(auto&&m[s.value]){f.value=m[s.value];}});
 if(f.value===''&&m[s.value])f.value=m[s.value];})();`;
+
+const KEYS_BULK_JS = `(function(){var all=document.getElementById('keys-all'),n=document.getElementById('keys-n');
+function picks(){return Array.prototype.slice.call(document.querySelectorAll('input.key-pick'))}
+function upd(){var c=picks().filter(function(x){return x.checked}).length;if(n)n.textContent=c+' markiert';
+if(all){all.checked=c>0&&c===picks().length;all.indeterminate=c>0&&c<picks().length}}
+if(all)all.addEventListener('change',function(){picks().forEach(function(x){x.checked=all.checked});upd()});
+document.addEventListener('change',function(e){if(e.target&&e.target.classList&&e.target.classList.contains('key-pick'))upd()});
+var f=document.getElementById('keys-bulk');if(f)f.addEventListener('submit',function(e){
+if(!picks().some(function(x){return x.checked})){e.preventDefault();alert('Bitte mindestens einen Schlüssel markieren.');return}
+var s=e.submitter;if(s&&s.value==='uebergeben'&&!document.getElementById('kb-to').value){e.preventDefault();alert('Bitte wählen, wer die Schlüssel bekommt.')}});
+upd();window.addEventListener('pageshow',upd)})();`;
 
 export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
   const { sql, env } = deps;
@@ -737,7 +750,26 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
   // ================================================================== Schlüsselbuch
 
   app.get('/schluessel', async (c) => {
-    const rows = inScope(c, await listKeys(sql));
+    const all = inScope(c, await listKeys(sql));
+    // Filter „Bei“: Person (e:<id>), Nachunternehmer (s:<id>), im Büro, verloren
+    const bei = c.req.query('bei') ?? '';
+    const holders = new Map<string, string>();
+    for (const k of all) {
+      if (k.holder_employee_id) holders.set(`e:${k.holder_employee_id}`, k.holder_name ?? '–');
+      else if (k.holder_supplier_id) holders.set(`s:${k.holder_supplier_id}`, k.holder_name ?? '–');
+    }
+    const rows = all.filter((k) =>
+      !bei
+        ? true
+        : bei === 'buero'
+          ? !k.holder_employee_id && !k.holder_supplier_id && !k.lost_at
+          : bei === 'verloren'
+            ? !!k.lost_at
+            : bei === `e:${k.holder_employee_id}` || bei === `s:${k.holder_supplier_id}`,
+    );
+    const nusAll = c.get('sites')
+      ? []
+      : (await listSuppliers(sql)).filter((x) => x.active && x.kind === 'nachunternehmer');
     const employees = await listEmployees(sql, {
       status: 'aktiv',
       ...(c.get('sites') ? { siteIds: c.get('sites')! } : {}),
@@ -764,10 +796,101 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
           )}
           . Jede Ausgabe, Rückgabe und jeder Verlust wird unveränderbar protokolliert.
         </p>
+        <form method="get" action="/schluessel" class="ls-bar" style="margin-bottom:10px">
+          <label for="bei" class="small mut">
+            Bei
+          </label>
+          <select id="bei" name="bei" data-autosubmit data-nochips>
+            <option value="">Alle ({all.length})</option>
+            <option value="buero" selected={bei === 'buero'}>
+              Im Büro
+            </option>
+            <option value="verloren" selected={bei === 'verloren'}>
+              Verloren
+            </option>
+            {[...holders.entries()]
+              .sort((a, b) => a[1].localeCompare(b[1], 'de'))
+              .map(([v, n]) => (
+                <option value={v} selected={bei === v}>
+                  {n} (
+                  {
+                    all.filter((k) => `e:${k.holder_employee_id}` === v || `s:${k.holder_supplier_id}` === v)
+                      .length
+                  }
+                  )
+                </option>
+              ))}
+          </select>
+          {bei && (
+            <a class="small" href="/schluessel?bei=">
+              Filter zurücksetzen
+            </a>
+          )}
+        </form>
+        <form
+          method="post"
+          action="/schluessel/sammel"
+          id="keys-bulk"
+          class="card bulk-keys"
+          style="padding:10px 12px;margin-bottom:10px"
+        >
+          <input
+            type="hidden"
+            name="back"
+            value={bei ? `/schluessel?bei=${encodeURIComponent(bei)}` : '/schluessel'}
+          />
+          <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+            <b class="small" id="keys-n">
+              0 markiert
+            </b>
+            <label for="kb-to" class="small mut">
+              Markierte übergeben an
+            </label>
+            <select id="kb-to" name="employee_id" style="max-width:240px">
+              <option value="">– bitte wählen –</option>
+              <optgroup label="Mitarbeitende">
+                {employees.map((e) => (
+                  <option value={e.id}>
+                    {e.last_name}, {e.first_name}
+                    {e.personnel_no ? ` (${e.personnel_no})` : ''}
+                  </option>
+                ))}
+              </optgroup>
+              {nusAll.length > 0 && (
+                <optgroup label="Nachunternehmer">
+                  {nusAll.map((n) => (
+                    <option value={`nu:${n.id}`}>{n.name}</option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+            <input type="date" name="at" value={todayBerlin()} aria-label="Datum" style="max-width:150px" />
+            <button
+              class="btn sm"
+              name="aktion"
+              value="uebergeben"
+              data-confirm="Markierte Schlüssel übergeben? Beim bisherigen Inhaber wird die Rückgabe gebucht, bei der neuen Person die Ausgabe – beides im Protokoll."
+            >
+              Übergeben
+            </button>
+            <button
+              class="btn sm danger"
+              name="aktion"
+              value="loeschen"
+              style="margin-left:auto"
+              data-confirm="Markierte Schlüssel löschen? Ausgegebene werden vorher zurückgebucht. Schlüssel mit Protokoll werden ausgeblendet, das Protokoll bleibt als Nachweis."
+            >
+              Markierte löschen
+            </button>
+          </div>
+        </form>
         <div class="tbl">
           <table>
             <thead>
               <tr>
+                <th data-noxf>
+                  <input type="checkbox" id="keys-all" aria-label="Alle markieren" title="Alle markieren" />
+                </th>
                 <th>Nr.</th>
                 <th>Objekt</th>
                 <th>Beschreibung</th>
@@ -779,13 +902,25 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colspan={6}>
-                    <div class="empty">Noch keine Schlüssel erfasst.</div>
+                  <td colspan={7}>
+                    <div class="empty">
+                      {all.length ? 'Keine Schlüssel für diesen Filter.' : 'Noch keine Schlüssel erfasst.'}
+                    </div>
                   </td>
                 </tr>
               )}
               {rows.map((k) => (
                 <tr>
+                  <td>
+                    <input
+                      type="checkbox"
+                      name="key"
+                      value={k.id}
+                      form="keys-bulk"
+                      class="key-pick"
+                      aria-label={`Schlüssel ${k.key_no} markieren`}
+                    />
+                  </td>
                   <td>
                     <a href={`/schluessel/${k.id}`}>
                       <b>{k.key_no}</b>
@@ -809,7 +944,16 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
                         <div class="small mut">seit {dateDe(k.issued_at)}</div>
                       </>
                     ) : (
-                      <span class="badge ok">im Büro</span>
+                      <>
+                        <span class="badge ok">im Büro</span>
+                        <div class="small mut">
+                          {k.box_slot ? (
+                            `Kasten Nr. ${k.box_slot}`
+                          ) : (
+                            <span style="color:var(--warn,#b54708)">Kasten-Nr. fehlt</span>
+                          )}
+                        </div>
+                      </>
                     )}
                   </td>
                   <td>
@@ -856,8 +1000,45 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
             </tbody>
           </table>
         </div>
+        <script dangerouslySetInnerHTML={{ __html: KEYS_BULK_JS }} />
       </>,
     );
+  });
+
+  app.post('/schluessel/sammel', async (c) => {
+    const b = await c.req.parseBody({ all: true });
+    const raw = b.key;
+    const ids = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(String);
+    const backTo = typeof b.back === 'string' && b.back.startsWith('/schluessel') ? b.back : '/schluessel';
+    if (!ids.length) throw new BusinessError('Bitte mindestens einen Schlüssel markieren');
+    const keys = await Promise.all(ids.map((id) => getKey(sql, id)));
+    for (const k of keys) if (k) assertSite(c, k.site_id);
+    if (b.aktion === 'loeschen') {
+      let n = 0;
+      for (const k of keys) {
+        if (!k) continue;
+        await deleteKey(sql, k.id, c.get('actor'));
+        n++;
+      }
+      return back(c, backTo, { ok: `${n} Schlüssel gelöscht.` });
+    }
+    const to = typeof b.employee_id === 'string' ? b.employee_id : '';
+    if (!to) throw new BusinessError('Bitte wählen, wer die Schlüssel bekommt');
+    const supplierId = to.startsWith('nu:') ? to.slice(3) : null;
+    const scope = c.get('sites');
+    if (supplierId && scope) throw new BusinessError('Schlüssel an Nachunternehmer gibt das Büro aus');
+    if (scope && !supplierId) {
+      const mine = await listEmployees(sql, { status: 'aktiv', siteIds: scope });
+      if (!mine.some((e) => e.id === to))
+        throw new BusinessError('Schlüssel nur an Mitarbeitende Ihrer Objekte ausgeben');
+    }
+    const at = typeof b.at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.at) ? b.at : todayBerlin();
+    const r = await transferKeys(sql, ids, supplierId ? null : to, supplierId, at, c.get('actor'));
+    return back(c, backTo, {
+      ok:
+        `${r.moved} Schlüssel übergeben.` +
+        (r.skipped.length ? ` Übersprungen: ${r.skipped.join(', ')}.` : ''),
+    });
   });
 
   app.get(`/schluessel/:id{${UUID}}`, async (c) => {
@@ -924,6 +1105,12 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
                 placeholder="Haupteingang, Technikraum …"
               />
               <Field name="quantity" label="Anzahl" value={k?.quantity ?? 1} type="number" />
+              <Field
+                name="box_slot"
+                label="Schlüsselkasten-Nr. (im Büro)"
+                value={k?.box_slot ?? ''}
+                placeholder="z. B. 12 oder B-04"
+              />
             </div>
             <div style="margin-top:12px">
               <label for="notes">Notiz</label>
@@ -970,9 +1157,17 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
                   ) : k.holder_supplier_id ? (
                     `Ausgegeben an ${holderSupplier?.name ?? 'Nachunternehmer'} (Nachunternehmer)`
                   ) : (
-                    'Im Büro'
+                    <>
+                      Im Büro
+                      {k.box_slot ? ` · Schlüsselkasten Nr. ${k.box_slot}` : ''}
+                    </>
                   )}
                 </h3>
+                {!k.lost_at && !holder && !k.holder_supplier_id && !k.box_slot && (
+                  <p class="small" style="margin-top:0;color:var(--warn,#b54708)">
+                    Schlüsselkasten-Nr. fehlt – links eintragen, damit man ihn im Büro findet.
+                  </p>
+                )}
                 {k.lost_at && (
                   <p class="small mut" style="margin-top:0">
                     {k.lost_note ? `${k.lost_note} · ` : ''}gemeldet von {k.lost_by ?? '–'}. Ein verlorener
@@ -1005,6 +1200,14 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
                   )}
                   <Field name="at" label="Datum" value={todayBerlin()} type="date" required />
                   <Field name="note" label={k.lost_at ? 'Notiz' : 'Notiz (bei Verlust: wo/wie)'} />
+                  {(k.lost_at || holder || k.holder_supplier_id) && (
+                    <Field
+                      name="box_slot"
+                      label="Zurück in Schlüsselkasten Nr."
+                      value={k.box_slot ?? ''}
+                      placeholder="z. B. 12"
+                    />
+                  )}
                 </div>
                 <div class="actions" style="margin-bottom:0">
                   {k.lost_at ? (
@@ -1056,22 +1259,17 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
               </div>
               <form method="post" action={`/schluessel/${id}/loeschen`} class="card">
                 <h3>Schlüssel löschen</h3>
-                {holder || k.holder_supplier_id ? (
-                  <p class="small mut" style="margin:0">
-                    Ausgegebene Schlüssel erst zurückbuchen, dann löschen.
-                  </p>
-                ) : (
-                  <>
-                    <p class="small mut" style="margin-top:0">
-                      {log.length
-                        ? 'Der Schlüssel hat Ausgaben im Protokoll – er wird ausgeblendet, das Protokoll bleibt als Nachweis.'
-                        : 'Der Schlüssel wurde nie ausgegeben und wird ganz gelöscht.'}
-                    </p>
-                    <button class="btn danger sm" data-confirm={`Schlüssel ${k.key_no} löschen?`}>
-                      Löschen
-                    </button>
-                  </>
-                )}
+                <p class="small mut" style="margin-top:0">
+                  {holder || k.holder_supplier_id
+                    ? 'Der Schlüssel ist ausgegeben – beim Löschen wird die Rückgabe automatisch gebucht. '
+                    : ''}
+                  {log.length || holder || k.holder_supplier_id
+                    ? 'Er wird ausgeblendet, das Protokoll bleibt als Nachweis (z. B. Test-Schlüssel).'
+                    : 'Der Schlüssel wurde nie ausgegeben und wird ganz gelöscht.'}
+                </p>
+                <button class="btn danger sm" data-confirm={`Schlüssel ${k.key_no} löschen?`}>
+                  Löschen
+                </button>
               </form>
             </div>
           )}
@@ -1145,6 +1343,8 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
       c.get('actor'),
       supplierId,
     );
+    if ((action === 'rueckgabe' || action === 'gefunden') && typeof b.box_slot === 'string')
+      await setKeyBoxSlot(sql, id, b.box_slot, c.get('actor'));
     return back(c, siteBack(b.back) ?? `/schluessel/${id}`, { ok: 'Gebucht.' });
   });
 }

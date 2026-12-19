@@ -664,7 +664,16 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
                           <div class="small mut">seit {dateDe(k.issued_at)}</div>
                         </>
                       ) : (
-                        <span class="tag ok">im Büro</span>
+                        <>
+                          <span class="tag ok">im Büro</span>
+                          <div class="small mut">
+                            {k.box_slot ? (
+                              `Kasten Nr. ${k.box_slot}`
+                            ) : (
+                              <span style="color:var(--warn,#b54708)">Kasten-Nr. fehlt</span>
+                            )}
+                          </div>
+                        </>
                       )}
                     </td>
                     <td>
@@ -741,6 +750,10 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
               <div>
                 <label for="quantity">Anzahl</label>
                 <input id="quantity" name="quantity" type="number" min={1} value="1" />
+              </div>
+              <div>
+                <label for="box_slot">Schlüsselkasten-Nr. (im Büro)</label>
+                <input id="box_slot" name="box_slot" maxlength={40} placeholder="z. B. 12" />
               </div>
               <div>
                 <label for="notes">Notiz</label>

@@ -1385,9 +1385,10 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
             site_name: string;
             site_no: string;
             mine: boolean;
+            box_slot: string | null;
           }[]
         >`
-          select k.id, k.key_no, k.description, s.name as site_name, s.site_no,
+          select k.id, k.key_no, k.description, s.name as site_name, s.site_no, k.box_slot,
                  (exists (select 1 from app.employee_sites es where es.employee_id = ${e.id} and es.site_id = s.id)
                   or exists (select 1 from app.shift_plans p where p.employee_id = ${e.id} and p.site_id = s.id
                                and (p.valid_until is null or p.valid_until >= current_date))) as mine
@@ -1395,7 +1396,7 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
            where k.deleted_at is null and k.holder_employee_id is null and k.holder_supplier_id is null
              and k.lost_at is null
              and (${scope === null} or s.id = any(${scope ?? []}::uuid[]))
-           order by 6 desc, s.name, k.key_no`,
+           order by mine desc, s.name, k.key_no`,
         sql<
           {
             at: string;
@@ -1487,6 +1488,11 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
                   Empfangsbestätigung drucken (PDF)
                 </a>
               )}
+              {keysNow.length > 1 && (
+                <a class="btn sec" href={`/schluessel?bei=e:${e.id}`} data-nodlg>
+                  Alle an andere Person übergeben
+                </a>
+              )}
               {!keysNow.length && <NeedToggle e={e} doc="Schlüssel" off={off} back={here} />}
             </div>
           </div>
@@ -1513,6 +1519,7 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
                           .map((k) => (
                             <option value={k.id}>
                               {k.key_no} · {k.site_name} · {k.description}
+                              {k.box_slot ? ` · Kasten ${k.box_slot}` : ''}
                             </option>
                           ))}
                       </optgroup>
@@ -1523,6 +1530,7 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
                         .map((k) => (
                           <option value={k.id}>
                             {k.key_no} · {k.site_name} · {k.description}
+                            {k.box_slot ? ` · Kasten ${k.box_slot}` : ''}
                           </option>
                         ))}
                     </optgroup>

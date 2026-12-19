@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { listWordTemplates } from '../services/word-templates.js';
 import { WordTemplateBox } from './routes-word-templates.js';
 import { formatDateDe, todayBerlin } from '../domain/invoice/calc.js';
@@ -27,7 +26,6 @@ import { buildRiskAssessmentPdf, riskFacts } from '../services/risk-assessment.j
 import { listSafetySheets } from '../services/safety-sheets.js';
 import { zipHref } from './routes-files.js';
 import { Icon } from './icons.js';
-import { KeyRowsInput } from './key-rows.js';
 import { raw } from 'hono/html';
 import { pictoSvg } from '../pdf/pictos.js';
 import { anz, dateDe } from './layout.js';
@@ -724,24 +722,12 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
               </tbody>
             </table>
           </div>
-          <form method="post" action="/schluessel/bund" id="neu" style="margin-top:18px">
-            <h3 class="panel-title">
-              <Icon name="plus" size={14} /> Schlüssel hinzufügen
-            </h3>
-            <p class="small mut" style="margin-top:0">
-              Je Zeile die Nummer eintragen, die auf dem Schlüssel steht. Die interne Schlüsselnummer
-              (nächste: {nextNo}) vergibt die App automatisch.
-            </p>
-            <input type="hidden" name="form_id" value={randomUUID()} />
-            <input type="hidden" name="site_id" value={s.id} />
-            <input type="hidden" name="back" value={back} />
-            <KeyRowsInput rows={1} />
-            <div class="actions" style="margin-top:12px">
-              <button class="btn">
-                <span id="bund-n">1</span> Schlüssel speichern
-              </button>
-            </div>
-          </form>
+          <div class="actions" id="neu" style="margin-top:14px">
+            <a class="btn" href={`/schluessel/neu?objekt=${s.id}&zurueck=${encodeURIComponent(back)}`}>
+              <Icon name="plus" size={14} /> Schlüssel erfassen
+            </a>
+            <span class="small mut">Einzelne Schlüssel oder ein Bund – nächste interne Nummer: {nextNo}</span>
+          </div>
         </>
       );
     }),

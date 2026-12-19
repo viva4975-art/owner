@@ -6847,3 +6847,13 @@ Testadresse.
   „Viva-Deluxe intern“ das Objekt „Objekt unbekannt“ (`INT-UNBEK`, feste ID `md5('intern:unbekannt')`) an – z. B. für
   Schlüssel, deren Objekt nicht bekannt ist (interne Nummern S-INT-UNBEK-NN). Keine Rechnungen; später über
   „Objekt“ im Schlüssel dem richtigen Objekt zuordnen (bekommt dann eine neue interne Nummer).
+- 2026-12-19: **Ein Formular „Schlüssel erfassen“ mit Wahl Einzeln/Bund** (Ahmed: „nicht vorher auswählen mehrere oder
+  anlegen, ein Button, mit + mehrere, dort wählen ob Bund unter einer internen Nummer oder einzelne Schlüssel“): Überall
+  nur noch der Knopf **„Schlüssel erfassen“** (Schlüsselbuch, Objekt → Schlüssel, Mitarbeiter → Übergaben) →
+  `/schluessel/neu` (öffnet im Eingabefenster; `?objekt=` legt das Objekt fest, `?mitarbeiter=` wählt „gleich ausgeben
+  an“ vor). Darin Umschalter **Einzelne Schlüssel** (je Zeile eigene interne Nummer S-Objnr-NN, wie bisher) |
+  **Schlüsselbund** (alle Zeilen zusammen unter EINER internen Nummer; Name des Bundes optional, Nummern auf den
+  Schlüsseln mit Komma in „Nummer auf dem Schlüssel“, Anzahl = Summe, Kasten-Nr. = erste, je Schlüssel eine Zeile in
+  der Notiz; `createKeyBundle(..., mode)`, feste ID je Formular). Zeilen mit „+ weiterer Schlüssel“. „Mehrere
+  Schlüssel“ und das eingebettete Formular am Objekt entfallen; `/schluessel/bund` (GET) und Links auf einen neuen
+  `/schluessel/<uuid>` leiten auf `/schluessel/neu`. Test in `keys-transfer.db.test.ts`.

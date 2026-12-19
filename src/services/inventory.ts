@@ -594,6 +594,7 @@ export async function createKeyBundle(
   issueTo: string | null,
   issueAt: string,
   actor: string,
+  mode: 'einzeln' | 'bund' = 'einzeln',
 ): Promise<{ created: number; keyNos: string[] }> {
   const clean = rows
     .map((r) => ({
@@ -624,6 +625,38 @@ export async function createKeyBundle(
   };
   const keyNos: string[] = [];
   let created = 0;
+  if (mode === 'bund') {
+    // Schlüsselbund: alle Schlüssel zusammen unter EINER internen Nummer
+    const id = uuidFrom(`keybund:${formId}:bund`);
+    const marks = clean.map((r) => r.key_mark).filter((m): m is string => !!m);
+    const mark = marks.join(', ').slice(0, 500) || null;
+    const qty = clean.reduce((a, r) => a + r.quantity, 0);
+    const slot = clean.find((r) => r.box_slot)?.box_slot ?? null;
+    const desc = name ?? 'Schlüsselbund';
+    const notes = clean
+      .map(
+        (r) =>
+          `${r.key_mark ? `${r.key_mark} – ` : ''}${r.description}${r.quantity > 1 ? ` (${r.quantity}×)` : ''}`,
+      )
+      .join('\n');
+    await sql.begin(async (tx) => {
+      await tx`select id from app.sites where id = ${siteId} for update`;
+      const [ex] = await tx<{ key_no: string }[]>`select key_no from app.keys where id = ${id}`;
+      if (ex) {
+        keyNos.push(ex.key_no);
+        return;
+      }
+      const keyNo = await nextKeyNo(tx, siteId);
+      await tx`insert into app.keys (id, key_no, site_id, description, quantity, box_slot, key_mark, bundle, notes)
+               values (${id}, ${keyNo}, ${siteId}, ${desc}, ${qty}, ${slot}, ${mark}, ${name ?? desc}, ${notes})`;
+      if (issueTo) await keyActionTx(tx, id, 'ausgabe', issueTo, issueAt, `Bund ${desc}`, actor);
+      keyNos.push(keyNo);
+      created = 1;
+      await tx`insert into app.audit_log (actor, action, entity, entity_id, details)
+               values (${actor}, 'create', 'keys', ${siteId}, ${tx.json({ bund: desc, schluessel: keyNos, anzahl: qty, nummern: marks, ausgabe_an: issueTo })})`;
+    });
+    return { created, keyNos };
+  }
   await sql.begin(async (tx) => {
     await tx`select id from app.sites where id = ${siteId} for update`;
     for (const [i, r] of clean.entries()) {

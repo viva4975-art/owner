@@ -131,4 +131,54 @@ describe.skipIf(!available)('Schlüssel: Kasten, Übergabe, Löschen', () => {
     const [k2] = await sql<{ key_no: string }[]>`select key_no from app.keys where id = ${k!.id}`;
     expect(k2!.key_no).toBe(k!.key_no);
   });
+
+  it('Schlüsselbund: alle Schlüssel unter einer internen Nummer', async () => {
+    const rows = [
+      { key_mark: 'B-1', description: 'Haupteingang', quantity: 2, box_slot: '7' },
+      { key_mark: 'B-2', description: 'Keller', quantity: 1, box_slot: null },
+    ];
+    const r = await createKeyBundle(
+      sql,
+      'form-4',
+      DEMO.siteSchool,
+      'Bund Reinigung',
+      rows,
+      null,
+      '2026-12-01',
+      't',
+      'bund',
+    );
+    expect(r.created).toBe(1);
+    expect(r.keyNos).toHaveLength(1);
+    const again = await createKeyBundle(
+      sql,
+      'form-4',
+      DEMO.siteSchool,
+      'Bund Reinigung',
+      rows,
+      null,
+      '2026-12-01',
+      't',
+      'bund',
+    );
+    expect(again.created).toBe(0);
+    expect(again.keyNos).toEqual(r.keyNos);
+    const ks = await sql<
+      {
+        key_no: string;
+        key_mark: string;
+        description: string;
+        quantity: number;
+        box_slot: string;
+        notes: string;
+      }[]
+    >`
+      select key_no, key_mark, description, quantity, box_slot, notes from app.keys where bundle = 'Bund Reinigung'`;
+    expect(ks).toHaveLength(1);
+    expect(ks[0]!.key_mark).toBe('B-1, B-2');
+    expect(ks[0]!.quantity).toBe(3);
+    expect(ks[0]!.box_slot).toBe('7');
+    expect(ks[0]!.description).toBe('Bund Reinigung');
+    expect(ks[0]!.notes).toContain('B-2 – Keller');
+  });
 });

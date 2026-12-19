@@ -1550,7 +1550,7 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
             <div class="formfoot">
               <a
                 class="btn sec"
-                href={`/schluessel/${randomUUID()}?mitarbeiter=${e.id}&zurueck=${encodeURIComponent(here)}`}
+                href={`/schluessel/neu?mitarbeiter=${e.id}&zurueck=${encodeURIComponent(here)}`}
               >
                 + Neuen Schlüssel anlegen und ausgeben
               </a>

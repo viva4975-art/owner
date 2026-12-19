@@ -6859,3 +6859,10 @@ Testadresse.
   `/schluessel/<uuid>` leiten auf `/schluessel/neu`. Test in `keys-transfer.db.test.ts`.
 - 2026-12-19: Schlüssel erfassen: Speichern führt zurück auf die Seite, von der aus geöffnet wurde (Schlüsselbuch inkl.
   Filter, Objekt → Schlüssel, Mitarbeiter → Übergaben); vorher landete man aus dem Schlüsselbuch immer beim Objekt.
+- 2026-12-19: **Schlüsselkasten-Nr. eindeutig + automatisch** (Ahmed): Jede Kasten-Nr. nur einmal unter allen nicht gelöschten
+  Schlüsseln (auch ausgegebene/verlorene behalten ihren Platz; „07“ = „7“, ohne Groß-/Kleinschreibung). Server prüft beim
+  Erfassen, Bearbeiten und Zurückbuchen (`usedBoxSlots`/`assertSlotFree` in `inventory.ts`, Erfassen unter Sperre
+  `pg_advisory_xact_lock`) und nennt die nächste freie Nr. Leer = automatisch die kleinste freie Zahl ab 1. Formular
+  „Schlüssel erfassen“: Kasten-Nr. vorbelegt, jede weitere Zeile die nächste freie, belegte/doppelte Nr. rot (Speichern
+  gesperrt); Schlüsselbund = eine Nr. für alle Zeilen (Zeilen 2 ff. übernehmen sie). Schon vorhandene doppelte Nummern im
+  Bestand bleiben stehen, bis sie geändert werden.

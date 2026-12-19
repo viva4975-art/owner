@@ -540,6 +540,41 @@ export async function deleteKey(sql: Sql, id: string, actor: string) {
   });
 }
 
+/** Kasten-Nr. vergleichbar machen: Zahlen ohne führende Nullen, sonst klein und ohne Leerzeichen. */
+export const slotKey = (v: string) => {
+  const t = v.trim().replace(/\s+/g, '').toLowerCase();
+  return /^\d+$/.test(t) ? String(Number(t)) : t;
+};
+
+/** Belegte Plätze im Schlüsselkasten (nicht gelöschte Schlüssel): Kasten-Nr. → interne Schlüsselnummer. */
+export async function usedBoxSlots(sql: Sql | Tx, excludeId?: string): Promise<Record<string, string>> {
+  const rows = await sql<{ box_slot: string; key_no: string }[]>`
+    select box_slot, key_no from app.keys
+     where deleted_at is null and box_slot is not null and btrim(box_slot) <> ''
+       and id <> ${excludeId ?? '00000000-0000-0000-0000-000000000000'}`;
+  const out: Record<string, string> = {};
+  for (const r of rows) out[slotKey(r.box_slot)] ??= r.key_no;
+  return out;
+}
+
+/** Nächste freie Kasten-Nr. (kleinste freie Zahl ab 1). */
+export function nextFreeSlot(used: Record<string, string> | Set<string>): string {
+  const has = (k: string) => (used instanceof Set ? used.has(k) : k in used);
+  let n = 1;
+  while (has(String(n))) n++;
+  return String(n);
+}
+
+async function assertSlotFree(sql: Sql | Tx, slot: string | null, excludeId?: string) {
+  if (!slot) return;
+  const used = await usedBoxSlots(sql, excludeId);
+  const hit = used[slotKey(slot)];
+  if (hit)
+    throw new BusinessError(
+      `Kasten-Nr. ${slot} ist schon belegt (${hit}) – nächste freie Nr.: ${nextFreeSlot(used)}`,
+    );
+}
+
 export async function getKey(sql: Sql, id: string) {
   const [k] = await sql<KeyRow[]>`select * from app.keys where id = ${id}`;
   return k;
@@ -567,6 +602,9 @@ export async function saveKey(
   // Formulare ohne das Feld (z. B. ältere) lassen den Kasten-Platz unverändert
   const hasSlot = !!body && typeof body === 'object' && 'box_slot' in (body as object);
   if (!hasSlot && cur) data.box_slot = cur.box_slot;
+  const newSlot = (data.box_slot as string | null | undefined)?.trim() || null;
+  if (newSlot && (!cur?.box_slot || slotKey(cur.box_slot) !== slotKey(newSlot)))
+    await assertSlotFree(sql, newSlot, id);
   const has = (f: string) => !!body && typeof body === 'object' && f in (body as object);
   if (!has('key_mark') && cur) data.key_mark = cur.key_mark;
   if (!has('bundle') && cur) data.bundle = cur.bundle;
@@ -617,6 +655,12 @@ export async function createKeyBundle(
     if ((r.key_mark ?? '').length > 60) throw new BusinessError(`Zeile ${i + 1}: Nummer zu lang`);
     if ((r.box_slot ?? '').length > 40) throw new BusinessError(`Zeile ${i + 1}: Kasten-Nr. zu lang`);
   }
+  if (mode === 'einzeln') {
+    const ds = clean
+      .map((r) => r.box_slot)
+      .filter((v, i, a): v is string => !!v && a.findIndex((x) => x && slotKey(x) === slotKey(v)) !== i);
+    if (ds.length) throw new BusinessError(`Kasten-Nr. doppelt eingetragen: ${[...new Set(ds)].join(', ')}`);
+  }
   const dup = clean.map((r) => r.key_mark).filter((m, i, a) => m && a.indexOf(m) !== i);
   if (dup.length) throw new BusinessError(`Nummer doppelt eingetragen: ${[...new Set(dup)].join(', ')}`);
   const uuidFrom = (t: string) => {
@@ -631,7 +675,7 @@ export async function createKeyBundle(
     const marks = clean.map((r) => r.key_mark).filter((m): m is string => !!m);
     const mark = marks.join(', ').slice(0, 500) || null;
     const qty = clean.reduce((a, r) => a + r.quantity, 0);
-    const slot = clean.find((r) => r.box_slot)?.box_slot ?? null;
+    let slot = clean.find((r) => r.box_slot)?.box_slot ?? null;
     const desc = name ?? 'Schlüsselbund';
     const notes = clean
       .map(
@@ -646,6 +690,9 @@ export async function createKeyBundle(
         keyNos.push(ex.key_no);
         return;
       }
+      await tx`select pg_advisory_xact_lock(hashtext('app.keys.box_slot'))`;
+      if (slot) await assertSlotFree(tx, slot);
+      else slot = nextFreeSlot(await usedBoxSlots(tx));
       const keyNo = await nextKeyNo(tx, siteId);
       await tx`insert into app.keys (id, key_no, site_id, description, quantity, box_slot, key_mark, bundle, notes)
                values (${id}, ${keyNo}, ${siteId}, ${desc}, ${qty}, ${slot}, ${mark}, ${name ?? desc}, ${notes})`;
@@ -659,6 +706,8 @@ export async function createKeyBundle(
   }
   await sql.begin(async (tx) => {
     await tx`select id from app.sites where id = ${siteId} for update`;
+    await tx`select pg_advisory_xact_lock(hashtext('app.keys.box_slot'))`;
+    const used = await usedBoxSlots(tx);
     for (const [i, r] of clean.entries()) {
       const id = uuidFrom(`keybund:${formId}:${i}`);
       const [ex] = await tx<{ key_no: string }[]>`select key_no from app.keys where id = ${id}`;
@@ -666,7 +715,15 @@ export async function createKeyBundle(
         keyNos.push(ex.key_no);
         continue;
       }
+      if (r.box_slot) {
+        const hit = used[slotKey(r.box_slot)];
+        if (hit)
+          throw new BusinessError(
+            `Zeile ${i + 1}: Kasten-Nr. ${r.box_slot} ist schon belegt (${hit}) – nächste freie Nr.: ${nextFreeSlot(used)}`,
+          );
+      } else r.box_slot = nextFreeSlot(used);
       const keyNo = await nextKeyNo(tx, siteId);
+      used[slotKey(r.box_slot)] = keyNo;
       await tx`insert into app.keys (id, key_no, site_id, description, quantity, box_slot, key_mark, bundle)
                values (${id}, ${keyNo}, ${siteId}, ${r.description}, ${r.quantity}, ${r.box_slot}, ${r.key_mark}, ${name})`;
       if (issueTo)
@@ -817,6 +874,7 @@ export async function setKeyBoxSlot(sql: Sql, keyId: string, slot: string | null
   const v = slot?.trim() ? slot.trim().slice(0, 40) : null;
   const [k] = await sql<{ box_slot: string | null }[]>`select box_slot from app.keys where id = ${keyId}`;
   if (!k || k.box_slot === v) return;
+  if (v && (!k.box_slot || slotKey(k.box_slot) !== slotKey(v))) await assertSlotFree(sql, v, keyId);
   await sql`update app.keys set box_slot = ${v} where id = ${keyId}`;
   await sql`insert into app.audit_log (actor, action, entity, entity_id, details)
             values (${actor}, 'update', 'keys', ${keyId}, ${sql.json({ box_slot_alt: k.box_slot, box_slot: v })})`;

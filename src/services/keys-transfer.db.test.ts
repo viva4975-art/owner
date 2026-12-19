@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Sql } from '../db/client.js';
 import {
   createKeyBundle,
+  nextFreeSlot,
+  usedBoxSlots,
   deleteKey,
   getKey,
   keyAction,
@@ -134,7 +136,7 @@ describe.skipIf(!available)('Schlüssel: Kasten, Übergabe, Löschen', () => {
 
   it('Schlüsselbund: alle Schlüssel unter einer internen Nummer', async () => {
     const rows = [
-      { key_mark: 'B-1', description: 'Haupteingang', quantity: 2, box_slot: '7' },
+      { key_mark: 'B-1', description: 'Haupteingang', quantity: 2, box_slot: '77' },
       { key_mark: 'B-2', description: 'Keller', quantity: 1, box_slot: null },
     ];
     const r = await createKeyBundle(
@@ -177,8 +179,75 @@ describe.skipIf(!available)('Schlüssel: Kasten, Übergabe, Löschen', () => {
     expect(ks).toHaveLength(1);
     expect(ks[0]!.key_mark).toBe('B-1, B-2');
     expect(ks[0]!.quantity).toBe(3);
-    expect(ks[0]!.box_slot).toBe('7');
+    expect(ks[0]!.box_slot).toBe('77');
     expect(ks[0]!.description).toBe('Bund Reinigung');
     expect(ks[0]!.notes).toContain('B-2 – Keller');
+  });
+
+  it('Kasten-Nr.: nie doppelt, automatisch die nächste freie, Bund eine Nr.', async () => {
+    const used = await usedBoxSlots(sql);
+    const free = nextFreeSlot(used);
+    const r = await createKeyBundle(
+      sql,
+      'form-slot-1',
+      DEMO.siteSchool,
+      null,
+      [
+        { key_mark: 'K-1', description: 'A', quantity: 1, box_slot: null },
+        { key_mark: 'K-2', description: 'B', quantity: 1, box_slot: null },
+      ],
+      null,
+      '2026-12-01',
+      't',
+    );
+    const slots = await sql<{ box_slot: string }[]>`
+      select box_slot from app.keys where key_no = any(${r.keyNos}) order by key_no`;
+    expect(slots[0]!.box_slot).toBe(free);
+    expect(slots[1]!.box_slot).not.toBe(free);
+    await expect(
+      createKeyBundle(
+        sql,
+        'form-slot-2',
+        DEMO.siteSchool,
+        null,
+        [{ key_mark: 'K-9', description: 'C', quantity: 1, box_slot: `0${free}` }],
+        null,
+        '2026-12-01',
+        't',
+      ),
+    ).rejects.toThrow(/schon belegt/);
+    await expect(
+      createKeyBundle(
+        sql,
+        'form-slot-3',
+        DEMO.siteSchool,
+        null,
+        [
+          { key_mark: 'K-7', description: 'C', quantity: 1, box_slot: '900' },
+          { key_mark: 'K-8', description: 'D', quantity: 1, box_slot: '900' },
+        ],
+        null,
+        '2026-12-01',
+        't',
+      ),
+    ).rejects.toThrow(/doppelt/);
+    const b = await createKeyBundle(
+      sql,
+      'form-slot-4',
+      DEMO.siteSchool,
+      'Bund X',
+      [
+        { key_mark: 'X-1', description: 'C', quantity: 1, box_slot: null },
+        { key_mark: 'X-2', description: 'D', quantity: 1, box_slot: null },
+      ],
+      null,
+      '2026-12-01',
+      't',
+      'bund',
+    );
+    const [bk] = await sql<
+      { box_slot: string }[]
+    >`select box_slot from app.keys where key_no = ${b.keyNos[0]!}`;
+    expect(bk!.box_slot).toBe(nextFreeSlot(new Set(Object.keys(used).concat(slots.map((x) => x.box_slot)))));
   });
 });

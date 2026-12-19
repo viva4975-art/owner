@@ -14,7 +14,7 @@ import {
   signHandover,
   stock,
 } from './handovers.js';
-import { keyLog, saveKey } from './inventory.js';
+import { getKey, keyLog, saveKey } from './inventory.js';
 import { DEMO } from './seed.js';
 import { type FakeMailer, dbAvailable, freshDatabase, testDeps } from './testing.js';
 import type { Deps } from './workflow.js';
@@ -187,7 +187,7 @@ describe.skipIf(!available)('Übergaben mit Unterschrift', () => {
     expect(log.map((l) => [l.action, l.note])).toEqual([
       ['ausgabe', `Übergabe ${(await getHandover(sql, id))!.number}`],
     ]);
-    expect((await holdings(sql, emp)).keys.map((k) => k.key_no)).toEqual(['GS-7']);
+    expect((await holdings(sql, emp)).keys.map((k) => k.key_no)).toEqual([(await getKey(sql, key))!.key_no]);
 
     // zweite Ausgabe desselben Schlüssels scheitert beim Unterschreiben – nichts wird gebucht
     const other = randomUUID();

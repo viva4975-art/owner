@@ -31,6 +31,8 @@ import {
   suggestArticleNo,
   suggestInventoryNo,
   suggestSupplierNo,
+  usedBoxSlots,
+  nextFreeSlot,
 } from '../services/inventory.js';
 import { DEVICE_KINDS, DEVICE_STATUS } from '../services/device-tracking.js';
 import { PO_STATUS, listOrders } from '../services/purchasing.js';
@@ -66,6 +68,7 @@ const KEY_MODE_JS = `(function(){var sw=document.getElementById('key-mode-sw'),i
 var hint=document.getElementById('key-mode-hint'),nm=document.getElementById('key-bund-name'),save=document.getElementById('key-save');
 function set(m){inp.value=m;Array.prototype.forEach.call(sw.querySelectorAll('button'),function(b){b.classList.toggle('on',b.dataset.mode===m)});
 nm.hidden=m!=='bund';hint.textContent=m==='bund'?'Alle Schlüssel laufen zusammen unter EINER internen Nummer – die Nummern auf den Schlüsseln werden beim Bund gespeichert.':'Jeder Schlüssel bekommt eine eigene interne Nummer (S-Objektnr.-NN).';
+try{document.dispatchEvent(new Event('keymode'))}catch(e){}
 var n=document.getElementById('bund-n');if(save&&n){var c=n.textContent;save.innerHTML=m==='bund'?'Schlüsselbund speichern (<span id="bund-n">'+c+'</span> Schlüssel)':'<span id="bund-n">'+c+'</span> Schlüssel speichern'}}
 sw.addEventListener('click',function(e){var b=e.target.closest('button[data-mode]');if(b)set(b.dataset.mode)});set(inp.value||'einzeln')})();`;
 
@@ -1028,6 +1031,7 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
     const preEmp = c.req.query('mitarbeiter') ?? '';
     const backTo = siteBack(c.req.query('zurueck')) ?? (pre ? undefined : '/schluessel');
     const fixedSite = pre ? sites.find((s) => s.id === pre) : undefined;
+    const usedSlots = await usedBoxSlots(sql);
     return page(
       c,
       'Schlüssel erfassen',
@@ -1077,7 +1081,7 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
             <label for="bundle_name">Name des Bundes (optional)</label>
             <input id="bundle_name" name="bundle_name" maxlength={120} placeholder="z. B. Bund Hausmeister" />
           </div>
-          <KeyRowsInput rows={1} />
+          <KeyRowsInput rows={1} used={usedSlots} />
           <div class="grid" style="margin-top:14px">
             <div>
               <label for="issue_to">Gleich ausgeben an (optional)</label>
@@ -1219,6 +1223,7 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
     const holderSupplier = k?.holder_supplier_id
       ? (await listSuppliers(sql)).find((x) => x.id === k.holder_supplier_id)
       : undefined;
+    const freeSlot = nextFreeSlot(await usedBoxSlots(sql, id));
     return page(
       c,
       k ? `Schlüssel ${k.key_no}` : 'Neuer Schlüssel',
@@ -1270,7 +1275,7 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
                 name="box_slot"
                 label="Schlüsselkasten-Nr. (im Büro)"
                 value={k?.box_slot ?? ''}
-                placeholder="z. B. 12 oder B-04"
+                placeholder={`nächste freie Nr.: ${freeSlot}`}
               />
             </div>
             <div style="margin-top:12px">
@@ -1365,7 +1370,7 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
                       name="box_slot"
                       label="Zurück in Schlüsselkasten Nr."
                       value={k.box_slot ?? ''}
-                      placeholder="z. B. 12"
+                      placeholder={`nächste freie Nr.: ${freeSlot}`}
                     />
                   )}
                 </div>

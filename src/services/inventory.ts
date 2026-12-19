@@ -562,8 +562,8 @@ export async function saveKey(
       bundle: string | null;
     }[]
   >`select key_no, site_id, box_slot, key_mark, bundle from app.keys where id = ${id}`;
-  if (!data.key_no)
-    data.key_no = cur && cur.site_id === data.site_id ? cur.key_no : await nextKeyNo(sql, data.site_id);
+  // Interne Schlüsselnummer vergibt immer die App (nicht bearbeitbar): bleibt am selben Objekt, sonst neu
+  data.key_no = cur && cur.site_id === data.site_id ? cur.key_no : await nextKeyNo(sql, data.site_id);
   // Formulare ohne das Feld (z. B. ältere) lassen den Kasten-Platz unverändert
   const hasSlot = !!body && typeof body === 'object' && 'box_slot' in (body as object);
   if (!hasSlot && cur) data.box_slot = cur.box_slot;
@@ -607,7 +607,12 @@ export async function createKeyBundle(
   if (clean.length > 200) throw new BusinessError('Höchstens 200 Schlüssel auf einmal');
   const name = bundle?.trim() || null;
   for (const [i, r] of clean.entries()) {
-    if (!r.description) r.description = name ? `${name}${r.key_mark ? '' : ` (${i + 1})`}` : 'Schlüssel';
+    if (!r.description)
+      r.description = name
+        ? `${name}${r.key_mark ? '' : ` (${i + 1})`}`
+        : r.key_mark
+          ? `Schlüssel ${r.key_mark}`
+          : 'Schlüssel';
     if ((r.key_mark ?? '').length > 60) throw new BusinessError(`Zeile ${i + 1}: Nummer zu lang`);
     if ((r.box_slot ?? '').length > 40) throw new BusinessError(`Zeile ${i + 1}: Kasten-Nr. zu lang`);
   }

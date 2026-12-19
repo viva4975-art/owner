@@ -6836,3 +6836,10 @@ Testadresse.
   ID je Formular + Zeile → doppelt absenden legt nichts doppelt an, gleiche Nummer zweimal = Fehler, leere Zeilen
   übersprungen, ohne Beschreibung = Name des Bundes). Objektleitung nur ihre Objekte/Leute. Test in
   `keys-transfer.db.test.ts`.
+- 2026-12-19: **Interne Schlüsselnummer fest, „Schlüssel hinzufügen“ am Objekt, Bund-Feld weg** (Ahmed): Die interne
+  Schlüsselnummer (S-<Objektnr.>-NN) vergibt immer die App; sie steht im Schlüssel oben getrennt und ist nicht änderbar
+  (`saveKey` ignoriert eine mitgeschickte Nummer, neue Nummer nur bei Wechsel des Objekts). Objekt → Schlüssel: Kasten
+  „Schlüssel hinzufügen“ mit Zeilen Nummer auf dem Schlüssel · Beschreibung · Anzahl · Kasten-Nr., „+ weiterer
+  Schlüssel“ zählt die Nummer hoch (`KeyRowsInput` in `src/web/key-rows.tsx`, speichert über `/schluessel/bund`).
+  Feld „Bund (optional)“ überall entfernt (Spalte `keys.bundle` bleibt ungenutzt); ohne Beschreibung heißt der
+  Schlüssel „Schlüssel <Nummer>“. Schlüsselbuch-Knopf heißt „Mehrere Schlüssel“.

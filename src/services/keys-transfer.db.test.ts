@@ -105,4 +105,30 @@ describe.skipIf(!available)('Schlüssel: Kasten, Übergabe, Löschen', () => {
       createKeyBundle(sql, 'form-2', DEMO.siteSchool, null, [rows[0]!, rows[0]!], null, '2026-12-01', 't'),
     ).rejects.toThrow('doppelt');
   });
+
+  it('ohne Bund: Beschreibung aus der Nummer, interne Nummer nicht änderbar', async () => {
+    const r = await createKeyBundle(
+      sql,
+      'form-3',
+      DEMO.siteSchool,
+      null,
+      [{ key_mark: 'X-9', description: '', quantity: 1, box_slot: null }],
+      null,
+      '2026-12-01',
+      't',
+    );
+    const [k] = await sql<{ id: string; key_no: string; description: string; site_id: string }[]>`
+      select id, key_no, description, site_id from app.keys where key_mark = 'X-9'`;
+    expect(k!.description).toBe('Schlüssel X-9');
+    expect(k!.key_no).toBe(r.keyNos[0]);
+    await saveKey(
+      sql,
+      k!.id,
+      { site_id: k!.site_id, key_no: 'GEAENDERT', description: 'Tür', quantity: '1' },
+      null,
+      't',
+    );
+    const [k2] = await sql<{ key_no: string }[]>`select key_no from app.keys where id = ${k!.id}`;
+    expect(k2!.key_no).toBe(k!.key_no);
+  });
 });

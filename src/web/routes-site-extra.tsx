@@ -27,6 +27,7 @@ import { buildRiskAssessmentPdf, riskFacts } from '../services/risk-assessment.j
 import { listSafetySheets } from '../services/safety-sheets.js';
 import { zipHref } from './routes-files.js';
 import { Icon } from './icons.js';
+import { KeyRowsInput } from './key-rows.js';
 import { raw } from 'hono/html';
 import { pictoSvg } from '../pdf/pictos.js';
 import { anz, dateDe } from './layout.js';
@@ -649,16 +650,7 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
                     </td>
                     <td>
                       {k.description}
-                      {(k.key_mark || k.bundle) && (
-                        <div class="small mut">
-                          {[
-                            k.key_mark ? `Nr. auf dem Schlüssel: ${k.key_mark}` : '',
-                            k.bundle ? `Bund: ${k.bundle}` : '',
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </div>
-                      )}
+                      {k.key_mark && <div class="small mut">Nr. auf dem Schlüssel: {k.key_mark}</div>}
                       {k.notes && <div class="small mut">{k.notes}</div>}
                     </td>
                     <td class="r">{k.quantity}</td>
@@ -732,57 +724,22 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
               </tbody>
             </table>
           </div>
-          <form
-            method="post"
-            action={`/schluessel/${randomUUID()}`}
-            data-autosave={`${back}#neu`}
-            style="margin-top:18px"
-          >
+          <form method="post" action="/schluessel/bund" id="neu" style="margin-top:18px">
             <h3 class="panel-title">
-              <Icon name="plus" size={14} /> Schlüssel erfassen
+              <Icon name="plus" size={14} /> Schlüssel hinzufügen
             </h3>
+            <p class="small mut" style="margin-top:0">
+              Je Zeile die Nummer eintragen, die auf dem Schlüssel steht. Die interne Schlüsselnummer
+              (nächste: {nextNo}) vergibt die App automatisch.
+            </p>
+            <input type="hidden" name="form_id" value={randomUUID()} />
             <input type="hidden" name="site_id" value={s.id} />
             <input type="hidden" name="back" value={back} />
-            <div class="grid">
-              <div>
-                <label for="key_no">Interne Schlüsselnummer</label>
-                <input id="key_no" name="key_no" value={nextNo} required />
-              </div>
-              <div>
-                <label for="description">Beschreibung</label>
-                <input
-                  id="description"
-                  name="description"
-                  required
-                  placeholder="Haupteingang, Technikraum …"
-                />
-              </div>
-              <div>
-                <label for="key_mark">Nummer auf dem Schlüssel</label>
-                <input id="key_mark" name="key_mark" maxlength={60} placeholder="eingeprägte Nr." />
-              </div>
-              <div>
-                <label for="quantity">Anzahl</label>
-                <input id="quantity" name="quantity" type="number" min={1} value="1" />
-              </div>
-              <div>
-                <label for="box_slot">Schlüsselkasten-Nr. (im Büro)</label>
-                <input id="box_slot" name="box_slot" maxlength={40} placeholder="z. B. 12" />
-              </div>
-              <div>
-                <label for="notes">Notiz</label>
-                <input id="notes" name="notes" />
-              </div>
-            </div>
-            <div class="actions">
-              <button class="btn">Schlüssel speichern</button>
-              <a
-                class="btn sec"
-                href={`/schluessel/bund?objekt=${s.id}&zurueck=${encodeURIComponent(back)}`}
-                data-nodlg
-              >
-                <Icon name="plus" size={14} /> Mehrere Schlüssel (Bund)
-              </a>
+            <KeyRowsInput rows={1} />
+            <div class="actions" style="margin-top:12px">
+              <button class="btn">
+                <span id="bund-n">1</span> Schlüssel speichern
+              </button>
             </div>
           </form>
         </>

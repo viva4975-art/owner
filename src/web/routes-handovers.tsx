@@ -1386,9 +1386,10 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
             site_no: string;
             mine: boolean;
             box_slot: string | null;
+            key_mark: string | null;
           }[]
         >`
-          select k.id, k.key_no, k.description, s.name as site_name, s.site_no, k.box_slot,
+          select k.id, k.key_no, k.description, s.name as site_name, s.site_no, k.box_slot, k.key_mark,
                  (exists (select 1 from app.employee_sites es where es.employee_id = ${e.id} and es.site_id = s.id)
                   or exists (select 1 from app.shift_plans p where p.employee_id = ${e.id} and p.site_id = s.id
                                and (p.valid_until is null or p.valid_until >= current_date))) as mine
@@ -1519,6 +1520,7 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
                           .map((k) => (
                             <option value={k.id}>
                               {k.key_no} · {k.site_name} · {k.description}
+                              {k.key_mark ? ` · Nr. ${k.key_mark}` : ''}
                               {k.box_slot ? ` · Kasten ${k.box_slot}` : ''}
                             </option>
                           ))}
@@ -1530,6 +1532,7 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
                         .map((k) => (
                           <option value={k.id}>
                             {k.key_no} · {k.site_name} · {k.description}
+                            {k.key_mark ? ` · Nr. ${k.key_mark}` : ''}
                             {k.box_slot ? ` · Kasten ${k.box_slot}` : ''}
                           </option>
                         ))}

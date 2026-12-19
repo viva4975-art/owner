@@ -6826,3 +6826,13 @@ Testadresse.
   **Löschen** geht jetzt auch bei ausgegebenen Schlüsseln: Rückgabe wird automatisch gebucht, mit Protokoll nur
   ausgeblendet (Nachweis bleibt). Neue Empfangsbestätigung für die neue Person unter Übergaben drucken. Test
   `keys-transfer.db.test.ts`.
+- 2026-12-19: **Interne Schlüsselnummer + Schlüsselbund** (Ahmed): „Schlüsselnummer“ heißt jetzt **„Interne
+  Schlüsselnummer“** (S-<Objektnr.>-NN, Listen „Interne Nr.“). Neue Felder je Schlüssel **„Nummer auf dem Schlüssel“**
+  (eingeprägte Nr./Schließanlage, `keys.key_mark`) und **„Bund“** (`keys.bundle`, Migration `20270234000001`); stehen in
+  Schlüsselbuch, Objekt → Schlüssel und in der Ausgabe-Auswahl beim Mitarbeiter. **Mehrere Schlüssel (Bund)**
+  (`/schluessel/bund`, Knopf im Schlüsselbuch und unter Objekt → Schlüssel): Objekt, Name des Bundes, je Zeile Nummer auf
+  dem Schlüssel, Beschreibung, Anzahl, Kasten-Nr.; „+ weiterer Schlüssel“ zählt die Nummer hoch (A-07 → A-08); optional
+  gleich ausgeben. Jeder Schlüssel bekommt der Reihe nach seine interne Nummer (`createKeyBundle`, eine Transaktion, feste
+  ID je Formular + Zeile → doppelt absenden legt nichts doppelt an, gleiche Nummer zweimal = Fehler, leere Zeilen
+  übersprungen, ohne Beschreibung = Name des Bundes). Objektleitung nur ihre Objekte/Leute. Test in
+  `keys-transfer.db.test.ts`.

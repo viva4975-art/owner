@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { Sql, Tx } from '../db/client.js';
 import { parseEuro, parseQuantity } from '../domain/money/money.js';
@@ -443,6 +444,10 @@ export interface KeyRow {
   notes: string | null;
   /** Platz im Schlüsselkasten im Büro (Haken-/Fach-Nr.) */
   box_slot: string | null;
+  /** Nummer, die auf dem Schlüssel steht (Prägung/Schließanlage) */
+  key_mark: string | null;
+  /** Name des Bundes, wenn mehrere Schlüssel zusammen erfasst wurden */
+  bundle: string | null;
   version: number;
   /** Als verloren gemeldet (nicht ausgebbar, bis „gefunden“ gebucht ist) */
   lost_at: string | null;
@@ -459,6 +464,14 @@ export const keyInput = z.object({
   box_slot: z.preprocess(
     (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
     z.string().trim().max(40, 'Schlüsselkasten-Nr. zu lang').nullable().default(null),
+  ),
+  key_mark: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
+    z.string().trim().max(60, 'Nummer auf dem Schlüssel zu lang').nullable().default(null),
+  ),
+  bundle: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
+    z.string().trim().max(80, 'Name des Bundes zu lang').nullable().default(null),
   ),
 });
 
@@ -541,14 +554,93 @@ export async function saveKey(
 ) {
   const data = parse(keyInput, body);
   const [cur] = await sql<
-    { key_no: string; site_id: string; box_slot: string | null }[]
-  >`select key_no, site_id, box_slot from app.keys where id = ${id}`;
+    {
+      key_no: string;
+      site_id: string;
+      box_slot: string | null;
+      key_mark: string | null;
+      bundle: string | null;
+    }[]
+  >`select key_no, site_id, box_slot, key_mark, bundle from app.keys where id = ${id}`;
   if (!data.key_no)
     data.key_no = cur && cur.site_id === data.site_id ? cur.key_no : await nextKeyNo(sql, data.site_id);
   // Formulare ohne das Feld (z. B. ältere) lassen den Kasten-Platz unverändert
   const hasSlot = !!body && typeof body === 'object' && 'box_slot' in (body as object);
   if (!hasSlot && cur) data.box_slot = cur.box_slot;
+  const has = (f: string) => !!body && typeof body === 'object' && f in (body as object);
+  if (!has('key_mark') && cur) data.key_mark = cur.key_mark;
+  if (!has('bundle') && cur) data.bundle = cur.bundle;
   await upsert(sql, 'keys', id, data, expectedVersion, 'Der Schlüssel', actor);
+}
+
+export interface KeyBundleRow {
+  key_mark: string | null;
+  description: string;
+  quantity: number;
+  box_slot: string | null;
+}
+
+/**
+ * Mehrere Schlüssel auf einmal anlegen (z. B. ein Bund für ein Objekt). Jeder bekommt die nächste interne
+ * Nummer S-<Objektnr.>-NN, die Nummer auf dem Schlüssel wird mitgespeichert. Feste IDs je Formular + Zeile →
+ * doppelt absenden legt nichts doppelt an. Optional gleich an eine Person ausgeben.
+ */
+export async function createKeyBundle(
+  sql: Sql,
+  formId: string,
+  siteId: string,
+  bundle: string | null,
+  rows: KeyBundleRow[],
+  issueTo: string | null,
+  issueAt: string,
+  actor: string,
+): Promise<{ created: number; keyNos: string[] }> {
+  const clean = rows
+    .map((r) => ({
+      key_mark: r.key_mark?.trim() || null,
+      description: r.description.trim(),
+      quantity: Number.isInteger(r.quantity) && r.quantity > 0 ? r.quantity : 1,
+      box_slot: r.box_slot?.trim() || null,
+    }))
+    .filter((r) => r.key_mark || r.description);
+  if (!clean.length) throw new BusinessError('Bitte mindestens einen Schlüssel eintragen');
+  if (clean.length > 200) throw new BusinessError('Höchstens 200 Schlüssel auf einmal');
+  const name = bundle?.trim() || null;
+  for (const [i, r] of clean.entries()) {
+    if (!r.description) r.description = name ? `${name}${r.key_mark ? '' : ` (${i + 1})`}` : 'Schlüssel';
+    if ((r.key_mark ?? '').length > 60) throw new BusinessError(`Zeile ${i + 1}: Nummer zu lang`);
+    if ((r.box_slot ?? '').length > 40) throw new BusinessError(`Zeile ${i + 1}: Kasten-Nr. zu lang`);
+  }
+  const dup = clean.map((r) => r.key_mark).filter((m, i, a) => m && a.indexOf(m) !== i);
+  if (dup.length) throw new BusinessError(`Nummer doppelt eingetragen: ${[...new Set(dup)].join(', ')}`);
+  const uuidFrom = (t: string) => {
+    const h = createHash('md5').update(t).digest('hex');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  };
+  const keyNos: string[] = [];
+  let created = 0;
+  await sql.begin(async (tx) => {
+    await tx`select id from app.sites where id = ${siteId} for update`;
+    for (const [i, r] of clean.entries()) {
+      const id = uuidFrom(`keybund:${formId}:${i}`);
+      const [ex] = await tx<{ key_no: string }[]>`select key_no from app.keys where id = ${id}`;
+      if (ex) {
+        keyNos.push(ex.key_no);
+        continue;
+      }
+      const keyNo = await nextKeyNo(tx, siteId);
+      await tx`insert into app.keys (id, key_no, site_id, description, quantity, box_slot, key_mark, bundle)
+               values (${id}, ${keyNo}, ${siteId}, ${r.description}, ${r.quantity}, ${r.box_slot}, ${r.key_mark}, ${name})`;
+      if (issueTo)
+        await keyActionTx(tx, id, 'ausgabe', issueTo, issueAt, name ? `Bund ${name}` : null, actor);
+      keyNos.push(keyNo);
+      created++;
+    }
+    if (created)
+      await tx`insert into app.audit_log (actor, action, entity, entity_id, details)
+               values (${actor}, 'create', 'keys', ${siteId}, ${tx.json({ bund: name, schluessel: keyNos, ausgabe_an: issueTo })})`;
+  });
+  return { created, keyNos };
 }
 
 export type KeyAction = 'ausgabe' | 'rueckgabe' | 'verlust' | 'gefunden';

@@ -632,7 +632,7 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
             <table>
               <thead>
                 <tr>
-                  <th>Nr.</th>
+                  <th>Interne Nr.</th>
                   <th>Beschreibung</th>
                   <th class="r">Anzahl</th>
                   <th>Bei</th>
@@ -649,6 +649,16 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
                     </td>
                     <td>
                       {k.description}
+                      {(k.key_mark || k.bundle) && (
+                        <div class="small mut">
+                          {[
+                            k.key_mark ? `Nr. auf dem Schlüssel: ${k.key_mark}` : '',
+                            k.bundle ? `Bund: ${k.bundle}` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </div>
+                      )}
                       {k.notes && <div class="small mut">{k.notes}</div>}
                     </td>
                     <td class="r">{k.quantity}</td>
@@ -735,7 +745,7 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
             <input type="hidden" name="back" value={back} />
             <div class="grid">
               <div>
-                <label for="key_no">Schlüsselnummer</label>
+                <label for="key_no">Interne Schlüsselnummer</label>
                 <input id="key_no" name="key_no" value={nextNo} required />
               </div>
               <div>
@@ -746,6 +756,10 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
                   required
                   placeholder="Haupteingang, Technikraum …"
                 />
+              </div>
+              <div>
+                <label for="key_mark">Nummer auf dem Schlüssel</label>
+                <input id="key_mark" name="key_mark" maxlength={60} placeholder="eingeprägte Nr." />
               </div>
               <div>
                 <label for="quantity">Anzahl</label>
@@ -762,6 +776,13 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
             </div>
             <div class="actions">
               <button class="btn">Schlüssel speichern</button>
+              <a
+                class="btn sec"
+                href={`/schluessel/bund?objekt=${s.id}&zurueck=${encodeURIComponent(back)}`}
+                data-nodlg
+              >
+                <Icon name="plus" size={14} /> Mehrere Schlüssel (Bund)
+              </a>
             </div>
           </form>
         </>

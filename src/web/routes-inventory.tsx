@@ -26,6 +26,7 @@ import {
   saveDevice,
   saveKey,
   setKeyBoxSlot,
+  createKeyBundle,
   transferKeys,
   saveSupplier,
   suggestArticleNo,
@@ -61,13 +62,26 @@ const siteBack = (v: unknown) =>
     ? v
     : null;
 
-/** Schlüsselnummer folgt dem Objekt, solange sie nicht von Hand geändert wurde. */
+/** Interne Schlüsselnummer folgt dem Objekt, solange sie nicht von Hand geändert wurde. */
 const KEYNO_JS = `
 (function(){var f=document.getElementById('key_no'),s=document.getElementById('site_id');if(!f||!s)return;
 var m=JSON.parse(f.getAttribute('data-next')||'{}'),auto=f.value===''||Object.values(m).indexOf(f.value)>=0;
 f.addEventListener('input',function(){auto=f.value===''});
 s.addEventListener('change',function(){if(auto&&m[s.value]){f.value=m[s.value];}});
 if(f.value===''&&m[s.value])f.value=m[s.value];})();`;
+
+/** Bund: Zeilen hinzufügen/entfernen. */
+const BUND_JS = `(function(){var tb=document.getElementById('bund-rows'),add=document.getElementById('bund-add');if(!tb||!add)return;
+function renum(){Array.prototype.forEach.call(tb.querySelectorAll('tr'),function(tr,i){var c=tr.querySelector('.bund-i');if(c)c.textContent=String(i+1)});
+var n=document.getElementById('bund-n');if(n)n.textContent=String(tb.querySelectorAll('tr').length)}
+add.addEventListener('click',function(){var last=tb.querySelector('tr:last-child');if(!last)return;var tr=last.cloneNode(true);
+Array.prototype.forEach.call(tr.querySelectorAll('input'),function(x){x.value=x.name==='quantity'?'1':''});
+var mk=last.querySelector('input[name=key_mark]'),m=mk&&mk.value.match(/^(.*?)(\\d+)$/);
+if(m){var nm=tr.querySelector('input[name=key_mark]');var num=String(Number(m[2])+1);while(num.length<m[2].length)num='0'+num;nm.value=m[1]+num}
+tb.appendChild(tr);renum();var f=tr.querySelector('input[name=key_mark]');if(f)f.focus()});
+tb.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.bund-del');if(!b)return;
+if(tb.querySelectorAll('tr').length<2){Array.prototype.forEach.call(b.closest('tr').querySelectorAll('input'),function(x){x.value=x.name==='quantity'?'1':''});return}
+b.closest('tr').remove();renum()});renum()})();`;
 
 const KEYS_BULK_JS = `(function(){var all=document.getElementById('keys-all'),n=document.getElementById('keys-n');
 function picks(){return Array.prototype.slice.call(document.querySelectorAll('input.key-pick'))}
@@ -782,7 +796,10 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
       'inventar',
       <>
         <PageHead title="Schlüsselbuch">
-          <a class="btn" href={`/schluessel/${randomUUID()}`} style="margin-left:auto">
+          <a class="btn sec" href="/schluessel/bund" style="margin-left:auto">
+            <Icon name="plus" /> Mehrere Schlüssel (Bund)
+          </a>
+          <a class="btn" href={`/schluessel/${randomUUID()}`}>
             <Icon name="plus" /> Schlüssel erfassen
           </a>
         </PageHead>
@@ -891,7 +908,7 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
                 <th data-noxf>
                   <input type="checkbox" id="keys-all" aria-label="Alle markieren" title="Alle markieren" />
                 </th>
-                <th>Nr.</th>
+                <th>Interne Nr.</th>
                 <th>Objekt</th>
                 <th>Beschreibung</th>
                 <th class="r">Anzahl</th>
@@ -930,7 +947,19 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
                     <a href={`/objekte/${k.site_id}`}>{k.site_name}</a>
                     <div class="small mut">{k.site_no}</div>
                   </td>
-                  <td>{k.description}</td>
+                  <td>
+                    {k.description}
+                    {(k.key_mark || k.bundle) && (
+                      <div class="small mut">
+                        {[
+                          k.key_mark ? `Nr. auf dem Schlüssel: ${k.key_mark}` : '',
+                          k.bundle ? `Bund: ${k.bundle}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    )}
+                  </td>
                   <td class="r">{k.quantity}</td>
                   <td>
                     {k.lost_at ? (
@@ -1003,6 +1032,174 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
         <script dangerouslySetInnerHTML={{ __html: KEYS_BULK_JS }} />
       </>,
     );
+  });
+
+  // Mehrere Schlüssel auf einmal (Bund) – interne Nummern werden der Reihe nach vergeben
+  app.get('/schluessel/bund', async (c) => {
+    const [sites, employees, nextNos] = await Promise.all([
+      listSites(sql).then((l) =>
+        l.filter((s) => s.active && (!c.get('sites') || c.get('sites')!.includes(s.id))),
+      ),
+      listEmployees(sql, { status: 'aktiv', ...(c.get('sites') ? { siteIds: c.get('sites')! } : {}) }),
+      nextKeyNos(sql),
+    ]);
+    const pre = c.req.query('objekt') ?? '';
+    const backTo = siteBack(c.req.query('zurueck'));
+    const rows = [0, 1, 2];
+    return page(
+      c,
+      'Mehrere Schlüssel (Bund)',
+      'inventar',
+      <>
+        <PageHead
+          title="Mehrere Schlüssel anlegen (Bund)"
+          crumbs={[['Schlüsselbuch', backTo ?? '/schluessel']]}
+        />
+        <form method="post" action="/schluessel/bund" class="card" data-wizard="off">
+          <input type="hidden" name="form_id" value={randomUUID()} />
+          {backTo && <input type="hidden" name="back" value={backTo} />}
+          <div class="grid">
+            <div>
+              <label for="site_id">Objekt</label>
+              <select id="site_id" name="site_id" required>
+                <option value="">– bitte wählen –</option>
+                <SiteOptions sites={sites} selected={pre || undefined} />
+              </select>
+            </div>
+            <Field
+              name="bundle"
+              label="Name des Bundes (optional)"
+              placeholder="z. B. Bund Hausmeister, Bund 1"
+            />
+          </div>
+          <p class="small mut" id="bund-next" data-next={JSON.stringify(nextNos)}>
+            Jeder Schlüssel bekommt eine eigene interne Nummer (S-Objektnr.-NN, der Reihe nach). Tragen Sie je
+            Zeile die Nummer ein, die auf dem Schlüssel steht. Mit „+ weiterer Schlüssel“ wird die Nummer
+            hochgezählt.
+          </p>
+          <div class="tbl">
+            <table class="keep">
+              <thead>
+                <tr>
+                  <th style="width:36px">#</th>
+                  <th>Nummer auf dem Schlüssel</th>
+                  <th>Beschreibung (z. B. Tür/Raum)</th>
+                  <th class="r" style="width:80px">
+                    Anzahl
+                  </th>
+                  <th style="width:130px">Kasten-Nr. (Büro)</th>
+                  <th style="width:40px" />
+                </tr>
+              </thead>
+              <tbody id="bund-rows">
+                {rows.map(() => (
+                  <tr>
+                    <td class="bund-i mut" />
+                    <td>
+                      <input name="key_mark" maxlength={60} aria-label="Nummer auf dem Schlüssel" />
+                    </td>
+                    <td>
+                      <input name="description" maxlength={200} aria-label="Beschreibung" />
+                    </td>
+                    <td>
+                      <input name="quantity" type="number" min={1} value="1" aria-label="Anzahl" />
+                    </td>
+                    <td>
+                      <input name="box_slot" maxlength={40} aria-label="Kasten-Nr." />
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        class="btn sm ghost bund-del"
+                        title="Zeile entfernen"
+                        aria-label="Zeile entfernen"
+                      >
+                        ×
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="btn sm sec" id="bund-add" style="margin-top:8px">
+            <Icon name="plus" size={14} /> weiterer Schlüssel
+          </button>
+          <div class="grid" style="margin-top:14px">
+            <div>
+              <label for="issue_to">Gleich ausgeben an (optional)</label>
+              <select id="issue_to" name="issue_to">
+                <option value="">– im Büro lassen –</option>
+                {employees.map((e) => (
+                  <option value={e.id}>
+                    {e.last_name}, {e.first_name}
+                    {e.personnel_no ? ` (${e.personnel_no})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Field name="issue_at" label="Ausgabe am" value={todayBerlin()} type="date" />
+          </div>
+          <p class="small mut">Leere Zeilen werden nicht angelegt.</p>
+          <div class="formfoot">
+            <button class="btn">
+              <span id="bund-n">3</span> Schlüssel anlegen
+            </button>
+            <a class="btn sec" href={backTo ?? '/schluessel'}>
+              Abbrechen
+            </a>
+          </div>
+          <script dangerouslySetInnerHTML={{ __html: BUND_JS }} />
+        </form>
+      </>,
+    );
+  });
+
+  app.post('/schluessel/bund', async (c) => {
+    const b = await c.req.parseBody({ all: true });
+    const arr = (v: unknown) =>
+      (Array.isArray(v) ? v : v === undefined ? [] : [v]).map((x) => String(x ?? ''));
+    const siteId = String(b.site_id ?? '');
+    if (!siteId) throw new BusinessError('Bitte ein Objekt wählen');
+    assertSite(c, siteId);
+    const marks = arr(b.key_mark);
+    const descs = arr(b.description);
+    const qtys = arr(b.quantity);
+    const slots = arr(b.box_slot);
+    const rows = marks.map((m, i) => ({
+      key_mark: m,
+      description: descs[i] ?? '',
+      quantity: Math.trunc(Number(qtys[i] || 1)),
+      box_slot: slots[i] ?? '',
+    }));
+    const issueTo = typeof b.issue_to === 'string' && b.issue_to ? b.issue_to : null;
+    if (issueTo) {
+      const scope = c.get('sites');
+      if (
+        scope &&
+        !(await listEmployees(sql, { status: 'aktiv', siteIds: scope })).some((e) => e.id === issueTo)
+      )
+        throw new BusinessError('Schlüssel nur an Mitarbeitende Ihrer Objekte ausgeben');
+    }
+    const at =
+      typeof b.issue_at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.issue_at) ? b.issue_at : todayBerlin();
+    const formId = typeof b.form_id === 'string' && b.form_id ? b.form_id : randomUUID();
+    const r = await createKeyBundle(
+      sql,
+      formId,
+      siteId,
+      typeof b.bundle === 'string' ? b.bundle : null,
+      rows,
+      issueTo,
+      at,
+      c.get('actor'),
+    );
+    const nos = r.keyNos.length > 1 ? `${r.keyNos[0]} bis ${r.keyNos[r.keyNos.length - 1]}` : r.keyNos[0];
+    return back(c, siteBack(b.back) ?? `/objekte/${siteId}/schluessel`, {
+      ok: r.created
+        ? `${r.created} Schlüssel angelegt (${nos})${issueTo ? ' und ausgegeben' : ''}.`
+        : 'Schlüssel waren schon angelegt.',
+    });
   });
 
   app.post('/schluessel/sammel', async (c) => {
@@ -1088,7 +1285,7 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
                 </select>
               </div>
               <div>
-                <label for="key_no">Schlüsselnummer</label>
+                <label for="key_no">Interne Schlüsselnummer</label>
                 <input
                   id="key_no"
                   name="key_no"
@@ -1104,7 +1301,19 @@ export function registerInventoryRoutes({ app, deps, page, back }: Ctx) {
                 required
                 placeholder="Haupteingang, Technikraum …"
               />
+              <Field
+                name="key_mark"
+                label="Nummer auf dem Schlüssel"
+                value={k?.key_mark ?? ''}
+                placeholder="eingeprägte Nr., z. B. 1234-07"
+              />
               <Field name="quantity" label="Anzahl" value={k?.quantity ?? 1} type="number" />
+              <Field
+                name="bundle"
+                label="Bund (optional)"
+                value={k?.bundle ?? ''}
+                placeholder="z. B. Bund Hausmeister"
+              />
               <Field
                 name="box_slot"
                 label="Schlüsselkasten-Nr. (im Büro)"

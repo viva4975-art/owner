@@ -1,6 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Sql } from '../db/client.js';
-import { deleteKey, getKey, keyAction, keyLog, saveKey, setKeyBoxSlot, transferKeys } from './inventory.js';
+import {
+  createKeyBundle,
+  deleteKey,
+  getKey,
+  keyAction,
+  keyLog,
+  saveKey,
+  setKeyBoxSlot,
+  transferKeys,
+} from './inventory.js';
 import { DEMO } from './seed.js';
 import { dbAvailable, freshDatabase } from './testing.js';
 
@@ -62,5 +71,38 @@ describe.skipIf(!available)('Schlüssel: Kasten, Übergabe, Löschen', () => {
       select deleted_at, holder_employee_id from app.keys where id = ${K2}`;
     expect(k!.deleted_at).not.toBeNull();
     expect(k!.holder_employee_id).toBeNull();
+  });
+
+  it('Bund: mehrere Schlüssel mit eigener Nummer, doppelt absenden legt nichts doppelt an', async () => {
+    const rows = [
+      { key_mark: '1234-01', description: 'Haupteingang', quantity: 1, box_slot: '5' },
+      { key_mark: '1234-02', description: '', quantity: 2, box_slot: null },
+      { key_mark: '', description: '', quantity: 1, box_slot: '' },
+    ];
+    const r = await createKeyBundle(sql, 'form-1', DEMO.siteSchool, 'Bund HM', rows, B, '2026-12-01', 't');
+    expect(r.created).toBe(2);
+    const again = await createKeyBundle(
+      sql,
+      'form-1',
+      DEMO.siteSchool,
+      'Bund HM',
+      rows,
+      B,
+      '2026-12-01',
+      't',
+    );
+    expect(again.created).toBe(0);
+    expect(again.keyNos).toEqual(r.keyNos);
+    const ks = await sql<
+      { key_no: string; key_mark: string; bundle: string; description: string; holder_employee_id: string }[]
+    >`
+      select key_no, key_mark, bundle, description, holder_employee_id from app.keys where bundle = 'Bund HM' order by key_no`;
+    expect(ks.map((k) => k.key_mark)).toEqual(['1234-01', '1234-02']);
+    expect(ks[1]!.description).toBe('Bund HM');
+    expect(ks.every((k) => k.holder_employee_id === B)).toBe(true);
+    expect(new Set(ks.map((k) => k.key_no)).size).toBe(2);
+    await expect(
+      createKeyBundle(sql, 'form-2', DEMO.siteSchool, null, [rows[0]!, rows[0]!], null, '2026-12-01', 't'),
+    ).rejects.toThrow('doppelt');
   });
 });

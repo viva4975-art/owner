@@ -714,6 +714,15 @@ ${absenceCss(
             )}
           </details>
         )}
+        {d.view === 'lohnarten' && rows.some(isSalary) && (
+          <p class="small mut" style="margin:6px 0">
+            <span
+              style={`display:inline-block;width:12px;height:12px;border-radius:3px;background:${LEX_BG};vertical-align:-2px;margin-right:6px`}
+            />
+            Festgehalt: in Lexware eintragen – Urlaub und Krank als Stunden, das Gehalt ist um diese Anteile
+            gemindert (Summe = Monatsgehalt). Stunden zählen nicht in „Bezahlt gesamt“.
+          </p>
+        )}
         <div class="tbl">
           <table>
             <thead>
@@ -865,8 +874,15 @@ ${absenceCss(
                       <>
                         {lc.map((col) => (
                           <td
-                            class={`${col.kind === 'txt' ? '' : 'r'}${col.abs && lohnText(col, col.val(x)) ? ` abscell ${col.abs}` : ''}`}
-                            style={col.key === 'gesamt' ? 'font-weight:700' : undefined}
+                            class={`${col.kind === 'txt' ? '' : 'r'}${!lexIn(x, col) && col.abs && lohnText(col, col.val(x)) ? ` abscell ${col.abs}` : ''}`}
+                            style={
+                              lexIn(x, col)
+                                ? `background:${LEX_BG};font-weight:700`
+                                : col.key === 'gesamt'
+                                  ? 'font-weight:700'
+                                  : undefined
+                            }
+                            title={lexIn(x, col) ? 'in Lexware eintragen' : undefined}
                           >
                             {lohnText(col, col.val(x))}
                           </td>
@@ -1000,10 +1016,15 @@ ${absenceCss(
     urlaubsabgeltung: 'Urlaubsabgeltung',
   };
   const isSalary = (x: Row) => !!x.p?.salary;
-  // Festgehalt: keine Stunden – außer Urlaubsabgeltung (wird zusätzlich zum Gehalt ausgezahlt)
-  // Festgehalt: keine Stunden – außer Krank (Gehalt dafür gemindert, Ahmed 25.11.) und Urlaubsabgeltung
-  const mins = (x: Row, k: HourType) =>
-    isSalary(x) && k !== 'urlaubsabgeltung' && k !== 'krank' ? 0 : (x.p?.minutes[k] ?? 0);
+  // Festgehalt: keine Stunden – außer Urlaub und Krank (Gehalt dafür gemindert, Ahmed 25.11./20.12.) und
+  // Urlaubsabgeltung (wird zusätzlich zum Gehalt ausgezahlt)
+  const SAL_HOURS: HourType[] = ['urlaubsabgeltung', 'krank', 'urlaub'];
+  const mins = (x: Row, k: HourType) => (isSalary(x) && !SAL_HOURS.includes(k) ? 0 : (x.p?.minutes[k] ?? 0));
+  /** Festgehalt: Werte, die in Lexware von Hand einzutragen sind (Urlaub/Krank-Stunden, Restgehalt, Abzug) –
+   * farbig hervorgehoben (Ahmed 20.12.) */
+  const LEX_IN = new Set(['urlaub', 'krank', 'gehalt', 'abzug', 'urlaubsabgeltung']);
+  const lexIn = (x: Row, col: LCol) => isSalary(x) && LEX_IN.has(col.key) && !!lohnText(col, col.val(x));
+  const LEX_BG = '#fde68a';
   const lohnCols = (rows: Row[]): LCol[] => {
     const any = (f: (x: Row) => boolean) => rows.some(f);
     const cols: LCol[] = [];
@@ -1035,7 +1056,7 @@ ${absenceCss(
         key: 'gehalt',
         label: 'Gehalt €',
         kind: 'eur',
-        val: (x) => (x.p?.salary ? x.p.salary.cents - x.p.salarySickCents : 0n),
+        val: (x) => (x.p?.salary ? x.p.salary.cents - x.p.salarySickCents - x.p.salaryVacationCents : 0n),
       });
     if (any((x) => (x.p?.unpaidDeductionCents ?? 0n) > 0n))
       cols.push({
@@ -1050,7 +1071,8 @@ ${absenceCss(
       key: 'gesamt',
       label: 'Bezahlt gesamt',
       kind: 'h',
-      val: (x) => LBASE.reduce((a, k) => a + mins(x, k), 0),
+      // Festgehalt: Stunden nur zur Info (bezahlt wird das Gehalt), nicht in „Bezahlt gesamt“
+      val: (x) => (isSalary(x) ? 0 : LBASE.reduce((a, k) => a + mins(x, k), 0)),
     });
     return cols;
   };
@@ -1185,7 +1207,11 @@ ${absenceCss(
           if (!text) return '';
           return {
             text,
-            ...(c.abs ? { fill: rgb01(ABSENCE_COLORS[c.abs].tint) } : {}),
+            ...(lexIn(x, c)
+              ? { fill: rgb01(LEX_BG), bold: true }
+              : c.abs
+                ? { fill: rgb01(ABSENCE_COLORS[c.abs].tint) }
+                : {}),
             ...(c.key === 'gesamt' ? { bold: true } : {}),
           };
         }),
@@ -1194,7 +1220,7 @@ ${absenceCss(
       fontSize: 8.5,
       footnote:
         'Lohnarten für die Lohnabrechnung (je Einsatz die erfasste Zeit, sonst die geplante). Zuschlagsstunden (Nacht, Sonn-/Feiertag, ' +
-        'Mehrarbeit) zusätzlich zu den bezahlten Stunden, Sätze laut Einstellungen. Festgehalt: nur Gehalt, keine Stunden. Vertraulich – Personaldaten.',
+        'Mehrarbeit) zusätzlich zu den bezahlten Stunden, Sätze laut Einstellungen. Festgehalt: Urlaub und Krank als Stunden, Gehalt = Rest; gelb = in Lexware eintragen (Stunden nicht in „Bezahlt gesamt“). Vertraulich – Personaldaten.',
     });
     return new Response(pdf, {
       headers: {

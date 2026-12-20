@@ -42,6 +42,7 @@ describe('Lexware ASCII-Export', () => {
       wage_cents: 4000n,
       salary: { type: 'gf_gehalt', cents: 500000n },
       salarySickCents: 0n,
+      salaryVacationCents: 40000n,
       bp,
       minutes: { normal: 9000, urlaub: 480, nacht: 60 },
       surchargeCents: { ...zeroCents, nacht: 1200n },
@@ -71,7 +72,10 @@ describe('Lexware ASCII-Export', () => {
       } as never,
       '2026-11',
     );
-    expect(text).toBe('2026;11;1;300;5000,00\r\n2026;11;1;2010;12,00\r\n2026;11;2;500;30,00\r\n');
+    // Urlaub als Stunden, Gehalt = Rest (Ahmed 20.12.)
+    expect(text).toBe(
+      '2026;11;1;300;4600,00\r\n2026;11;1;1100;8,00\r\n2026;11;1;2010;12,00\r\n2026;11;2;500;30,00\r\n',
+    );
   });
 
   it('Gehalts-Lohnart und anteiliges Gehalt', () => {

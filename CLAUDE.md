@@ -6872,3 +6872,12 @@ Testadresse.
   „Schlüssel erfassen → Schlüsselbund“ je Schlüssel anlegt (`bundleParts`/`keyTableRows` in `key-protocol-pdf.ts`), nur wenn
   die Stückzahlen zusammen die Anzahl des Bunds ergeben (sonst freie Notiz, eine Zeile). Schon erstellte Protokolle bleiben
   wie archiviert; ein neues entsteht beim nächsten „Protokoll erstellen“.
+- 2026-12-20: **Lohnarten Festgehalt: Urlaub und Krank getrennt, Rest als Gehalt, einzutragende Werte gelb** (Ahmed):
+  Bei Festgehalt stehen jetzt auch Urlaubsstunden als Lohnart „Urlaub“ (wie Krank seit 25.11.); das Gehalt wird um den
+  Urlaubs- und Krank-Anteil gemindert (`PayrollRow.salaryVacationCents` = Gehalt ÷ Soll-Minuten laut Plan ×
+  Urlaubs-Minuten, gedeckelt), Summe = Monatsgehalt. Gilt für Stundenliste & Lohnarten (Bildschirm, CSV, PDF), CSV
+  Lohnprogramm (Urlaub mit Betrag) und Lexware ASCII (Urlaub-Stunden). Stunden von Festgehalt zählen nicht in „Bezahlt
+  gesamt“. Werte, die bei Festgehalt in Lexware einzutragen sind (Urlaub, Krank, Gehalt-Rest, Abzug unbezahlt,
+  Urlaubsabgeltung), sind am Bildschirm und im PDF gelb hervorgehoben (mit Hinweiszeile). **Rechtlich:** Urlaubsentgelt
+  bei Festgehalt ist das unveränderte Gehalt (§ 11 BUrlG) – die Aufteilung ist nur eine Buchungsaufteilung; der
+  Stundensatz für Urlaub/Krank in Lexware muss Gehalt ÷ Soll-Stunden entsprechen, sonst stimmt die Summe nicht.

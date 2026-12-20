@@ -153,4 +153,25 @@ describe.skipIf(!available)('Lohnexport mit Abwesenheiten (Datenbank)', () => {
     );
     expect(text).toBe('2026;11;7702;400;529,29\r\n2026;11;7702;990;-83,57\r\n2026;11;7702;300;4,00\r\n');
   });
+
+  it('Festgehalt und Urlaub: Urlaubs-Stunden als Lohnart, Gehalt = Rest (Krank und Urlaub getrennt)', async () => {
+    // Krank 09./10.11. aus dem Test davor, dazu Urlaub Do 12.11. 2 Std.
+    await absence(mini, 'urlaub', '2026-11-12', '2026-11-12', [['2026-11-12', 120]], true);
+    const [r] = await payrollMonth(sql, '2026-11', mini, { cutoff: '2026-10-31' });
+    expect(r!.minutes.urlaub).toBe(120);
+    // Urlaub halb so viele Stunden wie Krank (4 Std.) → halber Betrag (±1 Cent Rundung)
+    expect(Number(r!.salarySickCents - 2n * r!.salaryVacationCents)).toBeLessThanOrEqual(1);
+    const { text } = payrollLexwareAscii(
+      [r!],
+      {
+        wage_type_numbers: { aushilfsgehalt: '400', unbezahlt: '990', krank: '300', urlaub: '200' },
+        overtime_bp: 2500,
+      } as never,
+      '2026-11',
+    );
+    const rest = r!.salary!.cents - r!.salarySickCents - r!.salaryVacationCents;
+    expect(text).toContain(`2026;11;7702;400;${rest / 100n},${String(rest % 100n).padStart(2, '0')}`);
+    expect(text).toContain('2026;11;7702;200;2,00');
+    expect(text).toContain('2026;11;7702;300;4,00');
+  });
 });

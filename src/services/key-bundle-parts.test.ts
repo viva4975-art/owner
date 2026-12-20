@@ -23,7 +23,7 @@ describe('Schlüsselbund im Protokoll', () => {
           description: 'Haupthaus',
           quantity: 4,
           issued_at: null,
-          parts,
+          ...(parts ? { parts } : {}),
         },
       ],
       () => '–',

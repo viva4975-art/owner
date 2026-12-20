@@ -4,7 +4,7 @@ import { type Cents, formatEuro } from '../domain/money/money.js';
 import { FormDoc } from '../pdf/form-doc.js';
 import { BusinessError } from './errors.js';
 import { holdings } from './handovers.js';
-import { PFLICHTEN, heldKeys } from './key-protocol-pdf.js';
+import { PFLICHTEN, heldKeys, keyTableRows } from './key-protocol-pdf.js';
 import { companyCity } from './masterdata.js';
 
 /*
@@ -100,14 +100,7 @@ export async function equipmentPdf(
         { label: 'Schlüssel-Nr.', width: 80 },
         { label: 'seit', width: 62 },
       ],
-      keys.map((k, n) => [
-        String(n + 1),
-        `${k.site_name} (${k.site_no})`,
-        k.description,
-        String(k.quantity),
-        k.key_no,
-        k.issued_at ? formatDateDe(k.issued_at) : '–',
-      ]),
+      keyTableRows(keys, (k) => (k.issued_at ? formatDateDe(k.issued_at) : '–')),
     );
   }
   if (devices.length) {

@@ -1441,7 +1441,20 @@ export function registerHandoverRoutes({ app, deps, page, back, shells }: Ctx) {
                         <td>
                           {k.site_name} <span class="small mut">{k.site_no}</span>
                         </td>
-                        <td>{k.description}</td>
+                        <td>
+                          {k.parts ? `Schlüsselbund: ${k.description}` : k.description}
+                          {k.parts && (
+                            <div class="small mut">
+                              {k.parts.map((x) => (
+                                <div>
+                                  – {x.mark ? `Nr. ${x.mark}: ` : ''}
+                                  {x.desc}
+                                  {x.qty > 1 ? ` (${x.qty}×)` : ''}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </td>
                         <td class="r">{k.quantity}</td>
                         <td>{k.issued_at ? dateDe(k.issued_at) : '–'}</td>
                         <td style="white-space:nowrap">

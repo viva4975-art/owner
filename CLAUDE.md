@@ -6866,3 +6866,9 @@ Testadresse.
   „Schlüssel erfassen“: Kasten-Nr. vorbelegt, jede weitere Zeile die nächste freie, belegte/doppelte Nr. rot (Speichern
   gesperrt); Schlüsselbund = eine Nr. für alle Zeilen (Zeilen 2 ff. übernehmen sie). Schon vorhandene doppelte Nummern im
   Bestand bleiben stehen, bis sie geändert werden.
+- 2026-12-20: **Schlüsselbund im Übergabeprotokoll einzeln** (Ahmed): Schlüsselübergabe-/Rückgabeprotokoll und Empfangsbestätigung
+  (Mitarbeiter → Übergaben) zeigen einen Bund als Zeile „Schlüsselbund: <Name>“ mit Gesamtanzahl und darunter jeden Schlüssel
+  einzeln („– Nr. A-07: Haupteingang“, Anzahl); ebenso die Liste unter Übergaben → Schlüssel. Gelesen aus der Notiz, die
+  „Schlüssel erfassen → Schlüsselbund“ je Schlüssel anlegt (`bundleParts`/`keyTableRows` in `key-protocol-pdf.ts`), nur wenn
+  die Stückzahlen zusammen die Anzahl des Bunds ergeben (sonst freie Notiz, eine Zeile). Schon erstellte Protokolle bleiben
+  wie archiviert; ein neues entsteht beim nächsten „Protokoll erstellen“.

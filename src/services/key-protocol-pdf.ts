@@ -22,6 +22,54 @@ export interface KeyProtocolItem {
   description: string;
   quantity: number;
   issued_at: string | null;
+  /** Einzelne Schlüssel eines Schlüsselbunds (aus der Erfassung „Schlüsselbund“). */
+  parts?: KeyPart[];
+}
+
+export interface KeyPart {
+  mark: string | null;
+  desc: string;
+  qty: number;
+}
+
+/** Liest die einzelnen Schlüssel eines Bunds aus der Notiz („A-07 – Haupteingang (2×)“ je Zeile).
+ *  Nur wenn die Stückzahlen zusammen genau die Anzahl des Bunds ergeben – sonst ist es eine freie Notiz. */
+export function bundleParts(k: {
+  bundle: string | null;
+  notes: string | null;
+  quantity: number;
+}): KeyPart[] | undefined {
+  if (!k.bundle || !k.notes?.trim()) return undefined;
+  const parts = k.notes
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const m = /^(?:(.+?) – )?(.+?)(?: \((\d+)×\))?$/.exec(l)!;
+      return { mark: m[1] ?? null, desc: m[2]!, qty: m[3] ? Number(m[3]) : 1 };
+    });
+  if (parts.length < 1 || parts.reduce((a, x) => a + x.qty, 0) !== k.quantity) return undefined;
+  return parts;
+}
+
+/** Tabellenzeilen fürs PDF: Bund als Zeile, darunter jeder Schlüssel einzeln eingerückt. */
+export function keyTableRows(items: KeyProtocolItem[], last: (i: KeyProtocolItem) => string): string[][] {
+  const rows: string[][] = [];
+  items.forEach((i, n) => {
+    const bund = i.parts && i.parts.length > 0;
+    rows.push([
+      String(n + 1),
+      `${i.site_name} (${i.site_no})`,
+      bund ? `Schlüsselbund: ${i.description}` : i.description,
+      String(i.quantity),
+      i.key_no,
+      last(i),
+    ]);
+    if (bund)
+      for (const x of i.parts!)
+        rows.push(['', '', `   –  ${x.mark ? `Nr. ${x.mark}: ` : ''}${x.desc}`, String(x.qty), '', '']);
+  });
+  return rows;
 }
 
 export type KeyProtocolKind = 'ausgabe' | 'rueckgabe';
@@ -46,12 +94,16 @@ export const PFLICHTEN = [
 ];
 
 export async function heldKeys(sql: Sql, employeeId: string): Promise<KeyProtocolItem[]> {
-  return sql<KeyProtocolItem[]>`
+  const rows = await sql<(KeyProtocolItem & { bundle: string | null; notes: string | null })[]>`
     select k.id as key_id, k.key_no, s.site_no, s.name as site_name, k.description, k.quantity,
-           k.issued_at::text as issued_at
+           k.issued_at::text as issued_at, k.bundle, k.notes
       from app.keys k join app.sites s on s.id = k.site_id
      where k.holder_employee_id = ${employeeId}
      order by s.site_no, k.key_no`;
+  return rows.map(({ bundle, notes, ...i }) => {
+    const parts = bundleParts({ bundle, notes, quantity: i.quantity });
+    return parts ? { ...i, parts } : i;
+  });
 }
 
 export async function listKeyProtocols(sql: Sql, employeeId: string) {
@@ -110,14 +162,7 @@ export async function renderKeyProtocolPdf(p: {
       { label: 'Schlüssel-Nr.', width: 92 },
       { label: ret ? 'ausgegeben' : 'seit', width: 62 },
     ],
-    p.items.map((i, n) => [
-      String(n + 1),
-      `${i.site_name} (${i.site_no})`,
-      i.description,
-      String(i.quantity),
-      i.key_no,
-      i.issued_at ? formatDateDe(i.issued_at) : '–',
-    ]),
+    keyTableRows(p.items, (i) => (i.issued_at ? formatDateDe(i.issued_at) : '–')),
   );
   if (ret) {
     d.para(
@@ -180,7 +225,8 @@ export async function createKeyProtocol(
   if (!items.length)
     throw new BusinessError('Keine Schlüssel ausgewählt – die Person hat laut Schlüsselbuch keine');
   const [last] = (await listKeyProtocols(sql, p.employeeId)).filter((x) => x.kind === kind);
-  const sig = (xs: KeyProtocolItem[]) => JSON.stringify(xs.map((i) => [i.key_id, i.quantity, i.description]));
+  const sig = (xs: KeyProtocolItem[]) =>
+    JSON.stringify(xs.map((i) => [i.key_id, i.quantity, i.description, i.parts ?? null]));
   if (last && last.protocol_date === date && sig(last.items) === sig(items)) return last;
 
   return sql.begin(async (tx) => {

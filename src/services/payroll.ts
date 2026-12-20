@@ -152,6 +152,8 @@ export interface PayrollRow {
   unpaidMinutes: number;
   /** Festgehalt: Abzug für unbezahlte Abwesenheit in Cent (positiv, wird als Minusbetrag exportiert) */
   unpaidDeductionCents: bigint;
+  /** Festgehalt: Stundensatz für Urlaub/Krank/unbezahlt (eigener Lohn bzw. Tarif, sonst Gehalt ÷ 4,33 ÷ Wochenstunden) */
+  rateCents?: bigint | null;
   /** Festgehalt: Anteil des Gehalts für Krankheitsstunden (Entgeltfortzahlung) – als Lohnart „Krank“ ausgewiesen, das
    * Gehalt um diesen Betrag gemindert (Summe bleibt das Gehalt; Ahmed 25.11.) */
   salarySickCents: bigint;
@@ -266,6 +268,7 @@ export async function payrollMonth(
       personnel_no: string;
       name: string;
       wage_cents: bigint | null;
+      rate_cents: bigint | null;
       pay_model: string | null;
       regular_sunday_work: boolean;
       employment_type: string | null;
@@ -277,6 +280,8 @@ export async function payrollMonth(
     }[]
   >`
     select e.id, e.personnel_no, e.last_name || ', ' || e.first_name as name, app.effective_wage_cents(e) as wage_cents,
+           coalesce(e.hourly_wage_cents, (select w.hourly_wage_cents from app.wage_levels w where w.id = e.wage_level_id),
+                    app.effective_wage_cents(e)) as rate_cents,
            e.pay_model, e.regular_sunday_work, e.employment_type::text, e.tags, e.monthly_salary_cents,
            e.entry_date::text, e.exit_date::text, e.first_name || ' ' || e.last_name as full_name
       from app.employees e
@@ -651,20 +656,22 @@ export async function payrollMonth(
             cents: proratedSalary(BigInt(e.monthly_salary_cents), from, to, e.entry_date, e.exit_date),
           }
         : null;
-    const unpaidDeductionCents = salary?.cents
-      ? unpaidDeduction(salary.cents, unpaid, planBase.get(e.id) ?? 0, e.wage_cents)
-      : 0n;
-    // Festgehalt (auch Minijob) und krank: Krankheitsstunden als eigene Lohnart, Gehalt = Rest (gleiche Rechnung wie der
-    // Abzug für unbezahlte Abwesenheit: Gehalt ÷ Soll-Minuten laut Plan × Krank-Minuten), Summe bleibt das Gehalt
-    let salarySickCents = salary?.cents
-      ? unpaidDeduction(salary.cents, m.krank, planBase.get(e.id) ?? 0, e.wage_cents)
-      : 0n;
+    // Ahmed 20.12.: Urlaub, Krank und unbezahlt = Stunden × Stundensatz des Mitarbeiters (wie Lexware: 9 Std. × 15 €
+    // = 135 €, Rest 450 € Gehalt). Satz = eigener Stundenlohn bzw. Tariflohn, sonst Gehalt ÷ 4,33 ÷ Wochenstunden;
+    // ohne Satz Gehalt ÷ Soll-Minuten laut Plan. Unbezahlt mindert das Gehalt (keine eigene Abzugszeile mehr).
+    const share = (minutes: number): bigint =>
+      !salary?.cents || minutes <= 0
+        ? 0n
+        : e.rate_cents && e.rate_cents > 0n
+          ? (e.rate_cents * BigInt(minutes) * 2n + 60n) / 120n
+          : unpaidDeduction(salary.cents, minutes, planBase.get(e.id) ?? 0, e.wage_cents);
+    let unpaidDeductionCents = share(unpaid);
+    if (salary && unpaidDeductionCents > salary.cents) unpaidDeductionCents = salary.cents;
+    let salarySickCents = share(m.krank);
     if (salary && salarySickCents > salary.cents - unpaidDeductionCents)
       salarySickCents = salary.cents - unpaidDeductionCents > 0n ? salary.cents - unpaidDeductionCents : 0n;
     // Urlaub genauso (Ahmed 20.12.: Urlaub und Krank getrennt, Rest unter Festgehalt)
-    let salaryVacationCents = salary?.cents
-      ? unpaidDeduction(salary.cents, m.urlaub, planBase.get(e.id) ?? 0, e.wage_cents)
-      : 0n;
+    let salaryVacationCents = share(m.urlaub);
     if (salary) {
       const room = salary.cents - unpaidDeductionCents - salarySickCents;
       if (salaryVacationCents > room) salaryVacationCents = room > 0n ? room : 0n;
@@ -690,6 +697,7 @@ export async function payrollMonth(
         salary,
         unpaidMinutes: unpaid,
         unpaidDeductionCents,
+        rateCents: e.rate_cents,
         salarySickCents,
         salaryVacationCents,
         surchargeCents: sc,
@@ -732,21 +740,7 @@ export function payrollCsv(
           '',
           '',
           '',
-          eur(r.salary.cents - r.salarySickCents - r.salaryVacationCents),
-        ].join(';'),
-      );
-    if (r.unpaidDeductionCents)
-      out.push(
-        [
-          month,
-          safe(r.personnel_no),
-          safe(r.name),
-          safe(s.wage_type_numbers.unbezahlt ?? ''),
-          WAGE_TYPE_LABEL.unbezahlt,
-          dec(r.unpaidMinutes),
-          '',
-          '',
-          eurSigned(-r.unpaidDeductionCents),
+          eur(r.salary.cents - r.unpaidDeductionCents - r.salarySickCents - r.salaryVacationCents),
         ].join(';'),
       );
     for (const k of HOUR_TYPES) {
@@ -853,9 +847,8 @@ export function payrollLexwareAscii(
       push(
         r.personnel_no,
         r.salary.type,
-        eurSigned(r.salary.cents - r.salarySickCents - r.salaryVacationCents),
+        eurSigned(r.salary.cents - r.unpaidDeductionCents - r.salarySickCents - r.salaryVacationCents),
       );
-    if (r.unpaidDeductionCents) push(r.personnel_no, 'unbezahlt', eurSigned(-r.unpaidDeductionCents));
     for (const k of HOUR_TYPES) {
       const v = r.minutes[k] ?? 0;
       // Festgehalt: Grundlohn-Stunden stecken im Gehalt – außer Krank und Urlaub (Gehalt ist um diese Anteile gemindert)

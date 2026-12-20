@@ -6881,3 +6881,14 @@ Testadresse.
   Urlaubsabgeltung), sind am Bildschirm und im PDF gelb hervorgehoben (mit Hinweiszeile). **Rechtlich:** Urlaubsentgelt
   bei Festgehalt ist das unveränderte Gehalt (§ 11 BUrlG) – die Aufteilung ist nur eine Buchungsaufteilung; der
   Stundensatz für Urlaub/Krank in Lexware muss Gehalt ÷ Soll-Stunden entsprechen, sonst stimmt die Summe nicht.
+- 2026-12-20: **Festgehalt: Urlaub/Krank/unbezahlt = Stunden × Stundensatz, unbezahlt mindert das Gehalt** (Ahmed: „585 €,
+  9 Std. Urlaub × 15 € = 135 €, Gehalt muss 450 € sein, steht 455 €“; „unbezahlt als Abzug stimmt nicht, niedrigeres
+  Festgehalt“): Anteile wurden bisher als Gehalt ÷ Soll-Stunden laut Einsatzplan × Stunden gerechnet (≈ 14,44 €/Std. bei
+  40,5 Plan-Std. → 130 € statt 135 €). Jetzt Stunden × Stundensatz des Mitarbeiters, kaufmännisch auf Cent: eigener
+  Stundenlohn bzw. Tariflohn der Lohngruppe, sonst Gehalt ÷ 4,33 ÷ Wochenstunden, nur ohne beides wie bisher nach Plan
+  (`rate_cents`/`share` in `payrollMonth`). Gilt für Urlaub, Krank und unbezahlte Abwesenheit. **Unbezahlt** ist keine
+  eigene Lohnart „Abzug“ mehr: Gehalt = Monatsgehalt − unbezahlt − Krank − Urlaub (Lohnarten-Ansicht ohne Spalte
+  „Abzug €“, CSV Lohnprogramm und Lexware ohne Zeile „Unbezahlte Abwesenheit“; nur Korrekturen aus früheren
+  Vorab-Exporten nutzen sie noch). Spalte „Stundenlohn“ zeigt bei Festgehalt „Satz 15,00 €“. Nach-/Plan-Kalkulation und
+  Verdiensterhebung rechnen mit demselben Abzug. **Ahmed:** In Lexware muss bei Festgehalt-Mitarbeitenden derselbe
+  Stundensatz für Urlaub/Krank hinterlegt sein, sonst stimmt die Summe dort nicht.

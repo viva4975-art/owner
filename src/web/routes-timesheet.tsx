@@ -345,7 +345,9 @@ ${sheetTableHtml(s)}${sigHtml}
         const cents = p?.wage_cents ?? e.hourly_wage_cents;
         const wage =
           e.pay_model === 'festgehalt'
-            ? ''
+            ? p?.rateCents
+              ? `Satz ${euro(BigInt(p.rateCents))}`
+              : ''
             : cents == null
               ? '–'
               : e.pay_model === 'tarif' && e.wage_level_id
@@ -645,7 +647,6 @@ ${absenceCss(
             const used = new Set<WageType>();
             for (const x of d.rows) {
               if (x.p?.salary) used.add(x.p.salary.type);
-              if (x.p?.unpaidDeductionCents) used.add('unbezahlt');
               for (const k of HOUR_TYPES) if (x.p?.minutes[k]) used.add(k);
             }
             const miss = WAGE_TYPES.filter((k) => used.has(k) && !st.wage_type_numbers[k]?.trim());
@@ -719,8 +720,9 @@ ${absenceCss(
             <span
               style={`display:inline-block;width:12px;height:12px;border-radius:3px;background:${LEX_BG};vertical-align:-2px;margin-right:6px`}
             />
-            Festgehalt: in Lexware eintragen – Urlaub und Krank als Stunden, das Gehalt ist um diese Anteile
-            gemindert (Summe = Monatsgehalt). Stunden zählen nicht in „Bezahlt gesamt“.
+            Festgehalt: in Lexware eintragen – Urlaub und Krank als Stunden (× Stundensatz des Mitarbeiters),
+            Gehalt = Rest; unbezahlte Abwesenheit mindert das Gehalt (Stunden × Stundensatz). Stunden zählen
+            nicht in „Bezahlt gesamt“.
           </p>
         )}
         <div class="tbl">
@@ -1022,7 +1024,7 @@ ${absenceCss(
   const mins = (x: Row, k: HourType) => (isSalary(x) && !SAL_HOURS.includes(k) ? 0 : (x.p?.minutes[k] ?? 0));
   /** Festgehalt: Werte, die in Lexware von Hand einzutragen sind (Urlaub/Krank-Stunden, Restgehalt, Abzug) –
    * farbig hervorgehoben (Ahmed 20.12.) */
-  const LEX_IN = new Set(['urlaub', 'krank', 'gehalt', 'abzug', 'urlaubsabgeltung']);
+  const LEX_IN = new Set(['urlaub', 'krank', 'gehalt', 'urlaubsabgeltung']);
   const lexIn = (x: Row, col: LCol) => isSalary(x) && LEX_IN.has(col.key) && !!lohnText(col, col.val(x));
   const LEX_BG = '#fde68a';
   const lohnCols = (rows: Row[]): LCol[] => {
@@ -1056,16 +1058,10 @@ ${absenceCss(
         key: 'gehalt',
         label: 'Gehalt €',
         kind: 'eur',
-        val: (x) => (x.p?.salary ? x.p.salary.cents - x.p.salarySickCents - x.p.salaryVacationCents : 0n),
-      });
-    if (any((x) => (x.p?.unpaidDeductionCents ?? 0n) > 0n))
-      cols.push({
-        key: 'abzug',
-        label: 'Abzug €',
-        kind: 'eur',
-        neg: true,
-        abs: 'unbezahlt',
-        val: (x) => x.p?.unpaidDeductionCents ?? 0n,
+        val: (x) =>
+          x.p?.salary
+            ? x.p.salary.cents - x.p.unpaidDeductionCents - x.p.salarySickCents - x.p.salaryVacationCents
+            : 0n,
       });
     cols.push({
       key: 'gesamt',
@@ -1220,7 +1216,7 @@ ${absenceCss(
       fontSize: 8.5,
       footnote:
         'Lohnarten für die Lohnabrechnung (je Einsatz die erfasste Zeit, sonst die geplante). Zuschlagsstunden (Nacht, Sonn-/Feiertag, ' +
-        'Mehrarbeit) zusätzlich zu den bezahlten Stunden, Sätze laut Einstellungen. Festgehalt: Urlaub und Krank als Stunden, Gehalt = Rest; gelb = in Lexware eintragen (Stunden nicht in „Bezahlt gesamt“). Vertraulich – Personaldaten.',
+        'Mehrarbeit) zusätzlich zu den bezahlten Stunden, Sätze laut Einstellungen. Festgehalt: Urlaub und Krank als Stunden, Gehalt = Rest (auch abzgl. unbezahlt); gelb = in Lexware eintragen (Stunden nicht in „Bezahlt gesamt“). Vertraulich – Personaldaten.',
     });
     return new Response(pdf, {
       headers: {
@@ -1591,9 +1587,9 @@ ${absenceCss(
             „Festgehalt“ (Minijob → Aushilfsgehalt, Tag „Geschäftsführer“ → Geschäftsführergehalt; anteilig
             bei Ein-/Austritt im Monat) – dann keine Grundlohn-Stunden. Minijob mit Stundenlohn → Aushilfslohn
             statt Normalstunden. Sonstige bezahlte Abwesenheit zählt als Normalstunden. Unbezahlte
-            Abwesenheit: bei Stundenlohn nicht bezahlt (keine Zeile); bei Festgehalt Lohnart „Unbezahlte
-            Abwesenheit (Abzug)“ mit Minusbetrag = Gehalt ÷ Soll-Stunden des Monats (Einsatzplan) ×
-            ausgefallene Stunden. Im Vorab-Export zählen Einsätze mit Urlaub/Krank nur über die Abwesenheit,
+            Abwesenheit: bei Stundenlohn nicht bezahlt (keine Zeile); bei Festgehalt wird das Gehalt um
+            ausgefallene Stunden × Stundensatz gemindert (keine eigene Zeile); Urlaub/Krank ebenso als
+            Stunden, Gehalt = Rest. Im Vorab-Export zählen Einsätze mit Urlaub/Krank nur über die Abwesenheit,
             nicht zusätzlich als Normalstunden. Lohnarten ohne Nummer werden nicht exportiert.
           </p>
           <div class="grid">

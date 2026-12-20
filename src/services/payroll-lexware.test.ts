@@ -42,6 +42,7 @@ describe('Lexware ASCII-Export', () => {
       wage_cents: 4000n,
       salary: { type: 'gf_gehalt', cents: 500000n },
       salarySickCents: 0n,
+      unpaidDeductionCents: 0n,
       salaryVacationCents: 40000n,
       bp,
       minutes: { normal: 9000, urlaub: 480, nacht: 60 },

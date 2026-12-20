@@ -43,8 +43,8 @@ describe.skipIf(!available)('Lohnexport mit Abwesenheiten (Datenbank)', () => {
     await sql`insert into app.employees (id, personnel_no, first_name, last_name, entry_date, hourly_wage_cents)
               values (${hourly}, '7701', 'Stunden', 'Lohn', '2024-01-01', 1500)`;
     await sql`insert into app.employees (id, personnel_no, first_name, last_name, entry_date, employment_type, pay_model,
-                                         monthly_salary_cents, weekly_hours)
-              values (${mini}, '7702', 'Mini', 'Gehalt', '2024-01-01', 'minijob', 'festgehalt', 58500, 10)`;
+                                         monthly_salary_cents, weekly_hours, hourly_wage_cents)
+              values (${mini}, '7702', 'Mini', 'Gehalt', '2024-01-01', 'minijob', 'festgehalt', 58500, 10, 1500)`;
     for (const [emp, st, en] of [
       [hourly, '06:00', '14:00'],
       [mini, '10:00', '12:00'],
@@ -84,18 +84,18 @@ describe.skipIf(!available)('Lohnexport mit Abwesenheiten (Datenbank)', () => {
     expect(r!.unpaidDeductionCents).toBe(0n);
   });
 
-  it('Festgehalt mit unbezahlter Abwesenheit: Abzug als eigene Lohnart (Minusbetrag)', async () => {
+  it('Festgehalt mit unbezahlter Abwesenheit: Gehalt gemindert um Stunden × Stundensatz (keine Abzugszeile)', async () => {
     const [r] = await payrollMonth(sql, '2026-11', mini, { cutoff: '2026-10-31' });
     expect(r!.salary).toEqual({ type: 'aushilfsgehalt', cents: 58500n });
     expect(r!.unpaidMinutes).toBe(360);
-    // 585 € ÷ (21 × 2 Std.) × 6 Std. = 83,57 €
-    expect(r!.unpaidDeductionCents).toBe(8357n);
+    // 6 Std. × 15 € = 90,00 € → Gehalt 495,00 €
+    expect(r!.unpaidDeductionCents).toBe(9000n);
     const { text } = payrollLexwareAscii(
       [r!],
       { wage_type_numbers: { aushilfsgehalt: '400', unbezahlt: '990' }, overtime_bp: 2500 } as never,
       '2026-11',
     );
-    expect(text).toBe('2026;11;7702;400;585,00\r\n2026;11;7702;990;-83,57\r\n');
+    expect(text).toBe('2026;11;7702;400;495,00\r\n');
   });
 
   it('Ist, sonst Plan: erfasste Zeit ersetzt den Plan, ohne Zeit zählt der Plan', async () => {
@@ -141,8 +141,8 @@ describe.skipIf(!available)('Lohnexport mit Abwesenheiten (Datenbank)', () => {
     );
     const [r] = await payrollMonth(sql, '2026-11', mini, { cutoff: '2026-10-31' });
     expect(r!.minutes.krank).toBe(240);
-    // 585 € ÷ 42 Std. × 4 Std. = 55,71 €
-    expect(r!.salarySickCents).toBe(5571n);
+    // 4 Std. × 15 € = 60,00 €
+    expect(r!.salarySickCents).toBe(6000n);
     const { text } = payrollLexwareAscii(
       [r!],
       {
@@ -151,7 +151,7 @@ describe.skipIf(!available)('Lohnexport mit Abwesenheiten (Datenbank)', () => {
       } as never,
       '2026-11',
     );
-    expect(text).toBe('2026;11;7702;400;529,29\r\n2026;11;7702;990;-83,57\r\n2026;11;7702;300;4,00\r\n');
+    expect(text).toBe('2026;11;7702;400;435,00\r\n2026;11;7702;300;4,00\r\n');
   });
 
   it('Festgehalt und Urlaub: Urlaubs-Stunden als Lohnart, Gehalt = Rest (Krank und Urlaub getrennt)', async () => {
@@ -159,8 +159,8 @@ describe.skipIf(!available)('Lohnexport mit Abwesenheiten (Datenbank)', () => {
     await absence(mini, 'urlaub', '2026-11-12', '2026-11-12', [['2026-11-12', 120]], true);
     const [r] = await payrollMonth(sql, '2026-11', mini, { cutoff: '2026-10-31' });
     expect(r!.minutes.urlaub).toBe(120);
-    // Urlaub halb so viele Stunden wie Krank (4 Std.) → halber Betrag (±1 Cent Rundung)
-    expect(Number(r!.salarySickCents - 2n * r!.salaryVacationCents)).toBeLessThanOrEqual(1);
+    // 2 Std. × 15 € = 30 €; Gehalt 585 − 90 (unbezahlt) − 60 (krank) − 30 (Urlaub) = 405 €
+    expect(r!.salaryVacationCents).toBe(3000n);
     const { text } = payrollLexwareAscii(
       [r!],
       {
@@ -169,8 +169,7 @@ describe.skipIf(!available)('Lohnexport mit Abwesenheiten (Datenbank)', () => {
       } as never,
       '2026-11',
     );
-    const rest = r!.salary!.cents - r!.salarySickCents - r!.salaryVacationCents;
-    expect(text).toContain(`2026;11;7702;400;${rest / 100n},${String(rest % 100n).padStart(2, '0')}`);
+    expect(text).toContain('2026;11;7702;400;405,00');
     expect(text).toContain('2026;11;7702;200;2,00');
     expect(text).toContain('2026;11;7702;300;4,00');
   });

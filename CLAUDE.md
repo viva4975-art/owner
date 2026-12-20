@@ -6892,3 +6892,9 @@ Testadresse.
   Vorab-Exporten nutzen sie noch). Spalte „Stundenlohn“ zeigt bei Festgehalt „Satz 15,00 €“. Nach-/Plan-Kalkulation und
   Verdiensterhebung rechnen mit demselben Abzug. **Ahmed:** In Lexware muss bei Festgehalt-Mitarbeitenden derselbe
   Stundensatz für Urlaub/Krank hinterlegt sein, sonst stimmt die Summe dort nicht.
+- 2026-12-20: **Festgehalt: Stundensatz für Urlaub/Krank aus den Stammdaten** (Ahmed: „Stundenlohn aus den Stammdaten
+  entnehmen“): Bisher löschte das Speichern bei Festgehalt Tariflohn/Stundenlohn, darum rechnete die Lohnberechnung mit
+  Gehalt ÷ 4,33 ÷ Wochenstunden (585 € / 9 Std. = 15,01 € → 449,91 € statt 450,00 €). Mitarbeiter-Formular → Vergütung
+  Festgehalt → neues Feld **„Stundensatz für Urlaub/Krank“** (Tariflohn wählen, leer = aus dem Gehalt), gespeichert in
+  `employees.wage_level_id` (Feld `salary_level_id` im Formular). Urlaub/Krank/unbezahlt = Stunden × dieser Satz, Rest
+  bleibt Gehalt. Nachkalkulation/Mindestlohn rechnen bei Festgehalt weiter mit Gehalt ÷ 4,33 ÷ Wochenstunden.

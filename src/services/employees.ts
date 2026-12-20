@@ -185,6 +185,8 @@ export const employeeInput = z
     mobile: optText,
     email_private: z.preprocess(emptyToNull, z.email('Ungültige weitere E-Mail').nullable().default(null)),
     wage_level_id: z.preprocess(emptyToNull, z.guid().nullable().default(null)),
+    // Festgehalt: Tariflohn als Stundensatz für Urlaub/Krank/unbezahlt (Ahmed 20.12.), leer = aus dem Gehalt
+    salary_level_id: z.preprocess(emptyToNull, z.guid().nullable().default(null)),
     pay_model: z.preprocess(
       emptyToNull,
       z.enum(['tarif', 'individuell', 'festgehalt']).nullable().default(null),
@@ -425,7 +427,12 @@ export async function saveEmployee(sql: Sql, id: string, input: EmployeeInput, a
     info: input.info,
     mobile: input.mobile,
     email_private: input.email_private,
-    wage_level_id: input.pay_model && input.pay_model !== 'tarif' ? null : input.wage_level_id,
+    wage_level_id:
+      input.pay_model === 'festgehalt'
+        ? input.salary_level_id
+        : input.pay_model && input.pay_model !== 'tarif'
+          ? null
+          : input.wage_level_id,
     carry_over_leave: input.carry_over_leave,
     regular_sunday_work: false,
     app_language: appLanguageOf(input.languages),

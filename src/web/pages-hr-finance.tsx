@@ -1149,6 +1149,21 @@ export const EmployeeForm: FC<{
         />
         <small class="mut">Stundensatz für Nachkalkulation/Mindestlohn = Gehalt ÷ 4,33 ÷ Wochenstunden</small>
       </div>
+      <div data-pay-for="festgehalt" hidden={e.pay_model !== 'festgehalt'}>
+        <label for="salary_level_id">Stundensatz für Urlaub/Krank</label>
+        <select id="salary_level_id" name="salary_level_id" data-nosearch>
+          <option value="">– aus dem Gehalt berechnen (÷ 4,33 ÷ Wochenstunden) –</option>
+          {wageLevels.map((w) => (
+            <option value={w.id} selected={e.pay_model === 'festgehalt' && w.id === e.wage_level_id}>
+              {w.name} ({euro(w.hourly_wage_cents)}/Std.)
+            </option>
+          ))}
+        </select>
+        <small class="mut">
+          Urlaub, Krank und unbezahlte Tage = Stunden × dieser Satz, der Rest bleibt Gehalt (Lohnarten,
+          Lexware).
+        </small>
+      </div>
     </div>
     <script
       dangerouslySetInnerHTML={{

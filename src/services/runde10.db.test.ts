@@ -243,6 +243,22 @@ describe.skipIf(!available)('Runde 10 (Datenbank)', () => {
     const [w2] =
       await sql`select app.effective_wage_cents(e) as c, e.wage_level_id from app.employees e where id = ${id}`;
     expect([w2!.c, w2!.wage_level_id]).toEqual([2002n, null]);
+    // Festgehalt mit Tariflohn als Stundensatz für Urlaub/Krank: Gehalts-Satz bleibt für die Kalkulation
+    await saveEmployee(
+      sql,
+      id,
+      employeeInput.parse({
+        ...base,
+        pay_model: 'festgehalt',
+        monthly_salary: '2.600,00',
+        salary_level_id: lg1!.id,
+        wage_level_id: lg1!.id,
+      }),
+      'test',
+    );
+    const [w3] =
+      await sql`select app.effective_wage_cents(e) as c, e.wage_level_id from app.employees e where id = ${id}`;
+    expect([w3!.c, w3!.wage_level_id]).toEqual([2002n, lg1!.id]);
     expect(
       employeeInput.safeParse({ ...base, weekly_hours: '', pay_model: 'festgehalt', monthly_salary: '2600' })
         .success,

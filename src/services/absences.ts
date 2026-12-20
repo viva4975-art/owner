@@ -1,3 +1,4 @@
+import { halfDayMinutes } from '../domain/time/soll.js';
 import type { Sql } from '../db/client.js';
 import { todayBerlin } from '../domain/invoice/calc.js';
 import { addDays, holidayName, isoWeekday, workingDays } from '../domain/time/holidays.js';
@@ -127,7 +128,7 @@ function expectedAbsenceRows(
   shifts: Awaited<ReturnType<typeof plannedShifts>>,
 ): AbsenceHourRow[] {
   const paid = ABSENCE_PAID[a.kind];
-  const half = (m: number) => (a.half_day ? Math.round(m / 2) : m);
+  const half = (m: number) => (a.half_day ? halfDayMinutes(m) : m);
   const wk = weeklyOf(a);
   if (wk) {
     const perDay = Math.round(wk.minutes / wk.days);

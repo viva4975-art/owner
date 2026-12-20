@@ -1,3 +1,4 @@
+import { halfDayMinutes } from '../domain/time/soll.js';
 import { isManagingDirector } from '../domain/hr/employer-cost.js';
 import type { Sql } from '../db/client.js';
 import {
@@ -405,7 +406,7 @@ export async function payrollMonth(
     for (const a of absHol) {
       const s0 = a.start_date < from ? from : a.start_date;
       const e0 = a.end_date > to ? to : a.end_date;
-      const half = (m: number) => (a.half_day ? Math.round(m / 2) : m);
+      const half = (m: number) => (a.half_day ? halfDayMinutes(m) : m);
       const pay = (date: string, site: string | null, min: number) => {
         const key = `${a.employee_id}|${date}`;
         if (min <= 0 || before.has(key)) return;

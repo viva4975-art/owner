@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sollMinutesFor } from './soll.js';
+import { halfDayMinutes, sollMinutesFor } from './soll.js';
 
 describe('Soll mit 4,33 Wochen je Monat', () => {
   it('voller Monat = Wochenstunden × 4,33', () => {
@@ -10,4 +10,11 @@ describe('Soll mit 4,33 Wochen je Monat', () => {
     expect(sollMinutesFor(30, '2026-09-16', '2026-09-30')).toBe(Math.round((30 * 60 * 4.33 * 15) / 30));
     expect(sollMinutesFor(10, '2026-01-01', '2026-12-31')).toBe(Math.round(10 * 60 * 4.33 * 12));
   });
+});
+
+it('halber Tag auf 5 Minuten gerundet', () => {
+  expect(halfDayMinutes(105)).toBe(55);
+  expect(halfDayMinutes(240)).toBe(120);
+  expect(halfDayMinutes(270)).toBe(135);
+  expect(halfDayMinutes(100)).toBe(50);
 });

@@ -6898,3 +6898,7 @@ Testadresse.
   Festgehalt → neues Feld **„Stundensatz für Urlaub/Krank“** (Tariflohn wählen, leer = aus dem Gehalt), gespeichert in
   `employees.wage_level_id` (Feld `salary_level_id` im Formular). Urlaub/Krank/unbezahlt = Stunden × dieser Satz, Rest
   bleibt Gehalt. Nachkalkulation/Mindestlohn rechnen bei Festgehalt weiter mit Gehalt ÷ 4,33 ÷ Wochenstunden.
+- 2026-12-20: **Halber Abwesenheitstag auf 5 Minuten gerundet** (Ahmed: „62:07 Stunden“ – halber Urlaubstag an einem Tag mit
+  1:45 Std. ergab 0:53 Urlaub + 0:52 normal): Stunden eines halben Tages = Hälfte des Einsatzes, auf 5 Minuten gerundet
+  (`halfDayMinutes` in `soll.ts`; 1:45 → 0:55 Urlaub, 0:50 normal), auch Feiertag in halber Abwesenheit. Bestehende Stunden
+  werden beim nächsten Aufruf neu gerechnet (von Hand geänderte bleiben). Summe je Tag unverändert.

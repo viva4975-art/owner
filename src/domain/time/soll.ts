@@ -30,3 +30,6 @@ export function sollMinutesFor(hours: number, from: string, to: string): number 
   }
   return Math.round(total);
 }
+
+/** Halber Abwesenheitstag: Hälfte der Minuten, auf 5 Minuten gerundet (Ahmed 20.12.: 1:45 → 0:55 statt 0:53). */
+export const halfDayMinutes = (m: number): number => Math.round(m / 10) * 5;

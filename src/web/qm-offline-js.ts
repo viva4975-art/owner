@@ -12,9 +12,10 @@ var all=function(s){return st(s,'readonly',function(o){return o.getAll()})};
 var put=function(s,v){return st(s,'readwrite',function(o){return o.put(v)})};
 var del=function(s,k){return st(s,'readwrite',function(o){return o.delete(k)})};
 var photosOf=function(aid){return st('photos','readonly',function(o){return o.index('audit').getAll(aid)})};
-function json(r){var ct=r.headers.get('content-type')||'';if(ct.indexOf('json')<0)throw new Error('Bitte in der App neu anmelden (Sitzung abgelaufen). Die Daten bleiben auf dem Handy.');return r.json().then(function(j){if(!r.ok||j.ok===false)throw new Error(j.error||('Fehler '+r.status));return j})}
+function json(r){var ct=r.headers.get('content-type')||'';if(r.status===404)throw new Error('In der App nicht gefunden (gelöscht?) – Audit auf dem Handy entfernen.');if(ct.indexOf('json')<0)throw new Error('Bitte in der App neu anmelden (Sitzung abgelaufen). Die Daten bleiben auf dem Handy.');return r.json().then(function(j){if(!r.ok||j.ok===false)throw new Error(j.error||('Fehler '+r.status));return j})}
 function loadPkg(id){return fetch('/qm/offline/paket/'+id,{credentials:'same-origin'}).then(json).then(function(p){p.id=p.site.id;return put('pkg',p)})}
 function pendingRooms(a){return Object.keys(a.rooms||{}).filter(function(r){return a.rooms[r].done&&!(a.synced||{})[r]&&!(a.lost||{})[r]})}
+function dropAudit(id){return photosOf(id).then(function(ps){return Promise.all(ps.map(function(x){return del('photos',x.id)}))}).then(function(){return del('audits',id)})}
 var SYNCING=false;
 function syncAll(){if(SYNCING||!navigator.onLine)return Promise.resolve(null);SYNCING=true;var done=0,errs=0;
   return all('audits').then(function(list){return list.reduce(function(pr,a){return pr.then(function(){return syncAudit(a).then(function(n){done+=n},function(e){errs++;a.error=e.message||String(e);return put('audits',a)})})},Promise.resolve())})
@@ -22,7 +23,7 @@ function syncAll(){if(SYNCING||!navigator.onLine)return Promise.resolve(null);SY
 // nur online angesehene Audits (Spiegel ohne eigene Räume) nach einem Tag vom Handy entfernen
 function cleanMirrors(){return all('audits').then(function(list){var old=Date.now()-86400000;return Promise.all(list.filter(function(a){return a.mirror&&a.created&&!Object.keys(a.rooms||{}).length&&Date.parse(a.seenAt||a.started)<old}).map(function(a){return del('audits',a.id)}))})}
 function hdr(){return{'X-Offline-Sync':'1'}}
-function syncAudit(a){var rooms=pendingRooms(a);if(!rooms.length&&a.created)return Promise.resolve(0);if(!rooms.length&&!Object.keys(a.rooms).length)return Promise.resolve(0);
+function syncAudit(a){var rooms=pendingRooms(a);if(!rooms.length&&a.created){if(a.closed&&!a.gone&&!Object.keys(a.lost||{}).length)return del('audits',a.id).then(function(){return 0});if(a.error&&!a.closed){a.error='';return put('audits',a).then(function(){return 0})}return Promise.resolve(0)}if(!rooms.length&&!Object.keys(a.rooms).length)return Promise.resolve(0);
   var p=Promise.resolve();
   if(!a.created){p=p.then(function(){var fd=new FormData();fd.append('id',a.id);fd.append('site_id',a.siteId);fd.append('datum',a.date);return fetch('/qm/audit/neu',{method:'POST',body:fd,headers:hdr(),credentials:'same-origin'}).then(json).then(function(){a.created=true;a.error='';return put('audits',a)})})}
   var n=0;
@@ -32,11 +33,11 @@ function syncAudit(a){var rooms=pendingRooms(a);if(!rooms.length&&a.created)retu
     var g=(ps[ps.length-1]&&ps[ps.length-1].geo)||rr.geo;if(g){fd.append('geo_lat',g.lat);fd.append('geo_lng',g.lng);fd.append('geo_acc',g.acc)}
     return fetch('/qm/audit/'+a.id+'/raum/'+rid,{method:'POST',body:fd,headers:hdr(),credentials:'same-origin'}).then(function(r){
       // Audit in der App schon abgeschlossen: liegt der Raum schon auf dem Server, ist nichts verloren
-      if(r.status===409)return r.json().then(function(j){if(!j.closed)throw new Error(j.error||'Fehler 409');a.closed=true;
+      if(r.status===409)return r.json().then(function(j){if(!j.closed)throw new Error(j.error||'Fehler 409');if(j.gone==='audit')a.gone=true;else if(j.gone!=='room')a.closed=true;
         if(j.onServer){a.synced=a.synced||{};a.synced[rid]=true}else{a.lost=a.lost||{};a.lost[rid]=true}
         return put('audits',a).then(function(){return Promise.all(ps.map(function(x){return del('photos',x.id)}))})});
       return json(r).then(function(){a.synced=a.synced||{};a.synced[rid]=true;a.error='';n++;return put('audits',a).then(function(){return Promise.all(ps.map(function(x){return del('photos',x.id)}))})})})})})});
-  return p.then(function(){var lost=Object.keys(a.lost||{}).length;a.error=lost?'Das Audit wurde in der App schon abgeschlossen. '+lost+(lost===1?' Raum wurde':' Räume wurden')+' danach auf dem Handy bewertet und nicht mehr übernommen.':'';if(a.closed&&!lost)return del('audits',a.id);return put('audits',a)}).then(function(){return n})}
+  return p.then(function(){var lost=Object.keys(a.lost||{}).length;if(a.gone){a.closed=true;a.error='Das Audit wurde in der App gelöscht – die Bewertungen auf dem Handy können nicht mehr übertragen werden.'}else a.error=lost?(a.closed?'Das Audit wurde in der App schon abgeschlossen. ':'')+lost+(lost===1?' Raum wurde':' Räume wurden')+' nicht übernommen (nach Abschluss bewertet bzw. Raum gelöscht).':'';if(a.closed&&!lost&&!a.gone)return del('audits',a.id);return put('audits',a)}).then(function(){return n})}
 `;
 
 export const QM_OFFLINE_JS =
@@ -60,7 +61,7 @@ function viewList(){setTitle('Qualitätskontrolle offline','/qm/qualitaet');
     h+='<p class="mut">Ihre Objekte werden mit Netz automatisch aufs Handy geladen. Ohne Empfang geht das Audit hier weiter; beim nächsten Netz wird alles automatisch übertragen. Abschließen (Unterschrift, Bericht) danach in der App mit Netz.</p>';
     if(audits.length){h+='<h2>Audits auf diesem Handy</h2><div class="card">';audits.forEach(function(a){var n=Object.keys(a.rooms||{}).filter(function(k){return a.rooms[k].done}).length,pend=pendingRooms(a).length;
       var pill=a.error?'<span class="pill err">'+(a.closed?'nicht übernommen':'Fehler')+'</span>':a.closed?'<span class="pill ok">abgeschlossen</span>':pend?'<span class="pill wait">'+pend+' nicht übertragen</span>':n?'<span class="pill ok">übertragen</span>':'<span class="pill">begonnen</span>';
-      h+='<div class="row"><a href="#a/'+a.id+'" style="flex:1;color:inherit;text-decoration:none"><div class="t">'+esc(a.siteNo+' - '+a.siteName)+'</div><div class="a">'+esc(a.date.split('-').reverse().join('.'))+' · '+n+' Räume bewertet</div>'+(a.error?'<div class="a" style="color:#b42318">'+esc(a.error)+'</div>':'')+'</a>'+pill+'</div>'});h+='</div>';
+      h+='<div class="row"><a href="#a/'+a.id+'" style="flex:1;color:inherit;text-decoration:none"><div class="t">'+esc(a.siteNo+' - '+a.siteName)+'</div><div class="a">'+esc(a.date.split('-').reverse().join('.'))+' · '+n+' Räume bewertet</div>'+(a.error?'<div class="a" style="color:#b42318">'+esc(a.error)+'</div>':'')+'</a>'+pill+'</div>'+(a.error?'<div style="display:flex;justify-content:flex-end;margin:-4px 0 8px"><button class="btn sm del" data-drop="'+a.id+'">Vom Handy entfernen</button></div>':'')});h+='</div>';
       if(navigator.onLine&&audits.some(function(a){return pendingRooms(a).length||(!a.created&&Object.keys(a.rooms||{}).length)}))h+='<button class="btn go" id="syncnow">Jetzt übertragen</button>'}
     h+='<h2>Objekte auf dem Handy</h2>';
     if(!pk.length)h+='<div class="card mut">Noch kein Objekt geladen.</div>';
@@ -69,6 +70,7 @@ function viewList(){setTitle('Qualitätskontrolle offline','/qm/qualitaet');
     else h+='<p class="mut">Weitere Objekte lassen sich nur mit Netz laden.</p>';
     $('#app').innerHTML=h;
     var sn=$('#syncnow');if(sn)sn.onclick=function(){sn.disabled=true;sn.textContent='Wird übertragen …';sync(true)};
+    document.querySelectorAll('[data-drop]').forEach(function(b){b.onclick=function(){if(confirm('Audit und Fotos auf diesem Handy löschen? Bereits Übertragenes bleibt in der App.'))dropAudit(b.getAttribute('data-drop')).then(render)}});
     document.querySelectorAll('[data-start]').forEach(function(b){b.onclick=function(){startAudit(b.getAttribute('data-start'))}});
     document.querySelectorAll('[data-load]').forEach(function(b){b.onclick=function(){b.disabled=true;loadPkg(b.getAttribute('data-load')).then(function(){flash='Objekt aktualisiert.';render()},function(e){alert(e.message);b.disabled=false})}});
     document.querySelectorAll('[data-rm]').forEach(function(b){b.onclick=function(){if(confirm('Objekt vom Handy entfernen? (Begonnene Audits bleiben.)'))del('pkg',b.getAttribute('data-rm')).then(render)}});
@@ -85,7 +87,7 @@ function startAudit(siteId){get('pkg',siteId).then(function(p){var a={id:uuid(),
 
 function viewAudit(aid){return Promise.all([get('audits',aid)]).then(function(r){var a=r[0];if(!a){location.hash='';return}
   return get('pkg',a.siteId).then(function(p){setTitle(a.siteNo+' - '+a.siteName,'#');
-    if(!p){$('#app').innerHTML='<div class="flash err">Objekt ist nicht mehr auf dem Handy – bitte neu laden.</div>';return}
+    if(!p){$('#app').innerHTML=(a.error?'<div class="flash err">'+esc(a.error)+'</div>':'')+'<div class="flash err">Objekt ist nicht mehr auf dem Handy – bitte neu laden.</div><button class="btn del" id="drop">Audit auf dem Handy verwerfen</button>';$('#drop').onclick=function(){if(confirm('Audit und Fotos auf diesem Handy löschen? Bereits Übertragenes bleibt in der App.'))dropAudit(a.id).then(function(){location.hash=''})};return}
     var q='';var h=(flash?'<div class="flash ok">'+esc(flash)+'</div>':'')+'<div class="card">';flash='';h+='<div class="mut">Audit vom '+esc(a.date.split('-').reverse().join('.'))+' · '+Object.keys(a.rooms).filter(function(k){return a.rooms[k].done}).length+(a.onlineRated?' (+ '+Object.keys(a.onlineRated).filter(function(k){return!(a.rooms[k]||{}).done}).length+' online)':'')+' von '+p.rooms.length+' Räumen</div>';
     if(a.error)h+='<div class="flash err" style="margin-top:8px">'+esc(a.error)+'</div>';
     if(a.created&&!pendingRooms(a).length&&(Object.keys(a.rooms).length||a.mirror)&&navigator.onLine)h+='<div class="flash ok" style="margin-top:8px">Alles übertragen.</div><a class="btn go" href="/qm/audit/'+a.id+'">Audit in der App öffnen &amp; abschließen</a>';

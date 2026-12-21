@@ -6920,3 +6920,9 @@ Testadresse.
   sonst unverändert (Aushilfslohn bleibt dort eigene Lohnart). **Rechtlich:** Der RTV Gebäudereinigung sieht einen
   Mehrarbeitszuschlag vor (§ 10, 25 % über 39 Std./Woche); gilt er für ein Arbeitsverhältnis (Allgemeinverbindlichkeit/
   Tarifbindung), ist er geschuldet – mit Steuerberater/Anwalt klären.
+- 2026-12-21: **Offline-Audit „Fehler“ Nachtrag** (Ahmed: Leibniz zeigt weiter „Fehler“): Weitere Fälle, in denen ein Audit
+  für immer „Fehler“ zeigte: Audit oder Raum in der App gelöscht (Server antwortete 404 → „Sitzung abgelaufen“), alte
+  Fehlermeldung blieb stehen, obwohl nichts mehr zu übertragen war, Objekt nicht mehr auf dem Handy (kein Verwerfen-Knopf).
+  Jetzt: Server meldet gelöschtes Audit/Raum als JSON (409 `gone`), Handy zeigt den Grund; ohne offene Räume wird die
+  alte Meldung gelöscht bzw. ein abgeschlossenes Audit vom Handy entfernt; jedes Audit mit Fehler hat in „Ohne Netz prüfen“
+  den Knopf „Vom Handy entfernen“ (auch ohne geladenes Objekt).

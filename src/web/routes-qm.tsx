@@ -1159,11 +1159,24 @@ f.querySelectorAll('[data-photos] input[type=file]').forEach(bind);})();`,
   app.post(`/qm/audit/:id{${UUID}}/raum/:room{${UUID}}`, (c) => asJson(c, () => saveRoomPost(c)));
   const saveRoomPost = async (c: Context<AppEnv>) => {
     const qc = await loadAudit(c, c.req.param('id') ?? '');
-    if (!qc) return c.notFound();
+    // Handy überträgt, das Audit wurde in der App aber gelöscht: als JSON melden (sonst „Sitzung abgelaufen“ für immer)
+    if (!qc)
+      return offlineSync(c)
+        ? c.json(
+            { ok: false, closed: true, gone: 'audit', error: 'Das Audit wurde in der App gelöscht' },
+            409,
+          )
+        : c.notFound();
     const roomId = c.req.param('room') ?? '';
     const rooms = await auditRooms(sql, qc.id, qc.site_id);
     const room = rooms.find((r) => r.id === roomId);
-    if (!room) return c.notFound();
+    if (!room)
+      return offlineSync(c)
+        ? c.json(
+            { ok: false, closed: true, gone: 'room', error: 'Den Raum gibt es im Audit nicht mehr' },
+            409,
+          )
+        : c.notFound();
     // Handy überträgt einen Raum, das Audit ist aber schon abgeschlossen (Ahmed 21.12.: „wieso Fehler?“):
     // melden, ob der Raum schon bewertet auf dem Server liegt – dann ist nichts verloren.
     if (offlineSync(c) && qc.status !== 'entwurf') {

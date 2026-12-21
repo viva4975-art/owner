@@ -116,6 +116,11 @@ export function registerNuBillingRoutes({ app, deps, page, back }: Ctx) {
             <b>{nOpen ? euro(s.openTotal) : '–'}</b>
           </td>
           <td>
+            {s.lines.some((l) => l.blocked > 0) && (
+              <span class="badge err" style="margin-right:4px">
+                Ausfall gemeldet
+              </span>
+            )}
             {nOpen ? (
               <span class="badge warn">{anz(nOpen, 'offen', 'offen')}</span>
             ) : (
@@ -280,7 +285,7 @@ export function registerNuBillingRoutes({ app, deps, page, back }: Ctx) {
                     return (
                       <tr style={open ? '' : 'opacity:.6'}>
                         <td>
-                          {open && (
+                          {open && !l.blocked && (
                             <input
                               type="checkbox"
                               name="pick"
@@ -297,6 +302,15 @@ export function registerNuBillingRoutes({ app, deps, page, back }: Ctx) {
                           · {l.serviceKind}
                           {l.kind === 'regie' && <span class="badge info">Regie</span>}
                           <div class="small mut">{l.where}</div>
+                          {l.blocked > 0 && (
+                            <div class="small" style="color:var(--err);font-weight:600">
+                              Gesperrt –{' '}
+                              {l.blocked === 1 ? 'Ausfall gemeldet' : `${l.blocked} Ausfälle gemeldet`}.{' '}
+                              <a href={`/nachunternehmer/auftraege/${l.subcontractId}#ausfall`}>
+                                Jetzt bearbeiten
+                              </a>
+                            </div>
+                          )}
                         </td>
                         <td class="small">
                           {l.calc}

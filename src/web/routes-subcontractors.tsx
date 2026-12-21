@@ -1,3 +1,11 @@
+import {
+  listOutages,
+  openOutageOrders,
+  OUTAGE_KIND,
+  OUTAGE_STATUS,
+  resolveOutage,
+  suggestDeduction,
+} from '../services/subcontract-outages.js';
 import { MAIN_BRANCH_ID } from '../services/branches.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { SiteOptions } from './site-options.js';
@@ -3438,6 +3446,123 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
         )}
       </>
     );
+    // Ausfälle, gemeldet von der Objektleitung (Ahmed 21.12.): offen = Abrechnung gesperrt
+    const outages = sc ? await listOutages(sql, { subcontractIds: [id], limit: 60 }) : [];
+    const suggestions = new Map<string, { amount: bigint; calc: string } | null>();
+    for (const o of outages.filter((x) => x.status === 'offen'))
+      suggestions.set(o.id, await suggestDeduction(sql, o));
+    const outageBlock = outages.length ? (
+      <div
+        class="card"
+        id="ausfall"
+        style={outages.some((o) => o.status === 'offen') ? 'border-left:4px solid var(--err)' : ''}
+      >
+        <h3 style="margin-top:0">
+          Gemeldete Ausfälle{' '}
+          {outages.some((o) => o.status === 'offen') && <span class="badge err">Abrechnung gesperrt</span>}
+        </h3>
+        {outages.some((o) => o.status === 'offen') && (
+          <p class="small mut" style="margin-top:0">
+            Solange eine Meldung offen ist, lassen sich NU-Abrechnung, Freigabe und Zahlung dieser Bestellung
+            nicht erledigen. Abzug eintragen (0 = kein Abzug) oder Meldung verwerfen – danach ist die
+            Abrechnung wieder frei.
+          </p>
+        )}
+        {outages.map((o) => {
+          const sug = suggestions.get(o.id);
+          const when =
+            o.date_from === o.date_to ? dateDe(o.date_from) : `${dateDe(o.date_from)} – ${dateDe(o.date_to)}`;
+          return (
+            <div style="border-top:1px solid var(--line);padding:10px 0">
+              <div>
+                <b>{when}</b> · {OUTAGE_KIND[o.kind]}
+                {sammel.length > 0 && (
+                  <span class="mut">
+                    {' '}
+                    · {o.site_name} ({o.site_no})
+                  </span>
+                )}{' '}
+                <span class={`badge ${o.status === 'offen' ? 'err' : o.status === 'bearbeitet' ? 'ok' : ''}`}>
+                  {OUTAGE_STATUS[o.status]}
+                </span>
+              </div>
+              <div class="small mut">
+                gemeldet von {fullName({ login: o.reported_by })} am {dateDe(o.reported_at.slice(0, 10))}
+                {o.covered_by_own && ' · eigene Kraft hat übernommen'}
+              </div>
+              {o.note && <div style="white-space:pre-line;margin-top:4px">{o.note}</div>}
+              {o.photo_ids.length > 0 && (
+                <div class="row" style="gap:6px;margin-top:6px">
+                  {o.photo_ids.map((f, i) => (
+                    <a href={`/dateien/${f}`} target="_blank">
+                      Foto {i + 1}
+                    </a>
+                  ))}
+                </div>
+              )}
+              {o.status !== 'offen' ? (
+                <div class="small" style="margin-top:4px">
+                  {o.status === 'bearbeitet'
+                    ? (o.deduction_cents ?? 0n) > 0n
+                      ? `Abzug ${euro(o.deduction_cents!)} netto${o.applied_invoice_no ? ` – an Rechnung ${o.applied_invoice_no} eingetragen` : ' – wird in der NU-Abrechnung abgezogen'}`
+                      : 'kein Abzug'
+                    : 'verworfen'}
+                  {o.resolution && ` · ${o.resolution}`}
+                  <span class="mut">
+                    {' '}
+                    · {fullName({ login: o.resolved_by ?? '' })}
+                    {o.resolved_at ? `, ${dateDe(o.resolved_at.slice(0, 10))}` : ''}
+                  </span>
+                </div>
+              ) : (
+                <form
+                  method="post"
+                  action={`/nachunternehmer/auftraege/${id}/ausfall/${o.id}`}
+                  class="row"
+                  style="gap:8px;align-items:flex-end;margin-top:8px;flex-wrap:wrap"
+                >
+                  <label class="small">
+                    Abzug netto €
+                    <input
+                      name="abzug"
+                      inputmode="decimal"
+                      value={sug ? centsToInput(sug.amount) : ''}
+                      placeholder="0,00"
+                      style="max-width:120px;text-align:right"
+                    />
+                  </label>
+                  <label class="small" style="flex:1;min-width:200px">
+                    Bemerkung
+                    <input name="bemerkung" placeholder="z. B. mit NU besprochen" />
+                  </label>
+                  <button class="btn" name="entscheidung" value="bearbeitet">
+                    Bearbeitet – Abrechnung freigeben
+                  </button>
+                  <button
+                    class="btn sec"
+                    name="entscheidung"
+                    value="verworfen"
+                    data-confirm="Meldung verwerfen (kein Abzug)? Bitte Bemerkung angeben."
+                  >
+                    Verwerfen
+                  </button>
+                  {sug ? (
+                    <div class="small mut" style="width:100%">
+                      Vorschlag: {sug.calc}
+                    </div>
+                  ) : (
+                    <div class="small mut" style="width:100%">
+                      Kein Vorschlag möglich ({BILLING[sc!.billing] ?? sc!.billing}) – Betrag bitte selbst
+                      eintragen.
+                    </div>
+                  )}
+                </form>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    ) : null;
     // Übersicht oben (Ahmed 20.10.: „unübersichtlich, Rechnung erfassen ganz unten“)
     const openPeriod =
       tracking.find((t) => t.state === 'offen') ?? tracking.find((t) => t.state === 'laufend');
@@ -3612,6 +3737,7 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
         ) : (
           <>
             {summary}
+            {outageBlock}
             {trackBlock}
             {daysBlock}
             {sammelBlock}
@@ -3820,6 +3946,50 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
       throw e;
     }
     return back(c, `/nachunternehmer/auftraege/${id}#sammel`, { ok: 'Objekte gespeichert.' });
+  });
+
+  app.post(`/nachunternehmer/auftraege/:id{${UUID}}/ausfall/:oid{${UUID}}`, async (c) => {
+    const id = c.req.param('id');
+    const b = await c.req.parseBody();
+    const to = `/nachunternehmer/auftraege/${id}#ausfall`;
+    try {
+      const decision = b.entscheidung === 'verworfen' ? 'verworfen' : 'bearbeitet';
+      const raw = typeof b.abzug === 'string' ? b.abzug.trim() : '';
+      let deduction: bigint | null = null;
+      if (raw) {
+        try {
+          deduction = parseEuro(raw) as bigint;
+        } catch {
+          throw new BusinessError(`Abzug „${raw}“ ist kein gültiger Betrag`);
+        }
+      }
+      const r = await resolveOutage(
+        sql,
+        c.req.param('oid'),
+        {
+          decision,
+          deduction,
+          resolution: typeof b.bemerkung === 'string' ? b.bemerkung : null,
+        },
+        c.get('actor'),
+      );
+      const left = (await openOutageOrders(sql, [id])).get(id) ?? 0;
+      return back(c, to, {
+        ok: [
+          decision === 'verworfen' ? 'Meldung verworfen.' : 'Ausfall bearbeitet.',
+          r.invoiceNo ? `Abzug an Rechnung ${r.invoiceNo} eingetragen.` : '',
+          r.paid
+            ? 'Achtung: Die Rechnung für den Monat ist schon bezahlt – Betrag beim Nachunternehmer zurückfordern bzw. mit der nächsten Rechnung verrechnen.'
+            : '',
+          left ? `Noch ${left} offen – Abrechnung bleibt gesperrt.` : 'Abrechnung wieder freigegeben.',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      });
+    } catch (e) {
+      if (e instanceof BusinessError) return back(c, to, { fehler: e.message });
+      throw e;
+    }
   });
 
   app.post(`/nachunternehmer/auftraege/:id{${UUID}}/status`, async (c) => {

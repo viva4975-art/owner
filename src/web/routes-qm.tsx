@@ -554,6 +554,7 @@ export function registerQmRoutes({ app, deps, back, page }: Ctx) {
           title="Formulare"
           items={[
             ['/qm/personalbogen', 'doc', 'Personalbogen', 'neue Mitarbeitende, 7 Sprachen'],
+            ['/qm/nu-bestellungen', 'building', 'NU-Bestellungen', 'Anfragen, Ausfall melden'],
             ['/qm/nu-auftrag', 'building', 'NU-Auftrag', 'beim Büro anfragen'],
             ['/qm/nu-unterschrift', 'doc', 'NU unterschreiben', 'Bestellung am Handy unterschreiben lassen'],
             ['/arbeitsscheine', 'times', 'Arbeitsschein', 'erstellen, unterschreiben'],
@@ -801,6 +802,7 @@ export function registerQmRoutes({ app, deps, back, page }: Ctx) {
               [`/arbeitsscheine/${randomUUID()}?objekt=${id}`, 'times', 'Arbeitsschein'],
               [`/qm/personalbogen?objekt=${id}`, 'doc', 'Personalbogen'],
               [`/qm/nu-auftrag?objekt=${id}`, 'building', 'NU-Auftrag anfragen'],
+              [`/qm/nu-bestellungen`, 'building', 'NU-Bestellungen / Ausfall melden'],
             ] as const
           )
             .filter(([href]) => canAccess(c.get('user').role, href.split('?')[0]!))

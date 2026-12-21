@@ -343,5 +343,34 @@ export async function runPushNotifier(sql: Sql, env: KeyEnv & Pick<Env, 'APP_ENV
       `ntdec:${n.id}`,
     );
 
+  // Ausfall beim Nachunternehmer gemeldet (Ahmed 21.12.) → Admin und Buchhaltung
+  const outages = await sql<
+    { id: string; subcontract_id: string; supplier: string; site: string; date_from: string }[]
+  >`
+    select o.id, o.subcontract_id, sp.name as supplier, s.name as site, o.date_from::text
+      from app.subcontract_outages o join app.subcontracts sc on sc.id = o.subcontract_id
+      join app.suppliers sp on sp.id = sc.supplier_id join app.sites s on s.id = o.site_id
+     where o.status = 'offen' and o.reported_at > ${win}`;
+  if (outages.length) {
+    const office = (
+      await sql<{ id: string }[]>`
+        select a.id from app.user_accounts a join app.profiles p on p.user_id = a.id
+         where a.active and p.role in ('admin', 'buchhaltung')`
+    ).map((r) => r.id);
+    for (const o of outages)
+      await sendPush(
+        sql,
+        env,
+        { userIds: office },
+        {
+          title: 'Nachunternehmer-Ausfall gemeldet',
+          body: `${o.supplier} – ${o.site}, ${dm(o.date_from)}`,
+          url: `/nachunternehmer/auftraege/${o.subcontract_id}#ausfall`,
+          tag: `outage-${o.id}`,
+        },
+        `outage:${o.id}`,
+      );
+  }
+
   await pushBreakReminders(sql, env);
 }

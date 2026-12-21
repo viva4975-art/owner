@@ -1,3 +1,4 @@
+import { assertNotBlocked, blockedIncoming } from './subcontract-outages.js';
 import { randomUUID } from 'node:crypto';
 import type { Sql, Tx } from '../db/client.js';
 import { formatDateDe, todayBerlin } from '../domain/invoice/calc.js';
@@ -576,6 +577,7 @@ export async function decideIncoming(
   >`select status from app.incoming_invoices where id = ${id}`;
   if (!i) throw new BusinessError('Rechnung nicht gefunden');
   if (i.status === status) return;
+  if (status === 'freigegeben') await assertNotBlocked(sql, [id], 'Freigabe');
   const ok =
     (i.status === 'erfasst' && (status === 'freigegeben' || status === 'abgelehnt')) ||
     ((i.status === 'freigegeben' || i.status === 'abgelehnt') && status === 'erfasst');
@@ -626,6 +628,11 @@ export const DIRECT_PAID_METHODS: PaidMethod[] = [
 /** Freigegebene, unbezahlte Eingangsrechnungen; Zahlbetrag mit Skonto, wenn bis `payDate` gezahlt wird. */
 export async function paymentList(sql: Sql, payDate: string) {
   const list = await listIncoming(sql, { status: ['freigegeben'] });
+  // Ausfall beim Nachunternehmer gemeldet und noch nicht bearbeitet → gesperrt (Ahmed 21.12.)
+  const blocked = await blockedIncoming(
+    sql,
+    list.map((i) => i.id),
+  );
   return list
     .map((i) => {
       const skonto = skontoFor({ ...i, gross_cents: i.gross_cents - i.deduction_cents }, payDate);
@@ -633,6 +640,7 @@ export async function paymentList(sql: Sql, payDate: string) {
         invoice: i,
         skonto,
         amount: i.gross_cents - i.deduction_cents - skonto - i.advance_offset_cents,
+        blocked: blocked.get(i.id) ?? null,
       };
     })
     .sort((a, b) =>
@@ -652,6 +660,7 @@ export async function markPaid(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) throw new BusinessError('Bitte Zahlungsdatum angeben');
   if (p.date > todayBerlin()) throw new BusinessError('Zahlungsdatum liegt in der Zukunft');
   if (!(p.method in PAID_METHOD)) throw new BusinessError('Bitte Zahlart wählen');
+  await assertNotBlocked(sql, p.ids, 'Zahlung');
   let n = 0;
   await sql.begin(async (tx) => {
     for (const id of p.ids) {
@@ -694,6 +703,7 @@ export async function markPaidDirect(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) throw new BusinessError('Bitte Zahlungsdatum angeben');
   if (p.date > todayBerlin()) throw new BusinessError('Zahlungsdatum liegt in der Zukunft');
   if (!DIRECT_PAID_METHODS.includes(p.method)) throw new BusinessError('Bitte Zahlart wählen');
+  await assertNotBlocked(sql, [id], 'Zahlung');
   await sql.begin(async (tx) => {
     const [i] = await tx<IncomingInvoice[]>`select * from app.incoming_invoices where id = ${id} for update`;
     if (!i) throw new BusinessError('Rechnung nicht gefunden');
@@ -871,6 +881,7 @@ export async function createPaymentRun(
   if (!p.invoiceIds.length && !recurring.length)
     throw new BusinessError('Bitte mindestens eine Rechnung oder Zahlung auswählen');
   if (p.executionDate < todayBerlin()) throw new BusinessError('Ausführungstag liegt in der Vergangenheit');
+  await assertNotBlocked(sql, p.invoiceIds, 'Zahlung');
   const seller = await getSeller(sql);
   const acct = seller.bankAccounts.find((b) => b.iban.replace(/\s/g, '') === p.debtorIban.replace(/\s/g, ''));
   if (!acct) throw new BusinessError('Auftraggeberkonto unbekannt');

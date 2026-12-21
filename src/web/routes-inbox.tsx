@@ -1,3 +1,4 @@
+import { listOutages, OUTAGE_KIND } from '../services/subcontract-outages.js';
 import type { Context } from 'hono';
 import type { Child } from 'hono/jsx';
 import { rowInBranch, tasksInBranch } from '../services/branches.js';
@@ -23,11 +24,12 @@ import { canAccess } from './permissions.js';
  * vorhandenen Seiten; gespeichert wird dort wie bisher. Objektleitung: nur ihre Objekte bzw. ihre Leute.
  */
 
-export type InboxKind = 'antrag' | 'nachtrag' | 'personal' | 'ticket' | 'aufgabe' | 'erinnerung';
+export type InboxKind = 'antrag' | 'nachtrag' | 'nu' | 'personal' | 'ticket' | 'aufgabe' | 'erinnerung';
 /** Reihenfolge = Reihenfolge der Gruppen im Eingang (Ahmed 01.12.: zuerst, was entschieden werden muss) */
 export const INBOX_KIND: Record<InboxKind, { label: string; icon: string; tone: string }> = {
   antrag: { label: 'Urlaub & Abwesenheit', icon: 'sun', tone: 'g' },
   nachtrag: { label: 'Zeiterfassung', icon: 'clock', tone: 'y' },
+  nu: { label: 'Nachunternehmer-Ausfall', icon: 'alert', tone: 'r' },
   personal: { label: 'Personal', icon: 'users', tone: 'r' },
   ticket: { label: 'Reklamation / Ticket', icon: 'msg', tone: 'b' },
   aufgabe: { label: 'Aufgabe', icon: 'check2', tone: 'n' },
@@ -145,7 +147,25 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
     }
   }
 
+  // Ausfall beim Nachunternehmer gemeldet (Ahmed 21.12.): Abrechnung gesperrt, bis das Büro bearbeitet
+  const outages =
+    !ol && may('/nachunternehmer')
+      ? (await listOutages(sql, { status: ['offen'] })).filter((r) => rowInBranch(sc, { site_id: r.site_id }))
+      : [];
   const items: InboxItem[] = [];
+  for (const o of outages) {
+    items.push({
+      key: `u:${o.id}`,
+      kind: 'nu',
+      date: o.reported_at.slice(0, 10),
+      title: `Ausfall ${o.supplier_name}: ${o.site_name}`,
+      sub: `${dateDe(o.date_from)}${o.date_to !== o.date_from ? ` – ${dateDe(o.date_to)}` : ''} · ${OUTAGE_KIND[o.kind]} · Bestellung ${o.number}${o.note ? ` · ${o.note}` : ''}`,
+      tags: [{ t: 'Abrechnung gesperrt', tone: 'err' }],
+      href: `/nachunternehmer/auftraege/${o.subcontract_id}#ausfall`,
+      status: 'neu',
+      who: o.reported_by,
+    });
+  }
   for (const a of leaveRows) {
     items.push({
       key: `a:${a.id}`,

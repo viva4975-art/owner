@@ -1,3 +1,4 @@
+import { openOutageOrders, pendingOutageDeductions } from './subcontract-outages.js';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { composeMail, loadSignature } from '../mail/compose.js';
@@ -58,6 +59,8 @@ export interface StatementLine {
   state: LineState;
   invoices: { id: string; invoice_no: string }[];
   skipReason: string | null;
+  /** offene Ausfallmeldungen der Bestellung → Abrechnung gesperrt (Ahmed 21.12.) */
+  blocked: number;
 }
 export interface Statement {
   supplierId: string;
@@ -146,6 +149,10 @@ export async function nuStatements(
     ),
     sammelSummaries(sql, ids),
     billingTracking(sql, ids, { today: to, limit: 600 }),
+  ]);
+  const [outOpen, outDed] = await Promise.all([
+    openOutageOrders(sql, ids),
+    pendingOutageDeductions(sql, ids),
   ]);
   const endedSites = await sql<{ id: string; valid_to: string }[]>`
     select subcontract_id as id, valid_to::text from app.subcontract_sites
@@ -253,7 +260,22 @@ export async function nuStatements(
       state,
       invoices: (per?.invoices ?? []).map((i) => ({ id: i.id, invoice_no: i.invoice_no })),
       skipReason: per?.skipReason ?? null,
+      blocked: outOpen.get(o.id) ?? 0,
     };
+    // Abzug aus bearbeiteten Ausfallmeldungen dieses Monats (noch an keiner Rechnung)
+    // regelmäßig: Monat des Ausfalls; nach Ausführung: alle bisherigen Ausfälle in der Abrechnung der Ausführung
+    const ded = rec
+      ? outDed.get(`${o.id}|${month}`)
+      : [...outDed.entries()]
+          .filter(([k]) => k.startsWith(`${o.id}|`) && k.slice(-7) <= month)
+          .reduce<{ amount: bigint; text: string } | undefined>(
+            (a, [, v]) => (a ? { amount: a.amount + v.amount, text: `${a.text}, ${v.text}` } : v),
+            undefined,
+          );
+    if (ded && amount !== null && base) {
+      amount = amount > ded.amount ? amount - ded.amount : 0n;
+      calc += ` − Ausfall ${ded.text} (${euro(ded.amount)})`;
+    }
     const st =
       byId.get(o.supplier_id) ??
       ({
@@ -350,6 +372,10 @@ function checkPicked(statement: Statement, picked: PickedLine[]) {
     const l = statement.lines.find((x) => x.key === p.key);
     if (!l) throw new BusinessError('Position gehört nicht zu diesem Nachunternehmer/Monat');
     if (l.state === 'abgerechnet') throw new BusinessError(`${l.number}: in diesem Monat schon abgerechnet`);
+    if (l.blocked)
+      throw new BusinessError(
+        `${l.number}: Ausfall beim Nachunternehmer gemeldet – erst an der Bestellung bearbeiten, dann abrechnen`,
+      );
   }
 }
 

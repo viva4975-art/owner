@@ -1,3 +1,4 @@
+import { blockedIncoming } from '../services/subcontract-outages.js';
 import { sammelSqmCenti, sammelTotals } from '../services/subcontract-sites.js';
 import { hoursByMonth } from '../services/subcontract-hours.js';
 import { nuStatements } from '../services/nu-statement.js';
@@ -1556,6 +1557,9 @@ export function registerPurchasingRoutes(ctx: Ctx) {
     ]);
     const advOpen = i ? ((await openAdvances(sql, [i.supplier_id])).get(i.supplier_id) ?? 0n) : 0n;
     const deductions = i ? await listDeductions(sql, id) : [];
+    // Ausfall beim Nachunternehmer gemeldet, noch nicht bearbeitet → Freigabe/Zahlung gesperrt (Ahmed 21.12.)
+    const blockedBy =
+      i && i.status !== 'bezahlt' ? ((await blockedIncoming(sql, [id])).get(id) ?? null) : null;
     const siteById = new Map(sites.map((x) => [x.id, x]));
     const sammelCount = new Map(
       (
@@ -1801,6 +1805,13 @@ export function registerPurchasingRoutes(ctx: Ctx) {
         >
           {i && <span class={`badge ${IN_CLASS[i.status]}`}>{INCOMING_STATUS[i.status]}</span>}
         </PageHead>
+        {blockedBy && (
+          <div class="flash err">
+            Freigabe und Zahlung gesperrt: Für Bestellung {blockedBy} hat die Objektleitung einen Ausfall
+            gemeldet, der noch nicht bearbeitet ist. Bitte an der Bestellung bearbeiten (Abzug oder kein
+            Abzug).
+          </div>
+        )}
         {i && (
           <div class="actions" style="margin-top:-8px">
             {i.status === 'erfasst' && (
@@ -3016,13 +3027,20 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
                           value={p.invoice.id}
                           data-amount={String(p.amount)}
                           data-nachweise={blocked ? p.invoice.supplier_name : undefined}
-                          checked={p.invoice.due_date <= addDays(pay, 7) || p.skonto > 0n}
+                          checked={!p.blocked && (p.invoice.due_date <= addDays(pay, 7) || p.skonto > 0n)}
+                          disabled={!!p.blocked}
                           aria-label="auswählen"
                           onchange="window.vdSum()"
                         />
                       </td>
                       <td>
                         {p.invoice.supplier_name}
+                        {p.blocked && (
+                          <div class="small" style="color:var(--err);font-weight:600">
+                            Gesperrt – Ausfall gemeldet (Bestellung {p.blocked}), erst an der Bestellung
+                            bearbeiten
+                          </div>
+                        )}
                         {blocked && (
                           <div class="small" style="color:var(--warn)">
                             Nachweise fehlen – Zahlung trotzdem möglich ·{' '}
@@ -3317,7 +3335,7 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
     paymentCsv(isDate(c.req.query('datum')) ? c.req.query('datum')! : todayBerlin(), null),
   );
   const paymentCsv = async (pay: string, only: Set<string> | null) => {
-    const list = (await paymentList(sql, pay)).filter((p) => !only || only.has(p.invoice.id));
+    const list = (await paymentList(sql, pay)).filter((p) => !p.blocked && (!only || only.has(p.invoice.id)));
     const csv = toCsv(
       [
         'Lieferant',

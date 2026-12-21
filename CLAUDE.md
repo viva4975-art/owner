@@ -6934,3 +6934,23 @@ Testadresse.
   (Lohnfortzahlung) nicht mehr als eigene Lohnart – volles Gehalt (abzüglich Urlaub/Krank/unbezahlt wie am 20.12.), keine
   Feiertagszeile in Stundenliste & Lohnarten, CSV Lohnprogramm und Lexware ASCII. Urlaub und Krank bleiben getrennt.
   Rechtlich keine Pflicht zur getrennten Angabe (§ 2 EFZG: Gehalt läuft weiter). Einsatzkalender zeigt den Feiertag weiter.
+- 2026-12-21: **Ausfall beim Nachunternehmer melden, Abrechnung gesperrt bis Büro-Freigabe** (Ahmed: „Sub geht an einem
+  Tag nicht – wie bekommen wir das im Büro mit?“): App → Verwaltung → **NU-Bestellungen** (`/qm/nu-bestellungen`, auch
+  aus dem Objekt und nach „NU-Auftrag anfragen“): Objektleitung sieht Bestellungen an ihren Objekten (auch
+  Sammelbestellungen) und ihre Anfragen (ohne Preise), öffnet eine Bestellung → **„Ausfall melden“**: Tag bzw. von–bis
+  (höchstens 2 Monate zurück, 14 Tage voraus, im Zeitraum der Bestellung), was passiert ist (nicht erschienen / nur
+  teilweise / zu spät / Sonstiges), Bemerkung, „eigene Kraft hat übernommen“, bis 5 Fotos (mit Stempel beim Objekt unter
+  Dokumente → Fotos). Tabelle `app.subcontract_outages` (Migration `20270236000001`, feste ID je Formular), Logik
+  `src/services/subcontract-outages.ts`. Nur bei erteilten/beendeten Bestellungen (Anfragen erst nach Freigabe).
+  **Sperre, solange eine Meldung offen ist:** NU-Abrechnung (Position nicht wählbar, „Gesperrt – Ausfall gemeldet“),
+  Freigabe der Eingangsrechnung, „als bezahlt“, SEPA-Datei und Zahlungsliste (Zeile nicht ankreuzbar, nicht im CSV) für
+  Rechnungen, die an der Bestellung hängen; roter Hinweis an der Eingangsrechnung. **Büro:** Meldung im **Eingang**
+  (Gruppe „Nachunternehmer-Ausfall“, zählt als offen) und Push an Admin/Buchhaltung; an der Bestellung Kasten
+  „Gemeldete Ausfälle“: Abzug netto (Vorschlag: „je Tag“ = Tage × Preis, Monatspauschale = Preis × Ausfalltage ÷
+  Arbeitstage im Monat; sonst von Hand) → „Bearbeitet – Abrechnung freigeben“ oder „Verwerfen“ (Grund Pflicht). Abzug:
+  ist zur Bestellung und zum Monat schon eine unbezahlte Eingangsrechnung erfasst, wird er dort als Abzug eingetragen
+  (mindert Zahlbetrag, Kosten, Verwendungszweck), sonst mindert er die NU-Abrechnung des Monats (bei Bestellungen nach
+  Ausführung die Abrechnung der Ausführung); ist die Rechnung schon bezahlt, kommt ein Hinweis (zurückfordern bzw.
+  verrechnen). Objektleitung sieht in der App, ob ihre Meldung noch offen oder bearbeitet ist. **Rechtlich:** Abzug nur
+  mit Nachweis (Meldung mit Datum/Foto); bei mangelhafter Leistung laut Rahmenvertrag meist erst Nachbesserung verlangen.
+  Test `subcontract-outages.db.test.ts`.

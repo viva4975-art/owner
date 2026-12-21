@@ -34,6 +34,8 @@ import { photosToPdf } from '../pdf/photos.js';
 import { validIban } from '../services/employees.js';
 import { normSvNumber, normTaxId, validSvNumber, validTaxId } from '../domain/hr/ids.js';
 import { BILLING, FREQUENCY, SERVICE_KINDS, saveSubcontract } from '../services/subcontractors.js';
+import { listOutages, OUTAGE_KIND, outageSites, reportOutage } from '../services/subcontract-outages.js';
+import { saveStampedPhoto, siteAddress, uuidFrom } from '../services/photo-stamp.js';
 import { type AppEnv, type Ctx, UUID, assertSite } from './app.js';
 import { str } from './forms.js';
 import { PageHead, dateDe } from './layout.js';
@@ -529,6 +531,11 @@ const PHOTO_JS = `(function(){document.querySelectorAll('[data-photos]').forEach
 function sync(){try{var dt=new DataTransfer();files.forEach(function(f){dt.items.add(f)});store.files=dt.files}catch(e){}list.innerHTML='';files.forEach(function(f,i){var d=document.createElement('div');d.className='phk-t';var im=document.createElement('img');im.src=URL.createObjectURL(f);var x=document.createElement('button');x.type='button';x.textContent='×';x.onclick=function(){files.splice(i,1);sync()};d.appendChild(im);d.appendChild(x);list.appendChild(d)})}
 function shrink(f,cb){var img=new Image();img.onload=function(){var m=1600,w=img.naturalWidth,h=img.naturalHeight,r=Math.min(1,m/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.round(w*r);c.height=Math.round(h*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(function(b){cb(b?new File([b],(f.name||'foto').replace(/\\.[^.]*$/,'')+'.jpg',{type:'image/jpeg'}):f)},'image/jpeg',0.82)};img.onerror=function(){cb(f)};img.src=URL.createObjectURL(f)}
 cam.addEventListener('change',function(){[].slice.call(cam.files).forEach(function(f){shrink(f,function(g){files.push(g);sync()})});cam.value=''})})})();`;
+
+const NUL_CSS =
+  '.nul{display:flex;flex-direction:column;gap:8px}.nul-i{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e7e1e4;border-radius:12px;padding:12px 14px;text-decoration:none;color:inherit}.nul-t{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.nul-t b{font-size:15px}.nul-t span{font-size:13px;color:#5a4f53}.nul-t .nul-m{font-size:12px;color:#8a7a80}.nul-go{font-size:24px;color:#7d1435}.nul-ok{background:#eaf6ee;color:#1d6b3a;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-weight:600}.nul-empty{background:#fff;border:1px dashed #e3d6db;border-radius:12px;padding:16px;text-align:center;color:#8a7a80}.nul-m{font-size:12px;color:#8a7a80}.nul-card{background:#fff;border:1px solid #e7e1e4;border-radius:12px;padding:12px 14px;margin:0 0 12px;display:flex;flex-direction:column;gap:4px;font-size:14px}.nul-l{display:inline-block;min-width:78px;color:#8a7a80;font-size:12px}.nul-radio{display:flex;align-items:center;gap:8px;font-weight:400;padding:6px 0}';
+const BOGEN_CSS =
+  '.bogen{display:flex;flex-direction:column;gap:10px}.bf{display:flex;flex-direction:column;gap:4px;font-weight:600}.bf input,.bf select,.bf textarea{font:inherit;font-weight:400;padding:12px;border:1px solid #e3d6db;border-radius:10px;background:#fff}.btn-big{font:inherit;font-weight:700;padding:14px;border:0;border-radius:12px;background:#7d1435;color:#fff}';
 
 const tr = (lang: Lang, k: string) => (lang === 'de' ? DE[k] : (T[lang][k] ?? DE[k])) ?? k;
 
@@ -1217,6 +1224,332 @@ export function registerOlAppRoutes({ app, deps, page, back }: Ctx) {
     );
   });
 
+  // ------------------------------------------------------------------ NU-Bestellungen + Ausfall melden (Ahmed 21.12.)
+  const ORDER_ST: Record<string, string> = {
+    entwurf: 'Anfrage – Freigabe im Büro',
+    erteilt: 'erteilt',
+    beendet: 'beendet',
+  };
+  /** Bestellungen der Objektleitung: an ihren Objekten (auch Sammelbestellung) oder von ihr angefragt. */
+  const myOrders = (c: Context<AppEnv>, id?: string) => {
+    const scope = c.get('sites');
+    const actor = c.get('actor');
+    return sql<
+      {
+        id: string;
+        number: string;
+        status: string;
+        supplier_name: string;
+        site_id: string;
+        site_name: string;
+        site_no: string;
+        service_kind: string;
+        frequency: string;
+        valid_from: string;
+        valid_to: string | null;
+        request_note: string | null;
+        requested_by: string | null;
+        sammel: number;
+        open_outages: number;
+      }[]
+    >`
+      select sc.id, sc.number, sc.status::text as status, sp.name as supplier_name, sc.site_id, s.name as site_name,
+             s.site_no, sc.service_kind, sc.frequency, sc.valid_from::text, sc.valid_to::text, sc.request_note,
+             sc.requested_by,
+             (select count(*)::int from app.subcontract_sites x where x.subcontract_id = sc.id) as sammel,
+             (select count(*)::int from app.subcontract_outages o where o.subcontract_id = sc.id and o.status = 'offen') as open_outages
+        from app.subcontracts sc join app.suppliers sp on sp.id = sc.supplier_id join app.sites s on s.id = sc.site_id
+       where ${id ? sql`sc.id = ${id}` : sql`true`}
+         and ((sc.status = 'entwurf' and sc.requested_by is not null)
+              or sc.status = 'erteilt'
+              or (sc.status = 'beendet' and coalesce(sc.valid_to, sc.valid_from) >= current_date - 62))
+         and (${scope ? sql`false` : sql`true`}
+              or sc.requested_by = ${actor}
+              or sc.site_id = any(${scope ?? []}::uuid[])
+              or exists (select 1 from app.subcontract_sites x where x.subcontract_id = sc.id
+                          and x.site_id = any(${scope ?? []}::uuid[])))
+       order by (sc.status = 'entwurf') desc, sc.valid_from desc, sc.number desc
+       limit 300`;
+  };
+
+  app.get('/qm/nu-bestellungen', async (c) => {
+    const q = (c.req.query('q') ?? '').trim().toLowerCase();
+    const rows = (await myOrders(c)).filter(
+      (r) =>
+        !q ||
+        [r.number, r.supplier_name, r.site_name, r.site_no, r.service_kind].some((x) =>
+          x.toLowerCase().includes(q),
+        ),
+    );
+    return render(
+      c,
+      'NU-Bestellungen',
+      <>
+        <Top title="Nachunternehmer-Bestellungen" />
+        <p class="mut" style="margin:0 0 10px">
+          Bestellung antippen, um einen Ausfall zu melden (Nachunternehmer nicht da oder nicht fertig).
+        </p>
+        <form method="get" style="margin:0 0 10px">
+          <input
+            name="q"
+            value={q}
+            placeholder="Suchen: Firma, Objekt, Nummer"
+            style="width:100%;font:inherit;padding:12px;border:1px solid #e3d6db;border-radius:10px"
+          />
+        </form>
+        <a
+          class="nul-i"
+          href="/qm/nu-auftrag"
+          style="justify-content:center;font-weight:700;color:#7d1435;margin-bottom:10px"
+        >
+          + Neuen Auftrag beim Büro anfragen
+        </a>
+        {rows.length === 0 && <p class="nul-empty">Keine Bestellungen an Ihren Objekten.</p>}
+        <div class="nul">
+          {rows.map((r) => (
+            <a class="nul-i" href={`/qm/nu-bestellungen/${r.id}`}>
+              <span class="nul-t">
+                <b>{r.supplier_name}</b>
+                <span>
+                  {r.sammel ? `Sammelbestellung (${r.sammel} Objekte)` : `${r.site_name} (${r.site_no})`} ·{' '}
+                  {r.service_kind}
+                </span>
+                <span class="nul-m">
+                  {r.number} · {ORDER_ST[r.status] ?? r.status}
+                  {r.open_outages > 0 && (
+                    <b style="color:#b42318">
+                      {' '}
+                      · {r.open_outages === 1 ? 'Ausfall gemeldet' : `${r.open_outages} Ausfälle gemeldet`}
+                    </b>
+                  )}
+                </span>
+              </span>
+              <span class="nul-go">›</span>
+            </a>
+          ))}
+        </div>
+        <style dangerouslySetInnerHTML={{ __html: NUL_CSS }} />
+      </>,
+    );
+  });
+
+  app.get(`/qm/nu-bestellungen/:id{${UUID}}`, async (c) => {
+    const id = c.req.param('id');
+    const [o] = await myOrders(c, id);
+    if (!o)
+      return c.redirect('/qm/nu-bestellungen?fehler=' + encodeURIComponent('Bestellung nicht gefunden'), 303);
+    const scope = c.get('sites');
+    const sites = (await outageSites(sql, id)).filter((x) => !scope || scope.includes(x.id));
+    const reports = await listOutages(sql, { subcontractIds: [id], limit: 30 });
+    const canReport = (o.status === 'erteilt' || o.status === 'beendet') && sites.length > 0;
+    const today = todayBerlin();
+    const dm = (d: string) => d.split('-').reverse().join('.');
+    return render(
+      c,
+      `Bestellung ${o.number}`,
+      <>
+        <Top title={o.supplier_name} href="/qm/nu-bestellungen" />
+        <div class="nul-card">
+          <div>
+            <span class="nul-l">Bestellung</span> {o.number} · {ORDER_ST[o.status] ?? o.status}
+          </div>
+          <div>
+            <span class="nul-l">Objekt</span>{' '}
+            {o.sammel ? `Sammelbestellung (${o.sammel} Objekte)` : `${o.site_name} (${o.site_no})`}
+          </div>
+          <div>
+            <span class="nul-l">Leistung</span> {o.service_kind} · {FREQUENCY[o.frequency] ?? o.frequency}
+          </div>
+          <div>
+            <span class="nul-l">Zeitraum</span> ab {dm(o.valid_from)}
+            {o.valid_to ? ` bis ${dm(o.valid_to)}` : ''}
+          </div>
+          {o.request_note && <div style="white-space:pre-line;margin-top:6px">{o.request_note}</div>}
+        </div>
+        {o.status === 'entwurf' && (
+          <p class="nul-empty">
+            Die Anfrage liegt im Büro. Ausfälle können erst nach der Freigabe gemeldet werden.
+          </p>
+        )}
+        {canReport && (
+          <form
+            method="post"
+            action={`/qm/nu-bestellungen/${id}/ausfall`}
+            enctype="multipart/form-data"
+            class="bogen"
+          >
+            <h2 style="margin:6px 0 0;font-size:18px">Ausfall melden</h2>
+            <input type="hidden" name="id" value={randomUUID()} />
+            {sites.length > 1 ? (
+              <label class="bf">
+                <span>Objekt *</span>
+                <select name="site_id" required>
+                  <option value="">– bitte wählen –</option>
+                  {sites.map((x) => (
+                    <option value={x.id}>
+                      {x.site_no} · {x.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <input type="hidden" name="site_id" value={sites[0]!.id} />
+            )}
+            <label class="bf">
+              <span>Tag *</span>
+              <input name="von" type="date" value={today} max={today} required />
+            </label>
+            <label class="bf">
+              <span>bis (bei mehreren Tagen)</span>
+              <input name="bis" type="date" />
+            </label>
+            <fieldset class="bf" style="border:0;padding:0;margin:0">
+              <span>Was ist passiert? *</span>
+              {Object.entries(OUTAGE_KIND).map(([k, v], i) => (
+                <label class="nul-radio">
+                  <input type="radio" name="art" value={k} required checked={i === 0} /> {v}
+                </label>
+              ))}
+            </fieldset>
+            <label class="bf">
+              <span>Bemerkung</span>
+              <textarea
+                name="bemerkung"
+                rows={3}
+                placeholder="z. B. niemand gekommen, Sanitär nicht gereinigt"
+              />
+            </label>
+            <label class="nul-radio">
+              <input type="checkbox" name="eigene" value="1" /> Eigene Kraft hat die Arbeit übernommen
+            </label>
+            <label class="bf">
+              <span>Fotos (optional, bis 5)</span>
+              <input type="file" name="foto" accept="image/*" capture="environment" multiple />
+            </label>
+            <button
+              class="btn-big"
+              onclick="return confirm('Ausfall melden? Die Abrechnung der Bestellung wird gesperrt, bis das Büro sie bearbeitet hat.')"
+            >
+              Ausfall ans Büro melden
+            </button>
+          </form>
+        )}
+        {reports.length > 0 && (
+          <>
+            <h2 style="margin:18px 0 8px;font-size:18px">Gemeldete Ausfälle</h2>
+            <div class="nul">
+              {reports.map((r) => (
+                <div class="nul-i" style="display:block">
+                  <b>
+                    {r.date_from === r.date_to ? dm(r.date_from) : `${dm(r.date_from)} – ${dm(r.date_to)}`}
+                  </b>{' '}
+                  · {OUTAGE_KIND[r.kind]}
+                  {o.sammel > 0 && <div class="nul-m">{r.site_name}</div>}
+                  {r.note && <div style="white-space:pre-line;font-size:13px">{r.note}</div>}
+                  <div
+                    class="nul-m"
+                    style={
+                      r.status === 'offen' ? 'color:#b42318;font-weight:600' : 'color:#1d6b3a;font-weight:600'
+                    }
+                  >
+                    {r.status === 'offen' ? 'beim Büro – noch offen' : 'vom Büro bearbeitet'}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        <style dangerouslySetInnerHTML={{ __html: NUL_CSS + BOGEN_CSS }} />
+      </>,
+    );
+  });
+
+  app.post(`/qm/nu-bestellungen/:id{${UUID}}/ausfall`, async (c) => {
+    const id = c.req.param('id');
+    const to = `/qm/nu-bestellungen/${id}`;
+    const b = (await c.req.parseBody({ all: true })) as Record<string, string | File | (string | File)[]>;
+    try {
+      const [o] = await myOrders(c, id);
+      if (!o) throw new BusinessError('Bestellung nicht gefunden');
+      const oid = typeof b.id === 'string' && /^[0-9a-f-]{36}$/.test(b.id) ? b.id : randomUUID();
+      const siteId = str(b, 'site_id') ?? '';
+      const scope = c.get('sites');
+      if (scope && !scope.includes(siteId)) throw new BusinessError('Kein Zugriff auf dieses Objekt');
+      const [site] = await sql<
+        {
+          site_no: string;
+          name: string;
+          street: string | null;
+          postal_code: string | null;
+          city: string | null;
+        }[]
+      >`
+        select site_no, name, street, postal_code, city from app.sites where id = ${siteId}`;
+      const photos = ([] as unknown[])
+        .concat(b.foto ?? [])
+        .filter((f): f is File => f instanceof File && f.size > 0);
+      if (photos.length > 5) throw new BusinessError('Höchstens 5 Fotos');
+      const [dup] = await sql`select 1 from app.subcontract_outages where id = ${oid}`;
+      const photoIds: string[] = [];
+      if (!dup && site)
+        for (const [i, f] of photos.entries()) {
+          if (!/^image\//.test(f.type)) throw new BusinessError('Nur Fotos (Bilder) hochladen');
+          const fid = uuidFrom(`outage:${oid}:${i}`);
+          await saveStampedPhoto(
+            sql,
+            { dir: deps.env.FILES_DIR, maxBytes: deps.env.UPLOAD_MAX_BYTES },
+            {
+              id: fid,
+              data: new Uint8Array(await f.arrayBuffer()),
+              name: `Ausfall_${o.number}_${i + 1}.jpg`,
+              type: f.type,
+              link: { type: 'site', id: siteId },
+              category: 'Fotos',
+              source: 'foto',
+              siteId,
+              info: {
+                site: `${site.site_no} · ${site.name}`,
+                address: siteAddress(site),
+                at: new Date(),
+                by: fullName(c.get('user')),
+                geo: null,
+                distanceM: null,
+                lat: null,
+                lng: null,
+                note: `Ausfall NU ${o.supplier_name} (${o.number})`,
+              },
+              accuracy: null,
+              actor: c.get('actor'),
+            },
+          );
+          photoIds.push(fid);
+        }
+      await reportOutage(
+        sql,
+        oid,
+        {
+          subcontractId: id,
+          siteId,
+          from: str(b, 'von') ?? '',
+          to: str(b, 'bis') ?? null,
+          kind: str(b, 'art') ?? '',
+          note: str(b, 'bemerkung') ?? null,
+          coveredByOwn: str(b, 'eigene') === '1',
+          photoIds,
+        },
+        c.get('actor'),
+        scope,
+      );
+      return c.redirect(
+        `${to}?ok=${encodeURIComponent('Ausfall gemeldet – das Büro ist informiert. Die Abrechnung ist gesperrt, bis es bearbeitet ist.')}`,
+        303,
+      );
+    } catch (e) {
+      if (e instanceof BusinessError) return c.redirect(`${to}?fehler=${encodeURIComponent(e.message)}`, 303);
+      throw e;
+    }
+  });
+
   // ------------------------------------------------------------------ NU-Auftrag anfragen
   app.get('/qm/nu-auftrag', async (c) => {
     const scope = c.get('sites');
@@ -1373,6 +1706,9 @@ export function registerOlAppRoutes({ app, deps, page, back }: Ctx) {
           on conflict (id) do nothing`;
       }
     }
-    return c.redirect(`/qm?ok=${encodeURIComponent('Anfrage ans Büro gesendet – Freigabe folgt.')}`, 303);
+    return c.redirect(
+      `/qm/nu-bestellungen?ok=${encodeURIComponent('Anfrage ans Büro gesendet – Freigabe folgt.')}`,
+      303,
+    );
   });
 }

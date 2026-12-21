@@ -834,7 +834,8 @@ export function registerQmRoutes({ app, deps, back, page }: Ctx) {
   const asJson = async (c: Context<AppEnv>, fn: () => Promise<Response>) => {
     if (!offlineSync(c)) return fn();
     try {
-      await fn();
+      const res = await fn();
+      if (res.status === 409) return res;
       return c.json({ ok: true });
     } catch (e) {
       if (e instanceof BusinessError) return c.json({ ok: false, error: e.message }, 400);
@@ -1163,6 +1164,16 @@ f.querySelectorAll('[data-photos] input[type=file]').forEach(bind);})();`,
     const rooms = await auditRooms(sql, qc.id, qc.site_id);
     const room = rooms.find((r) => r.id === roomId);
     if (!room) return c.notFound();
+    // Handy überträgt einen Raum, das Audit ist aber schon abgeschlossen (Ahmed 21.12.: „wieso Fehler?“):
+    // melden, ob der Raum schon bewertet auf dem Server liegt – dann ist nichts verloren.
+    if (offlineSync(c) && qc.status !== 'entwurf') {
+      const [r] = await sql<{ n: number }[]>`
+        select count(*)::int as n from app.quality_check_ratings where check_id = ${qc.id} and room_id = ${roomId}`;
+      return c.json(
+        { ok: false, closed: true, onServer: (r?.n ?? 0) > 0, error: 'Das Audit ist abgeschlossen' },
+        409,
+      );
+    }
     const items = await itemsForRoomType(sql, room.room_type_id);
     const b = await c.req.parseBody({ all: true });
     const cfg = { dir: deps.env.FILES_DIR, maxBytes: deps.env.UPLOAD_MAX_BYTES };

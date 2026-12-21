@@ -6902,3 +6902,11 @@ Testadresse.
   1:45 Std. ergab 0:53 Urlaub + 0:52 normal): Stunden eines halben Tages = Hälfte des Einsatzes, auf 5 Minuten gerundet
   (`halfDayMinutes` in `soll.ts`; 1:45 → 0:55 Urlaub, 0:50 normal), auch Feiertag in halber Abwesenheit. Bestehende Stunden
   werden beim nächsten Aufruf neu gerechnet (von Hand geänderte bleiben). Summe je Tag unverändert.
+- 2026-12-21: **Offline-Audit „Fehler – Das Audit ist abgeschlossen“** (Ahmed, Leibniz-Rechenzentrum): Ein Raum lag noch
+  auf dem Handy (z. B. Speichern bei schwachem Netz nach 45 s abgebrochen, obwohl der Server ihn schon hatte), das Audit
+  wurde inzwischen in der App abgeschlossen → der Server lehnte jede weitere Übertragung ab, das Handy zeigte für immer
+  „Fehler“. Jetzt antwortet der Server bei abgeschlossenem Audit mit 409 und ob der Raum schon bewertet vorliegt
+  (`closed`/`onServer`): liegt er vor, gilt er als übertragen und das Audit verschwindet vom Handy; fehlt er, steht
+  „nicht übernommen – n Räume nach dem Abschluss bewertet“ (Audit auf dem Handy verwerfen bzw. neues Audit). **Fund:**
+  `pendingRooms` fehlte auf den normalen QM-Seiten – die automatische Übertragung dort brach still ab (nur die Seite
+  „Ohne Netz prüfen“ übertrug); jetzt im gemeinsamen Teil.

@@ -14,6 +14,7 @@ var del=function(s,k){return st(s,'readwrite',function(o){return o.delete(k)})};
 var photosOf=function(aid){return st('photos','readonly',function(o){return o.index('audit').getAll(aid)})};
 function json(r){var ct=r.headers.get('content-type')||'';if(ct.indexOf('json')<0)throw new Error('Bitte in der App neu anmelden (Sitzung abgelaufen). Die Daten bleiben auf dem Handy.');return r.json().then(function(j){if(!r.ok||j.ok===false)throw new Error(j.error||('Fehler '+r.status));return j})}
 function loadPkg(id){return fetch('/qm/offline/paket/'+id,{credentials:'same-origin'}).then(json).then(function(p){p.id=p.site.id;return put('pkg',p)})}
+function pendingRooms(a){return Object.keys(a.rooms||{}).filter(function(r){return a.rooms[r].done&&!(a.synced||{})[r]&&!(a.lost||{})[r]})}
 var SYNCING=false;
 function syncAll(){if(SYNCING||!navigator.onLine)return Promise.resolve(null);SYNCING=true;var done=0,errs=0;
   return all('audits').then(function(list){return list.reduce(function(pr,a){return pr.then(function(){return syncAudit(a).then(function(n){done+=n},function(e){errs++;a.error=e.message||String(e);return put('audits',a)})})},Promise.resolve())})
@@ -29,8 +30,13 @@ function syncAudit(a){var rooms=pendingRooms(a);if(!rooms.length&&a.created)retu
     Object.keys(rr.r).forEach(function(iid){var x=rr.r[iid];if(x.skip)fd.append('s_'+iid,'1');if(x.v!=null)fd.append('v_'+iid,String(x.v));if(x.note)fd.append('n_'+iid,x.note)});
     ps.forEach(function(x){if(!rr.r[x.itemId])return;fd.append('f_'+x.itemId,x.blob,'foto-'+x.id.slice(0,8)+'.jpg');fd.append('pid_'+x.itemId,x.id);fd.append('ft_'+x.itemId,x.takenAt)});
     var g=(ps[ps.length-1]&&ps[ps.length-1].geo)||rr.geo;if(g){fd.append('geo_lat',g.lat);fd.append('geo_lng',g.lng);fd.append('geo_acc',g.acc)}
-    return fetch('/qm/audit/'+a.id+'/raum/'+rid,{method:'POST',body:fd,headers:hdr(),credentials:'same-origin'}).then(json).then(function(){a.synced=a.synced||{};a.synced[rid]=true;a.error='';n++;return put('audits',a).then(function(){return Promise.all(ps.map(function(x){return del('photos',x.id)}))})})})})});
-  return p.then(function(){return n})}
+    return fetch('/qm/audit/'+a.id+'/raum/'+rid,{method:'POST',body:fd,headers:hdr(),credentials:'same-origin'}).then(function(r){
+      // Audit in der App schon abgeschlossen: liegt der Raum schon auf dem Server, ist nichts verloren
+      if(r.status===409)return r.json().then(function(j){if(!j.closed)throw new Error(j.error||'Fehler 409');a.closed=true;
+        if(j.onServer){a.synced=a.synced||{};a.synced[rid]=true}else{a.lost=a.lost||{};a.lost[rid]=true}
+        return put('audits',a).then(function(){return Promise.all(ps.map(function(x){return del('photos',x.id)}))})});
+      return json(r).then(function(){a.synced=a.synced||{};a.synced[rid]=true;a.error='';n++;return put('audits',a).then(function(){return Promise.all(ps.map(function(x){return del('photos',x.id)}))})})})})})});
+  return p.then(function(){var lost=Object.keys(a.lost||{}).length;a.error=lost?'Das Audit wurde in der App schon abgeschlossen. '+lost+(lost===1?' Raum wurde':' Räume wurden')+' danach auf dem Handy bewertet und nicht mehr übernommen.':'';if(a.closed&&!lost)return del('audits',a.id);return put('audits',a)}).then(function(){return n})}
 `;
 
 export const QM_OFFLINE_JS =
@@ -40,7 +46,6 @@ export const QM_OFFLINE_JS =
 if('serviceWorker'in navigator){navigator.serviceWorker.register('/qm/sw.js',{scope:'/qm/'}).then(function(){return navigator.serviceWorker.ready}).then(function(r){if(r.active)r.active.postMessage('cache-shell')}).catch(function(){})}
 var flash='';
 function net(){var n=$('#net');var on=navigator.onLine;n.className='net '+(on?'on':'off');n.textContent=on?'Online – Daten werden automatisch übertragen':'Offline – alles wird auf diesem Handy gespeichert und später übertragen'}
-function pendingRooms(a){return Object.keys(a.rooms||{}).filter(function(r){return a.rooms[r].done&&!(a.synced||{})[r]})}
 function roomScore(rr){var s=0,n=0;Object.keys(rr||{}).forEach(function(k){var x=rr[k];if(!x.skip&&x.pct!=null){s+=x.pct;n++}});return n?Math.round(s/n):null}
 function setTitle(t,back){$('#ttl').textContent=t;$('#home').setAttribute('href',back||'/qm/qualitaet')}
 function render(){net();var h=location.hash.replace(/^#/,'').split('/');var p;
@@ -54,7 +59,7 @@ function viewList(){setTitle('Qualitätskontrolle offline','/qm/qualitaet');
     var h=(flash?'<div class="flash ok">'+esc(flash)+'</div>':'');flash='';
     h+='<p class="mut">Ihre Objekte werden mit Netz automatisch aufs Handy geladen. Ohne Empfang geht das Audit hier weiter; beim nächsten Netz wird alles automatisch übertragen. Abschließen (Unterschrift, Bericht) danach in der App mit Netz.</p>';
     if(audits.length){h+='<h2>Audits auf diesem Handy</h2><div class="card">';audits.forEach(function(a){var n=Object.keys(a.rooms||{}).filter(function(k){return a.rooms[k].done}).length,pend=pendingRooms(a).length;
-      var pill=a.error?'<span class="pill err">Fehler</span>':pend?'<span class="pill wait">'+pend+' nicht übertragen</span>':n?'<span class="pill ok">übertragen</span>':'<span class="pill">begonnen</span>';
+      var pill=a.error?'<span class="pill err">'+(a.closed?'nicht übernommen':'Fehler')+'</span>':a.closed?'<span class="pill ok">abgeschlossen</span>':pend?'<span class="pill wait">'+pend+' nicht übertragen</span>':n?'<span class="pill ok">übertragen</span>':'<span class="pill">begonnen</span>';
       h+='<div class="row"><a href="#a/'+a.id+'" style="flex:1;color:inherit;text-decoration:none"><div class="t">'+esc(a.siteNo+' - '+a.siteName)+'</div><div class="a">'+esc(a.date.split('-').reverse().join('.'))+' · '+n+' Räume bewertet</div>'+(a.error?'<div class="a" style="color:#b42318">'+esc(a.error)+'</div>':'')+'</a>'+pill+'</div>'});h+='</div>';
       if(navigator.onLine&&audits.some(function(a){return pendingRooms(a).length||(!a.created&&Object.keys(a.rooms||{}).length)}))h+='<button class="btn go" id="syncnow">Jetzt übertragen</button>'}
     h+='<h2>Objekte auf dem Handy</h2>';

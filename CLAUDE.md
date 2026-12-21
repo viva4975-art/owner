@@ -6930,8 +6930,7 @@ Testadresse.
   war richtig – geplante Einsätze an Feiertagen ohne „auch an Feiertagen arbeiten“ zählen in Stundenliste & Lohnarten als
   „Feiertag (Lohnfortzahlung)“. Der Kasten „Erfasst“ im Einsatzkalender kannte aber nur Einsätze, Krank, Urlaub,
   Sonstiges. Neu: Zeile „Feiertag (Lohnfortz.)“ (Anzahl, Stunden), zählt in „Gesamt“.
-- 2026-12-21: **Festgehalt: Feiertag (Lohnfortzahlung) wie Urlaub/Krank** (Ahmed: „bei Lohnarten unter Feiertag bei
-  Festgehalt keine Stunden, bei anderen schon – einheitlich“): Feiertagsstunden stehen jetzt auch bei Festgehalt in
-  Stundenliste & Lohnarten (Bildschirm, CSV, PDF, gelb), CSV Lohnprogramm (mit Betrag) und Lexware ASCII; das Gehalt wird
-  um Stunden × Stundensatz gemindert (`salaryHolidayCents`), Summe bleibt das Gehalt. Kosten in Nach-/Plan-Kalkulation
-  unverändert. Test in `payroll-absence.db.test.ts`.
+- 2026-12-21: **Festgehalt: Feiertag wieder im Gehalt** (Ahmed: „rückgängig machen“): Bei Festgehalt steht Feiertag
+  (Lohnfortzahlung) nicht mehr als eigene Lohnart – volles Gehalt (abzüglich Urlaub/Krank/unbezahlt wie am 20.12.), keine
+  Feiertagszeile in Stundenliste & Lohnarten, CSV Lohnprogramm und Lexware ASCII. Urlaub und Krank bleiben getrennt.
+  Rechtlich keine Pflicht zur getrennten Angabe (§ 2 EFZG: Gehalt läuft weiter). Einsatzkalender zeigt den Feiertag weiter.

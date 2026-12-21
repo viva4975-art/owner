@@ -44,7 +44,6 @@ describe('Lexware ASCII-Export', () => {
       salarySickCents: 0n,
       unpaidDeductionCents: 0n,
       salaryVacationCents: 40000n,
-      salaryHolidayCents: 0n,
       bp,
       minutes: { normal: 9000, urlaub: 480, nacht: 60 },
       surchargeCents: { ...zeroCents, nacht: 1200n },

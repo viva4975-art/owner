@@ -1021,9 +1021,9 @@ ${absenceCss(
     urlaubsabgeltung: 'Urlaubsabgeltung',
   };
   const isSalary = (x: Row) => !!x.p?.salary;
-  // Festgehalt: keine Stunden – außer Urlaub, Krank und Feiertag (Gehalt dafür gemindert, Ahmed 25.11./20.12.) und
+  // Festgehalt: keine Stunden – außer Urlaub und Krank (Gehalt dafür gemindert, Ahmed 25.11./20.12.) und
   // Urlaubsabgeltung (wird zusätzlich zum Gehalt ausgezahlt)
-  const SAL_HOURS: HourType[] = ['urlaubsabgeltung', 'krank', 'urlaub', 'feiertag_lfz'];
+  const SAL_HOURS: HourType[] = ['urlaubsabgeltung', 'krank', 'urlaub'];
   const mins = (x: Row, k: HourType) => (isSalary(x) && !SAL_HOURS.includes(k) ? 0 : (x.p?.minutes[k] ?? 0));
   /** Werte, die in Lexware einzutragen sind – gelb (Ahmed 20.12., 21.12.: für alle, nicht nur Festgehalt).
    * Nicht: Stundenlohn, Summe, Unbezahlt (nur zur Info). */
@@ -1066,11 +1066,7 @@ ${absenceCss(
         kind: 'eur',
         val: (x) =>
           x.p?.salary
-            ? x.p.salary.cents -
-              x.p.unpaidDeductionCents -
-              x.p.salarySickCents -
-              x.p.salaryVacationCents -
-              x.p.salaryHolidayCents
+            ? x.p.salary.cents - x.p.unpaidDeductionCents - x.p.salarySickCents - x.p.salaryVacationCents
             : 0n,
       });
     cols.push({

@@ -6926,3 +6926,7 @@ Testadresse.
   Jetzt: Server meldet gelöschtes Audit/Raum als JSON (409 `gone`), Handy zeigt den Grund; ohne offene Räume wird die
   alte Meldung gelöscht bzw. ein abgeschlossenes Audit vom Handy entfernt; jedes Audit mit Fehler hat in „Ohne Netz prüfen“
   den Knopf „Vom Handy entfernen“ (auch ohne geladenes Objekt).
+- 2026-12-21: **Einsatzkalender zeigt Feiertagslohn** (Ahmed: „wieso hat diese Person keine Lohnfortzahlung?“): Der Lohn
+  war richtig – geplante Einsätze an Feiertagen ohne „auch an Feiertagen arbeiten“ zählen in Stundenliste & Lohnarten als
+  „Feiertag (Lohnfortzahlung)“. Der Kasten „Erfasst“ im Einsatzkalender kannte aber nur Einsätze, Krank, Urlaub,
+  Sonstiges. Neu: Zeile „Feiertag (Lohnfortz.)“ (Anzahl, Stunden), zählt in „Gesamt“.

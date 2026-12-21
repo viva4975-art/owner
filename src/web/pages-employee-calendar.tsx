@@ -238,6 +238,9 @@ export const EmployeeCalendarView: FC<{
   const krank = absMin(['krank', 'kind_krank']);
   const urlaub = absMin(['urlaub']);
   const sonst = absMin(['sonstiges', 'unbezahlt']);
+  // geplante Einsätze an Feiertagen ohne „auch an Feiertagen arbeiten“ = Feiertagslohn (§ 2 EFZG)
+  const holShifts = scoped.filter((s) => s.holiday && !s.absence);
+  const feiertag = holShifts.reduce((a, s) => a + s.minutes, 0);
   const open = work.filter((s) => !s.entry && s.date < today);
   const pastPlanned = work.filter((s) => s.date <= today).reduce((a, s) => a + s.minutes, 0);
   const ist = workedMin + krank + urlaub;
@@ -723,10 +726,18 @@ export const EmployeeCalendarView: FC<{
               <span>{hm(sonst)}</span>
               <span>{dec(sonst)}</span>
             </div>
+            <div
+              class="row"
+              title="Geplante Einsätze an Feiertagen – bezahlt als Feiertag (Lohnfortzahlung), siehe Stundenliste & Lohnarten"
+            >
+              <span>{holShifts.length} Feiertag (Lohnfortz.)</span>
+              <span>{hm(feiertag)}</span>
+              <span>{dec(feiertag)}</span>
+            </div>
             <div class="row sum">
               <span>Gesamt</span>
-              <span>{hm(ist + sonst)}</span>
-              <span>{dec(ist + sonst)}</span>
+              <span>{hm(ist + sonst + feiertag)}</span>
+              <span>{dec(ist + sonst + feiertag)}</span>
             </div>
             {canDeleteTime && delIds.length > 0 && (
               <details style="margin-top:8px">

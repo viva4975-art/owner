@@ -117,12 +117,13 @@ describe.skipIf(!available)('Mehrarbeitszuschlag (Datenbank)', () => {
     await sql?.end();
   });
 
-  it('je Woche über 39 Std., dem Monat zugeordnet, in dem die Stunden anfallen', async () => {
+  // Mehrarbeitszuschlag seit 21.12.2026 abgeschaltet (Ahmed): auch über 39 Std./Woche kein Zuschlag
+  it('wird nicht mehr berechnet', async () => {
     const { payrollMonth } = await import('./payroll.js');
     const sep = (await payrollMonth(sql, '2026-09', emp))[0]!;
     const oct = (await payrollMonth(sql, '2026-10', emp))[0]!;
     expect(sep.minutes.mehrarbeit).toBe(0);
-    expect(oct.minutes.mehrarbeit).toBe(180);
-    expect(oct.overtimeCents).toBe(1125n); // 3 Std. × 15,00 € × 25 %
+    expect(oct.minutes.mehrarbeit).toBe(0);
+    expect(oct.overtimeCents).toBe(0n);
   });
 });

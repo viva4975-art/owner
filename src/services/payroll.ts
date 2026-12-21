@@ -24,6 +24,9 @@ import { monthRange } from './timesheet.js';
  */
 
 /** Lohnarten mit Stunden */
+/** Mehrarbeitszuschlag (RTV § 10) – auf Wunsch abgeschaltet (Ahmed 21.12.2026). */
+const OVERTIME_ENABLED = false;
+
 export type HourType =
   | 'normal'
   | 'aushilfslohn'
@@ -507,7 +510,8 @@ export async function payrollMonth(
   // Mehrarbeit je Kalenderwoche (Mo–So): Wochen am Monatsrand vollständig laden, Minuten über der Schwelle dem Tag
   // zuordnen, an dem sie anfallen – gezählt wird nur, was im Monat liegt.
   const overtime = new Map<string, number>();
-  if (settings.overtime_weekly_minutes > 0) {
+  // Mehrarbeitszuschlag gestrichen (Ahmed 21.12.2026): Berechnung abgeschaltet, Code bleibt für einen Wiedereinbau.
+  if (OVERTIME_ENABLED && settings.overtime_weekly_minutes > 0) {
     const wd = (d: string) => (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7;
     const wFrom = addDays(from, -wd(from));
     const wTo = addDays(to, 6 - wd(to));

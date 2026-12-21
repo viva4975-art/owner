@@ -715,14 +715,14 @@ ${absenceCss(
             )}
           </details>
         )}
-        {d.view === 'lohnarten' && rows.some(isSalary) && (
+        {d.view === 'lohnarten' && (
           <p class="small mut" style="margin:6px 0">
             <span
               style={`display:inline-block;width:12px;height:12px;border-radius:3px;background:${LEX_BG};vertical-align:-2px;margin-right:6px`}
             />
-            Festgehalt: in Lexware eintragen – Urlaub und Krank als Stunden (× Stundensatz des Mitarbeiters),
-            Gehalt = Rest; unbezahlte Abwesenheit mindert das Gehalt (Stunden × Stundensatz). Stunden zählen
-            nicht in „Bezahlt gesamt“.
+            Gelb = in Lexware eintragen.
+            {rows.some(isSalary) &&
+              ' Festgehalt: Urlaub und Krank als Stunden (× Stundensatz des Mitarbeiters), Festgehalt = Rest; unbezahlte Abwesenheit mindert das Festgehalt. Diese Stunden zählen nicht in „Summe Std.“.'}
           </p>
         )}
         <div class="tbl">
@@ -759,7 +759,10 @@ ${absenceCss(
                   <th>Pers.-Nr.</th>
                   <th>Mitarbeiter</th>
                   {lc.map((col) => (
-                    <th class={col.kind === 'txt' ? undefined : 'r'}>
+                    <th
+                      class={col.kind === 'txt' ? undefined : 'r'}
+                      style="white-space:normal;min-width:64px;line-height:1.25;vertical-align:bottom"
+                    >
                       {col.abs && <span class={`absdot ${col.abs}`} />}
                       {col.label}
                     </th>
@@ -1005,11 +1008,11 @@ ${absenceCss(
   };
   const LBASE: HourType[] = ['normal', 'aushilfslohn', 'urlaub', 'krank', 'feiertag_lfz', 'urlaubsabgeltung'];
   const LSHORT: Record<HourType, string> = {
-    normal: 'Normalstunden',
+    normal: 'Bezahlte Stunden',
     aushilfslohn: 'Aushilfslohn',
     urlaub: 'Urlaub',
     krank: 'Krank',
-    feiertag_lfz: 'Feiertag',
+    feiertag_lfz: 'Feiertag (Lohnfortzahlung)',
     nacht: 'Nacht',
     sonntag: 'Sonn-/Feiertag',
     feiertag: 'Sonn-/Feiertag',
@@ -1022,10 +1025,10 @@ ${absenceCss(
   // Urlaubsabgeltung (wird zusätzlich zum Gehalt ausgezahlt)
   const SAL_HOURS: HourType[] = ['urlaubsabgeltung', 'krank', 'urlaub'];
   const mins = (x: Row, k: HourType) => (isSalary(x) && !SAL_HOURS.includes(k) ? 0 : (x.p?.minutes[k] ?? 0));
-  /** Festgehalt: Werte, die in Lexware von Hand einzutragen sind (Urlaub/Krank-Stunden, Restgehalt, Abzug) –
-   * farbig hervorgehoben (Ahmed 20.12.) */
-  const LEX_IN = new Set(['urlaub', 'krank', 'gehalt', 'urlaubsabgeltung']);
-  const lexIn = (x: Row, col: LCol) => isSalary(x) && LEX_IN.has(col.key) && !!lohnText(col, col.val(x));
+  /** Werte, die in Lexware einzutragen sind – gelb (Ahmed 20.12., 21.12.: für alle, nicht nur Festgehalt).
+   * Nicht: Stundenlohn, Summe, Unbezahlt (nur zur Info). */
+  const LEX_OUT = new Set(['lohn', 'gesamt', 'unbezahlt']);
+  const lexIn = (_x: Row, col: LCol) => !LEX_OUT.has(col.key) && !!lohnText(col, col.val(_x));
   const LEX_BG = '#fde68a';
   const lohnCols = (rows: Row[]): LCol[] => {
     const any = (f: (x: Row) => boolean) => rows.some(f);
@@ -1033,8 +1036,11 @@ ${absenceCss(
     if (any((x) => !!x.wage))
       cols.push({ key: 'lohn', label: 'Stundenlohn', kind: 'txt', val: (x) => x.wage });
     for (const k of HOUR_TYPES) {
-      if (k === 'feiertag') continue; // steckt in „Sonn-/Feiertag“
-      const keys: HourType[] = k === 'sonntag' ? ['sonntag', 'feiertag'] : [k];
+      // „Sonn-/Feiertag“ enthält Feiertag; Aushilfslohn steckt in „Bezahlte Stunden“ (Ahmed 21.12.);
+      // Mehrarbeit gestrichen (Ahmed 21.12.)
+      if (k === 'feiertag' || k === 'aushilfslohn' || k === 'mehrarbeit') continue;
+      const keys: HourType[] =
+        k === 'sonntag' ? ['sonntag', 'feiertag'] : k === 'normal' ? ['normal', 'aushilfslohn'] : [k];
       const v = (x: Row) => keys.reduce((a, kk) => a + mins(x, kk), 0);
       if (any((x) => v(x) > 0))
         cols.push({
@@ -1056,7 +1062,7 @@ ${absenceCss(
     if (any((x) => isSalary(x)))
       cols.push({
         key: 'gehalt',
-        label: 'Gehalt €',
+        label: 'Festgehalt €',
         kind: 'eur',
         val: (x) =>
           x.p?.salary
@@ -1065,7 +1071,7 @@ ${absenceCss(
       });
     cols.push({
       key: 'gesamt',
-      label: 'Bezahlt gesamt',
+      label: 'Summe Std.',
       kind: 'h',
       // Festgehalt: Stunden nur zur Info (bezahlt wird das Gehalt), nicht in „Bezahlt gesamt“
       val: (x) => (isSalary(x) ? 0 : LBASE.reduce((a, k) => a + mins(x, k), 0)),
@@ -1156,41 +1162,35 @@ ${absenceCss(
   };
   // Lohnarten als PDF wie am Bildschirm: nur vorkommende Lohnarten, eine Gesamtzeile (Ahmed 29.10.)
   const lohnPdf = async (d: Awaited<ReturnType<typeof listData>>) => {
-    const lc = lohnCols(d.rows);
-    const fixed = [44, 114, 94];
-    // Beträge brauchen mehr Platz als Stunden („12.345,67“), der Rest wird auf die Stundenspalten verteilt
-    const eurW = 66;
+    // Ahmed 21.12.: klare Tabelle mit Gitterlinien, volle Spaltennamen, ohne „Unbezahlt“
+    const lc = lohnCols(d.rows).filter((c) => c.key !== 'unbezahlt');
+    const fixed = [42, 112, 84];
+    const eurW = 68;
     const nEur = lc.filter((c) => c.kind !== 'h').length;
     const hW = Math.max(
-      40,
+      44,
       Math.min(
-        78,
+        80,
         Math.floor(
           (786 -
             fixed.reduce((a, b) => a + b, 0) -
-            lc.reduce((a, c) => a + (c.kind === 'txt' ? 100 : c.kind === 'eur' ? eurW : 0), 0)) /
+            lc.reduce((a, c) => a + (c.kind === 'txt' ? 88 : c.kind === 'eur' ? eurW : 0), 0)) /
             Math.max(1, lc.length - nEur),
         ),
       ),
     );
-    const pdfLabel = (c: LCol) =>
-      ({
-        normal: 'Normal',
-        gesamt: 'Gesamt',
-        sonntag: 'Sonn-/Feiert.',
-        feiertag_hoch: 'Hohe Feiert.',
-        feiertag_lfz: 'Feiertag LFZ',
-      })[c.key] ?? c.label;
     const pdf = await renderTablePdf({
       title: `Lohnarten ${monthLabel(d.month)}`,
-      subtitle: `${d.rows.length} Mitarbeitende · Stunden in Std.:Min. · ${d.fillPlan ? 'erfasste Zeit, sonst geplante Zeit' : 'nur erfasste Zeiten'}`,
+      subtitle: `${d.rows.length} Mitarbeitende · Stunden in Std.:Min. · ${d.fillPlan ? 'erfasste Zeit, sonst geplante Zeit' : 'nur erfasste Zeiten'} · gelb = in Lexware eintragen`,
+      grid: true,
+      headerWrap: true,
       columns: [
         { label: 'Pers.-Nr.', width: fixed[0]! },
         { label: 'Name', width: fixed[1]! },
         { label: 'Beschäftigung', width: fixed[2]! },
         ...lc.map((c) => ({
-          label: pdfLabel(c),
-          width: c.kind === 'txt' ? 100 : c.kind === 'eur' ? eurW : hW,
+          label: c.label,
+          width: c.kind === 'txt' ? 88 : c.kind === 'eur' ? eurW : hW,
           align: c.kind === 'txt' ? ('left' as const) : ('right' as const),
         })),
       ],
@@ -1203,11 +1203,7 @@ ${absenceCss(
           if (!text) return '';
           return {
             text,
-            ...(lexIn(x, c)
-              ? { fill: rgb01(LEX_BG), bold: true }
-              : c.abs
-                ? { fill: rgb01(ABSENCE_COLORS[c.abs].tint) }
-                : {}),
+            ...(lexIn(x, c) ? { fill: rgb01(LEX_BG), bold: true } : {}),
             ...(c.key === 'gesamt' ? { bold: true } : {}),
           };
         }),
@@ -1215,8 +1211,9 @@ ${absenceCss(
       totals: ['', 'Gesamt', '', ...lc.map((c) => lohnText(c, lohnTotal(d.rows, c)))],
       fontSize: 8.5,
       footnote:
-        'Lohnarten für die Lohnabrechnung (je Einsatz die erfasste Zeit, sonst die geplante). Zuschlagsstunden (Nacht, Sonn-/Feiertag, ' +
-        'Mehrarbeit) zusätzlich zu den bezahlten Stunden, Sätze laut Einstellungen. Festgehalt: Urlaub und Krank als Stunden, Gehalt = Rest (auch abzgl. unbezahlt); gelb = in Lexware eintragen (Stunden nicht in „Bezahlt gesamt“). Vertraulich – Personaldaten.',
+        'Gelb = in Lexware eintragen. Je Einsatz die erfasste Zeit, sonst die geplante. Zuschlagsstunden (Nacht, Sonn-/Feiertag) ' +
+        'zusätzlich zu den bezahlten Stunden. Festgehalt: Urlaub und Krank als Stunden, Festgehalt = Rest (auch abzgl. unbezahlt); ' +
+        'diese Stunden zählen nicht in „Summe Std.“. Vertraulich – Personaldaten.',
     });
     return new Response(pdf, {
       headers: {
@@ -1547,29 +1544,13 @@ ${absenceCss(
               </div>
             ))}
           </div>
-          <h3>Mehrarbeit (RTV § 10)</h3>
-          <div class="grid">
-            <div>
-              <label for="ot_h">Zuschlag ab Stunden je Woche (0 = aus)</label>
-              <input
-                id="ot_h"
-                name="overtime_hours"
-                value={String(st.overtime_weekly_minutes / 60).replace('.', ',')}
-                class="right"
-                required
-              />
-            </div>
-            <div>
-              <label for="overtime_bp">Mehrarbeitszuschlag %</label>
-              <input id="overtime_bp" name="overtime_bp" value={pct(st.overtime_bp)} class="right" required />
-            </div>
-          </div>
-          <p class="small mut">
-            Gezählt je Kalenderwoche (Mo–So) über alle Objekte: Arbeitszeit ohne Pause über der Schwelle (RTV:
-            regelmäßige Arbeitszeit 39 Std./Woche). Gilt auch für Teilzeit erst über dieser Schwelle; Stunden
-            im Arbeitszeitkonto werden dadurch nicht abgebaut. Zuschläge werden nicht addiert – zusätzlich zu
-            Nacht/Sonntag möglich, mit Steuerberater abstimmen.
-          </p>
+          {/* Mehrarbeit gestrichen (Ahmed 21.12.2026); Werte bleiben gespeichert, werden nicht berechnet */}
+          <input
+            type="hidden"
+            name="overtime_hours"
+            value={String(st.overtime_weekly_minutes / 60).replace('.', ',')}
+          />
+          <input type="hidden" name="overtime_bp" value={pct(st.overtime_bp)} />
           <p class="small mut">
             Voreinstellung Viva-Deluxe: Nacht 30 %, Sonntag und Feiertag 80 %, hohe Feiertage 150 % – gilt
             automatisch für alle Mitarbeitenden (RTV vom 31.10.2019: Nacht 25 %, Sonntag 100 %, Feiertag 150

@@ -6910,3 +6910,13 @@ Testadresse.
   „nicht übernommen – n Räume nach dem Abschluss bewertet“ (Audit auf dem Handy verwerfen bzw. neues Audit). **Fund:**
   `pendingRooms` fehlte auf den normalen QM-Seiten – die automatische Übertragung dort brach still ab (nur die Seite
   „Ohne Netz prüfen“ übertrug); jetzt im gemeinsamen Teil.
+- 2026-12-21: **Lohnarten aufgeräumt** (Ahmed): „Aushilfslohn“ steckt jetzt in der Spalte **„Bezahlte Stunden“** (vorher
+  „Normalstunden“), „Bezahlt gesamt“ heißt „Summe Std.“, „Gehalt €“ heißt „Festgehalt €“. **Gelb = in Lexware eintragen
+  gilt für alle** (jede Lohnart außer Stundenlohn, Summe, Unbezahlt), nicht nur Festgehalt. Spaltenköpfe am Bildschirm
+  umbrechen statt abgeschnitten; „Feiertag (Lohnfortzahlung)“ ausgeschrieben. **Lohnarten-PDF** als Tabelle mit
+  Gitterlinien und umbrechenden Spaltenköpfen (`renderTablePdf` neue Optionen `grid`, `headerWrap`), ohne Spalte
+  „Unbezahlt“. **Mehrarbeitszuschlag komplett gestrichen** (`OVERTIME_ENABLED = false` in `payroll.ts`, Einstellung
+  ausgeblendet, Werte bleiben gespeichert) – nicht in Lohnarten, Lexware-/CSV-Export, Kalkulation. Lexware-/CSV-Export
+  sonst unverändert (Aushilfslohn bleibt dort eigene Lohnart). **Rechtlich:** Der RTV Gebäudereinigung sieht einen
+  Mehrarbeitszuschlag vor (§ 10, 25 % über 39 Std./Woche); gilt er für ein Arbeitsverhältnis (Allgemeinverbindlichkeit/
+  Tarifbindung), ist er geschuldet – mit Steuerberater/Anwalt klären.

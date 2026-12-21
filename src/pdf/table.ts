@@ -48,6 +48,10 @@ export async function renderTablePdf(p: {
   footnote?: string;
   /** Zeilen fett, z. B. Summen */
   totals?: (string | PdfCell)[];
+  /** Gitterlinien zwischen allen Spalten und um die Tabelle */
+  grid?: boolean;
+  /** Spaltenköpfe umbrechen (bis 3 Zeilen) statt kürzen */
+  headerWrap?: boolean;
 }): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
@@ -109,6 +113,40 @@ export async function renderTablePdf(p: {
     cols.map((c, i) => {
       const obj = cellObj(cells[i]);
       const fnt = obj.bold ? bold : font;
+      if (header && p.headerWrap) {
+        // Spaltenkopf ganz lesbar (Ahmed 21.12.): umbrechen, zu lange Wörter an „/“ bzw. mit Trennstrich teilen
+        const size = Math.max(6.5, fs - 1);
+        const w = c.width - 6;
+        const parts: string[] = [];
+        for (const word of obj.text.split(/\s+/).filter(Boolean)) {
+          let rest = word;
+          while (fnt.widthOfTextAtSize(rest, size) > w && rest.length > 2) {
+            const slash = rest.indexOf('/');
+            let n: number;
+            if (slash > 0 && fnt.widthOfTextAtSize(rest.slice(0, slash + 1), size) <= w) n = slash + 1;
+            else {
+              n = rest.length - 1;
+              while (n > 1 && fnt.widthOfTextAtSize(`${rest.slice(0, n)}-`, size) > w) n--;
+            }
+            const head = rest.slice(0, n);
+            parts.push(/[-/]$/.test(head) ? head : `${head}-`);
+            rest = rest.slice(n);
+          }
+          if (rest) parts.push(rest);
+        }
+        const out: string[] = [];
+        for (const part of parts) {
+          const last = out[out.length - 1];
+          if (
+            last !== undefined &&
+            !/[-/]$/.test(last) &&
+            fnt.widthOfTextAtSize(`${last} ${part}`, size) <= w
+          )
+            out[out.length - 1] = `${last} ${part}`;
+          else out.push(part);
+        }
+        return { lines: out.length ? out.slice(0, 4) : [''], size };
+      }
       if (header) {
         // Kopfzeile: erst kleiner schreiben, erst dann kürzen (Fund: „Persona…“, „Beschäftigu…“)
         let size = fs;
@@ -158,12 +196,33 @@ export async function renderTablePdf(p: {
       });
       x += c.width;
     });
+    const GRID = rgb(0.55, 0.53, 0.55);
     page.drawLine({
       start: { x: M, y: y - h + PAD },
       end: { x: W - M, y: y - h + PAD },
-      thickness: 0.4,
-      color: LINE,
+      thickness: p.grid ? 0.5 : 0.4,
+      color: p.grid ? GRID : LINE,
     });
+    if (p.grid) {
+      const tw = cols.reduce((a, c) => a + c.width, 0);
+      let gx = M;
+      for (const c of [{ width: 0 }, ...cols]) {
+        gx += c.width;
+        page.drawLine({
+          start: { x: gx, y: y + PAD },
+          end: { x: gx, y: y - h + PAD },
+          thickness: 0.5,
+          color: GRID,
+        });
+      }
+      if (header)
+        page.drawLine({
+          start: { x: M, y: y + PAD },
+          end: { x: M + tw, y: y + PAD },
+          thickness: 0.5,
+          color: GRID,
+        });
+    }
     y -= h;
   };
   const newPage = () => {

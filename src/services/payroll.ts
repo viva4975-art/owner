@@ -164,6 +164,9 @@ export interface PayrollRow {
   /** Festgehalt: Anteil des Gehalts für Urlaubsstunden – als Lohnart „Urlaub“ ausgewiesen, Gehalt um diesen Betrag
    * gemindert (Summe bleibt das Gehalt; Ahmed 20.12.) */
   salaryVacationCents: bigint;
+  /** Festgehalt: Anteil des Gehalts für Feiertagsstunden (Lohnfortzahlung) – als Lohnart „Feiertag“ ausgewiesen, Gehalt
+   * um diesen Betrag gemindert (Summe bleibt das Gehalt; Ahmed 21.12.: einheitlich wie Urlaub/Krank) */
+  salaryHolidayCents: bigint;
   /** Zuschlagsbeträge in Cent (nur bei bekanntem Stundenlohn) */
   surchargeCents: Record<SurchargeKind, bigint>;
   /** angewandter Satz je Zuschlag (Basispunkte) */
@@ -681,6 +684,12 @@ export async function payrollMonth(
       const room = salary.cents - unpaidDeductionCents - salarySickCents;
       if (salaryVacationCents > room) salaryVacationCents = room > 0n ? room : 0n;
     }
+    // Feiertag (Lohnfortzahlung) genauso (Ahmed 21.12.: bei allen einheitlich)
+    let salaryHolidayCents = share(m.feiertag_lfz);
+    if (salary) {
+      const room = salary.cents - unpaidDeductionCents - salarySickCents - salaryVacationCents;
+      if (salaryHolidayCents > room) salaryHolidayCents = room > 0n ? room : 0n;
+    }
     const bp: Record<SurchargeKind, number> = {
       nacht: rates.night,
       sonntag: e.regular_sunday_work ? rates.sundayRegular : rates.sunday,
@@ -705,6 +714,7 @@ export async function payrollMonth(
         rateCents: e.rate_cents,
         salarySickCents,
         salaryVacationCents,
+        salaryHolidayCents,
         surchargeCents: sc,
         bp,
         overtimeCents: e.wage_cents ? surchargeCents(m.mehrarbeit, e.wage_cents, settings.overtime_bp) : 0n,
@@ -745,7 +755,13 @@ export function payrollCsv(
           '',
           '',
           '',
-          eur(r.salary.cents - r.unpaidDeductionCents - r.salarySickCents - r.salaryVacationCents),
+          eur(
+            r.salary.cents -
+              r.unpaidDeductionCents -
+              r.salarySickCents -
+              r.salaryVacationCents -
+              r.salaryHolidayCents,
+          ),
         ].join(';'),
       );
     for (const k of HOUR_TYPES) {
@@ -770,11 +786,13 @@ export function payrollCsv(
             ? eur(r.salarySickCents)
             : k === 'urlaub' && r.salary && r.salaryVacationCents
               ? eur(r.salaryVacationCents)
-              : sur && r.wage_cents
-                ? eur(r.surchargeCents[sur])
-                : ot && r.wage_cents
-                  ? eur(r.overtimeCents)
-                  : '',
+              : k === 'feiertag_lfz' && r.salary && r.salaryHolidayCents
+                ? eur(r.salaryHolidayCents)
+                : sur && r.wage_cents
+                  ? eur(r.surchargeCents[sur])
+                  : ot && r.wage_cents
+                    ? eur(r.overtimeCents)
+                    : '',
         ].join(';'),
       );
     }
@@ -852,12 +870,19 @@ export function payrollLexwareAscii(
       push(
         r.personnel_no,
         r.salary.type,
-        eurSigned(r.salary.cents - r.unpaidDeductionCents - r.salarySickCents - r.salaryVacationCents),
+        eurSigned(
+          r.salary.cents -
+            r.unpaidDeductionCents -
+            r.salarySickCents -
+            r.salaryVacationCents -
+            r.salaryHolidayCents,
+        ),
       );
     for (const k of HOUR_TYPES) {
       const v = r.minutes[k] ?? 0;
-      // Festgehalt: Grundlohn-Stunden stecken im Gehalt – außer Krank und Urlaub (Gehalt ist um diese Anteile gemindert)
-      if (!v || (r.salary && BASE_HOURS.includes(k) && k !== 'krank' && k !== 'urlaub')) continue;
+      // Festgehalt: Grundlohn-Stunden stecken im Gehalt – außer Krank, Urlaub und Feiertag (Gehalt um diese Anteile gemindert)
+      if (!v || (r.salary && BASE_HOURS.includes(k) && !['krank', 'urlaub', 'feiertag_lfz'].includes(k)))
+        continue;
       if (!isAmount(k)) push(r.personnel_no, k, dec(v));
       else if (!r.wage_cents) noWage.add(r.name);
       else

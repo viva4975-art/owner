@@ -173,4 +173,18 @@ describe.skipIf(!available)('Lohnexport mit Abwesenheiten (Datenbank)', () => {
     expect(text).toContain('2026;11;7702;200;2,00');
     expect(text).toContain('2026;11;7702;300;4,00');
   });
+
+  it('Festgehalt und Feiertag: Feiertagsstunden als Lohnart, Gehalt um den Anteil gemindert (einheitlich)', async () => {
+    // Dezember 2026: Fr 25.12. (1. Weihnachtstag) geplanter Einsatz 10–12 Uhr → 2 Std. Feiertag
+    const [r] = await payrollMonth(sql, '2026-12', mini, { fillPlan: true });
+    expect(r!.minutes.feiertag_lfz).toBe(120);
+    expect(r!.salaryHolidayCents).toBe(3000n);
+    const { text } = payrollLexwareAscii(
+      [r!],
+      { wage_type_numbers: { aushilfsgehalt: '400', feiertag_lfz: '150' }, overtime_bp: 2500 } as never,
+      '2026-12',
+    );
+    expect(text).toContain('2026;12;7702;400;555,00');
+    expect(text).toContain('2026;12;7702;150;2,00');
+  });
 });

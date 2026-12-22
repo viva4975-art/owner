@@ -238,8 +238,8 @@ const FormFields: FC<{
           '.wf-grp .wf-row:last-child{border-bottom:0}' +
           '.wf-head{padding:8px 0 6px;border-bottom:1px solid var(--line)}' +
           '.wf-doc{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut,#6b6b72)}' +
-          '.wf-sec{font-weight:600;color:#7D1435;margin-top:2px}' +
-          '.wf .linkbtn{background:none;border:0;padding:0;color:#7D1435;text-decoration:underline;cursor:pointer;font:inherit}',
+          '.wf-sec{font-weight:600;color:#5A0E27;margin-top:2px}' +
+          '.wf .linkbtn{background:none;border:0;padding:0;color:#5A0E27;text-decoration:underline;cursor:pointer;font:inherit}',
       }}
     />
     <script

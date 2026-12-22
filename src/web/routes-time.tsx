@@ -1701,7 +1701,7 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
               dangerouslySetInnerHTML={{
                 __html: `body{font-family:Inter,system-ui,sans-serif;margin:0;color:#1a1a1a}
 .p{page-break-after:always;break-after:page;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px}
-.k{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#7D1435;font-weight:700}
+.k{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#5A0E27;font-weight:700}
 h1{font-size:34px;margin:10px 0 4px}.n{color:#666;font-size:16px}
 .q{width:380px;margin:28px auto}.t{font-size:18px;font-weight:600}.l{font-size:13px;color:#555;margin-top:6px}
 .bar{position:fixed;top:0;left:0;right:0;background:#fff;border-bottom:1px solid #ddd;padding:10px 16px;display:flex;gap:12px;align-items:center}

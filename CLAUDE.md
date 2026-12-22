@@ -6954,3 +6954,8 @@ Testadresse.
   verrechnen). Objektleitung sieht in der App, ob ihre Meldung noch offen oder bearbeitet ist. **Rechtlich:** Abzug nur
   mit Nachweis (Meldung mit Datum/Foto); bei mangelhafter Leistung laut Rahmenvertrag meist erst Nachbesserung verlangen.
   Test `subcontract-outages.db.test.ts`.
+- 2026-12-22: **Bordeaux dunkler** (Ahmed, nach dem neuen Prospekt): App-Oberfläche (PC, Mitarbeiter-App, Verwaltungs-App,
+  Anmeldung, Stellenplakat) nutzt jetzt #5A0E27 statt #7D1435/#811D40; dunkle Stufe #430A1D, Verläufe angepasst. „Bordeaux“
+  unter Mein Konto → Darstellung = neuer Ton (alte gespeicherte Standardfarbe 811d40 wird als neuer Standard gelesen),
+  „Bordeaux hell“ = bisheriges #7D1435. Unverändert: PDFs (Rechnungen, Briefe), Mails und Briefpapier-Bild – bereits
+  archivierte Belege bleiben ohnehin gleich. Prospekt 2026 neu gebaut (24 Seiten, HTML → PDF, nur an Ahmed, nicht im Repo).

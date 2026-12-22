@@ -120,7 +120,7 @@ export function registerPayslipRoutes(ctx: Ctx) {
         {jobs.map((j) => (
           <div
             class="card"
-            style={`padding:10px 14px;border-left:4px solid ${j.running ? '#7d1435' : j.errors.length ? '#c2410c' : '#15803d'}`}
+            style={`padding:10px 14px;border-left:4px solid ${j.running ? '#5A0E27' : j.errors.length ? '#c2410c' : '#15803d'}`}
           >
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
               <b>

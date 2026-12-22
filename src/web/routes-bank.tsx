@@ -641,7 +641,7 @@ const Trend = ({ points }: { points: { date: string; avg: bigint }[] }) => {
           </>
         ))}
         {min < 0 && <line x1="60" x2={W - 10} y1={y(0)} y2={y(0)} stroke="#bbb" />}
-        <path d={path} fill="none" stroke="#7D1435" stroke-width="2" />
+        <path d={path} fill="none" stroke="#5A0E27" stroke-width="2" />
         {months.map(({ p, i }) => (
           <text x={x(i)} y={H - 4} text-anchor="middle" font-size="11" fill="#777">
             {

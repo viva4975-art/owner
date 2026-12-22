@@ -161,7 +161,7 @@ export function registerVersandRoutes({ app, deps, page, back }: Ctx) {
         {jobs.map((j) => (
           <div
             class="card"
-            style={`padding:10px 14px;border-left:4px solid ${j.running ? '#7d1435' : j.errors.length ? '#c2410c' : '#15803d'}`}
+            style={`padding:10px 14px;border-left:4px solid ${j.running ? '#5A0E27' : j.errors.length ? '#c2410c' : '#15803d'}`}
           >
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
               <b>
@@ -185,7 +185,7 @@ export function registerVersandRoutes({ app, deps, page, back }: Ctx) {
             {j.running && (
               <div style="height:6px;background:var(--line,#e5e5e5);border-radius:3px;margin-top:8px;overflow:hidden">
                 <div
-                  style={`height:6px;background:var(--brand,#7d1435);width:${j.ids.length ? Math.round((j.done / j.ids.length) * 100) : 100}%`}
+                  style={`height:6px;background:var(--brand,#5A0E27);width:${j.ids.length ? Math.round((j.done / j.ids.length) * 100) : 100}%`}
                 />
               </div>
             )}

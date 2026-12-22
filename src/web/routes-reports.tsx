@@ -1445,7 +1445,7 @@ const YearNav = ({ base, year }: { base: string; year: number }) => (
 
 /** Farben für Anteile (Bordeaux zuerst, dann gut unterscheidbare ruhige Töne). */
 export const PALETTE = [
-  '#7d1435',
+  '#5A0E27',
   '#c2185b',
   '#e07a5f',
   '#f2b134',
@@ -1497,7 +1497,7 @@ export const StatBars = ({
       <defs>
         <linearGradient id="sbg" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#a3214a" />
-          <stop offset="1" stop-color="#6c1130" />
+          <stop offset="1" stop-color="#4A0B20" />
         </linearGradient>
       </defs>
       {ticks.map((t) => (

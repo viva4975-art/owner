@@ -122,13 +122,13 @@ export const SCOPE_JS = `(function(){try{
   try{if(sessionStorage.getItem('vd_scope_ok'))return;}catch(e){}
   var show=function(){
     var d=document.createElement('div');d.id='scopehint';
-    d.setAttribute('style','position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:9999;background:#fff;border:1px solid #e8d6dd;border-left:4px solid #7D1435;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(60,20,35,.18);font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:#1b1f24');
+    d.setAttribute('style','position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:9999;background:#fff;border:1px solid #e8d6dd;border-left:4px solid #5A0E27;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(60,20,35,.18);font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:#1b1f24');
     d.innerHTML='<b style="display:block;font-size:16px;margin-bottom:4px">App bitte einmal neu hinzufügen</b>'
       +'Diese Seite öffnet sich im Browserfenster, weil das App-Symbol noch mit einer alten Einstellung installiert ist. So beheben Sie es (einmalig):'
       +'<ol style="margin:8px 0 10px;padding-left:20px"><li>Symbol „Viva-Deluxe“ auf dem Home-Bildschirm lange drücken → „App entfernen“.</li>'
       +'<li>In <b>Safari</b> app.viva-deluxe-reinigung.de/m öffnen.</li><li>Teilen <span aria-hidden="true">⬆︎</span> → „Zum Home-Bildschirm“.</li></ol>'
       +'Danach bleibt alles in der App. Ihre Anmeldung müssen Sie einmal neu eingeben.'
-      +'<button type="button" style="display:block;width:100%;margin-top:12px;min-height:44px;border:0;border-radius:10px;background:#7D1435;color:#fff;font:inherit;font-weight:600">Verstanden</button>';
+      +'<button type="button" style="display:block;width:100%;margin-top:12px;min-height:44px;border:0;border-radius:10px;background:#5A0E27;color:#fff;font:inherit;font-weight:600">Verstanden</button>';
     d.querySelector('button').onclick=function(){d.remove();try{sessionStorage.setItem('vd_scope_ok','1')}catch(e){}};
     document.body.appendChild(d);
   };

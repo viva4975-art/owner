@@ -93,16 +93,16 @@ export const DeviceScanForm: FC<{
           {L('dev_send')}
         </button>
       </form>
-      <style>{`.devkind{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#7D1435;font-weight:700}
+      <style>{`.devkind{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#5A0E27;font-weight:700}
 .devbad{margin-top:8px;display:inline-block;padding:3px 10px;border-radius:999px;background:#fef3f2;color:#b42318;font-weight:600;font-size:13px}
 .devacts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .devact{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:84px;padding:10px 6px;border:1.5px solid #e2d6db;border-radius:12px;text-align:center;font-weight:600;font-size:14px;cursor:pointer;margin:0;background:#fff}
 .devact input{position:absolute;opacity:0;pointer-events:none}
-.devact .sym{line-height:1;color:#7D1435}.devact .sym svg{width:26px;height:26px}
-.devact:has(input:checked){border-color:#7D1435;background:#faf3f5;box-shadow:inset 0 0 0 1px #7D1435}
+.devact .sym{line-height:1;color:#5A0E27}.devact .sym svg{width:26px;height:26px}
+.devact:has(input:checked){border-color:#5A0E27;background:#faf3f5;box-shadow:inset 0 0 0 1px #5A0E27}
 .devact.bad .sym{color:#b42318}.devact.bad:has(input:checked){border-color:#b42318;background:#fef3f2;box-shadow:inset 0 0 0 1px #b42318}
 #devscan select,#devscan textarea{width:100%;box-sizing:border-box}
-.devphoto{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0;padding:14px;border:1.5px dashed #d7c3cb;border-radius:12px;color:#7D1435;font-weight:600;cursor:pointer}
+.devphoto{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0;padding:14px;border:1.5px dashed #d7c3cb;border-radius:12px;color:#5A0E27;font-weight:600;cursor:pointer}
 .devphoto svg{width:24px;height:24px}.devphoto input{display:none}`}</style>
       <script
         dangerouslySetInnerHTML={{

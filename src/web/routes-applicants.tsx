@@ -1453,9 +1453,9 @@ body{font-family:Inter,system-ui,sans-serif;background:#f6f6f7;color:#1d1d1f;mar
 h1{font-size:20px;margin:0 0 4px}.mut{color:#6e6e73;font-size:13.5px}
 ul{list-style:none;padding:0;margin:16px 0}li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #f0f0f2;font-size:14px}
 li span:last-child{color:#6e6e73;white-space:nowrap}li.ok span:last-child{color:#1f7a3f}li.err span:last-child{color:#b42318}
-.bar{height:6px;background:#eee;border-radius:3px;overflow:hidden;margin:12px 0}.bar i{display:block;height:100%;width:0;background:#811D40;transition:width .2s}
-button{font:inherit;font-size:14px;padding:9px 16px;border-radius:10px;border:1px solid #811D40;background:#811D40;color:#fff;cursor:pointer;margin:4px 8px 4px 0}
-button.sec{background:#fff;color:#811D40}button:disabled{opacity:.5;cursor:default}
+.bar{height:6px;background:#eee;border-radius:3px;overflow:hidden;margin:12px 0}.bar i{display:block;height:100%;width:0;background:#5a0e27;transition:width .2s}
+button{font:inherit;font-size:14px;padding:9px 16px;border-radius:10px;border:1px solid #5a0e27;background:#5a0e27;color:#fff;cursor:pointer;margin:4px 8px 4px 0}
+button.sec{background:#fff;color:#5a0e27}button:disabled{opacity:.5;cursor:default}
 iframe{position:absolute;left:-10000px;top:0;width:900px;height:1400px;border:0}
 </style></head><body><div class="w">
 <h1>Alle Stellenplakate als Bilder</h1>

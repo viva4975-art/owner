@@ -19,7 +19,7 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;
     radial-gradient(90% 70% at 100% 100%,#4a0b20 0%,transparent 60%),linear-gradient(160deg,#2a0713,#12030a 70%)}
 .lg-blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55;will-change:transform}
 .lg-blob.b1{width:520px;height:520px;left:-140px;top:-120px;background:#9b1d45;animation:lgFloat1 18s ease-in-out infinite alternate}
-.lg-blob.b2{width:460px;height:460px;right:-160px;bottom:-140px;background:#7d1435;animation:lgFloat2 22s ease-in-out infinite alternate}
+.lg-blob.b2{width:460px;height:460px;right:-160px;bottom:-140px;background:#5A0E27;animation:lgFloat2 22s ease-in-out infinite alternate}
 .lg-blob.b3{width:300px;height:300px;left:55%;top:30%;background:#c0396a;opacity:.25;animation:lgFloat1 26s ease-in-out infinite alternate-reverse}
 .lg-streaks{position:absolute;inset:-50%;opacity:.5;will-change:transform;
   background:repeating-linear-gradient(118deg,transparent 0 80px,rgba(255,255,255,.035) 80px 82px,transparent 82px 150px,
@@ -60,8 +60,8 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;
 .lg-eye:hover{color:#fff;background:rgba(255,255,255,.1)}
 .lg-eye svg{position:static;transform:none;width:18px;height:18px;color:inherit}
 .lg-btn{position:relative;overflow:hidden;width:100%;margin-top:10px;font:inherit;font-size:16px;font-weight:700;color:#fff;
-  border:0;border-radius:12px;padding:14px;cursor:pointer;background:linear-gradient(135deg,#b3285a,#7d1435 60%,#5f0e29);
-  box-shadow:0 10px 26px rgba(125,20,53,.55),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .15s,box-shadow .2s}
+  border:0;border-radius:12px;padding:14px;cursor:pointer;background:linear-gradient(135deg,#b3285a,#5A0E27 60%,#5f0e29);
+  box-shadow:0 10px 26px rgba(90,14,39,.55),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .15s,box-shadow .2s}
 .lg-btn::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;
   background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);animation:lgShine 4.5s ease-in-out 2.4s infinite}
 .lg-btn:hover{box-shadow:0 14px 32px rgba(160,30,75,.65),inset 0 1px 0 rgba(255,255,255,.3)}.lg-btn:active{transform:translateY(1px) scale(.995)}
@@ -112,8 +112,8 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;
 .lg-in input{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18);color:#fff}
 .lg-in input::placeholder{color:rgba(255,255,255,.5)}
 .lg-in input:focus{background:rgba(255,255,255,.08);border-color:rgba(240,163,188,.7);box-shadow:0 0 0 4px rgba(240,120,160,.12)}
-.lg-btn{background:linear-gradient(135deg,rgba(179,40,90,.92),rgba(125,20,53,.92) 60%,rgba(95,14,41,.92));
-  box-shadow:0 10px 26px rgba(125,20,53,.4),inset 0 1px 0 rgba(255,255,255,.18)}
+.lg-btn{background:linear-gradient(135deg,rgba(179,40,90,.92),rgba(90,14,39,.92) 60%,rgba(95,14,41,.92));
+  box-shadow:0 10px 26px rgba(90,14,39,.4),inset 0 1px 0 rgba(255,255,255,.18)}
 .lg-seals{opacity:1}.lg-seals img{filter:brightness(0) invert(1)}
 @media (prefers-reduced-motion:reduce){.lg-card::before{animation:none}.lg-card{transition:none}}`;
 

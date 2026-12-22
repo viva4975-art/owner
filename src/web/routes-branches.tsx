@@ -277,7 +277,7 @@ export function registerBranchRoutes({ app, deps, page, back }: Ctx) {
           {next && (
             <>
               <div style="height:10px;background:var(--line,#e5e5ea);border-radius:6px;overflow:hidden">
-                <div style={`height:100%;width:${pct}%;background:var(--acc,#811d40)`} />
+                <div style={`height:100%;width:${pct}%;background:var(--acc,#5a0e27)`} />
               </div>
               <div class="small mut" style="margin-top:4px">
                 Nächste Phase „{next.name}“ ab {eur(next.from)} / Monat – noch{' '}

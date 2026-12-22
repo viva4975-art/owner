@@ -160,11 +160,11 @@ export function registerStartAppRoutes({ app, deps }: Ctx) {
     c.header('Cache-Control', 'no-store');
     return c.html(`<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#7D1435"><title>${esc(title)}</title>
+<meta name="theme-color" content="#5A0E27"><title>${esc(title)}</title>
 <style>
 html,body{margin:0;height:100%;background:#525659;font-family:Inter,system-ui,-apple-system,sans-serif}
 body{display:flex;flex-direction:column}
-header{display:flex;align-items:center;gap:8px;background:#7D1435;color:#fff;flex:none;
+header{display:flex;align-items:center;gap:8px;background:#5A0E27;color:#fff;flex:none;
   padding:calc(10px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left))}
 header .t{flex:1;min-width:0;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 header button{flex:none;background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:8px;padding:9px 12px;line-height:1.2;
@@ -241,7 +241,7 @@ if(window.__pdfReady)window.__pdfReady();
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#f4f5f7',
-        theme_color: '#7D1435',
+        theme_color: '#5A0E27',
         icons: [
           { src: '/static/app-icon-192.png?v=2', sizes: '192x192', type: 'image/png' },
           { src: '/static/app-icon-512.png?v=2', sizes: '512x512', type: 'image/png' },

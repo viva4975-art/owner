@@ -115,7 +115,7 @@ export function registerFormRoutes(ctx: Ctx) {
         <div class="card fb-list">
           {tpls.map((t) => (
             <div class={`fb-item${t.active ? '' : ' off'}`}>
-              <span class="ib-dot" style="background:#F7EDF1;color:#811D40">
+              <span class="ib-dot" style="background:#F7EDF1;color:#5a0e27">
                 <Icon name={ICON[t.target] ?? 'form'} size={17} />
               </span>
               <div style="flex:1;min-width:0">

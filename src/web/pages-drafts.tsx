@@ -392,7 +392,7 @@ export const DRAFTS_CSS = `
 .dr-list tr:hover td{background:#fbfafb}
 .dr-list .r{text-align:right;white-space:nowrap}
 .dr-list .dr-date b{display:block;font-weight:600}
-.dr-list .dr-rcp a{font-weight:600;color:#7D1435;text-decoration:none}
+.dr-list .dr-rcp a{font-weight:600;color:#5A0E27;text-decoration:none}
 .dr-list .dr-rcp a:hover{text-decoration:underline}
 .dr-list .dr-sub{font-size:12px;color:#777;margin-top:2px}
 .dr-list .dr-obj{font-size:12px;color:#444;margin-top:2px;line-height:1.35}
@@ -401,7 +401,7 @@ export const DRAFTS_CSS = `
 .dr-sum td{background:#fafafa;font-size:12px;font-weight:600;color:#555;text-transform:uppercase;letter-spacing:.02em}
 .dr-pill{background:var(--brand-50);padding:2px 8px;border-radius:6px;font-weight:700;color:var(--brand);text-transform:none;letter-spacing:0;font-size:13px}
 .dr-ic{display:inline-flex;width:30px;height:30px;align-items:center;justify-content:center;border:1px solid #e3e3e8;border-radius:7px;background:#fff;color:#5b5f6a;cursor:pointer;text-decoration:none;padding:0}
-.dr-ic:hover{border-color:#7D1435;color:#7D1435}
+.dr-ic:hover{border-color:#5A0E27;color:#5A0E27}
 .dr-warn{color:#c77700;display:inline-flex;vertical-align:middle}
 .dr-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:end;padding:12px 8px;background:#f6f6f8;border-top:1px solid #e3e3e6}
 .dr-side h3{margin-top:0}

@@ -57,16 +57,16 @@ export async function requestsOf(sql: Sql, from: string, to: string, employeeIds
 
 const CSS = `@page{size:A4 portrait;margin:14mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:Inter,system-ui,Arial,sans-serif;color:#1c1917;margin:0;font-size:13px}
-.bar{text-align:center;padding:10px;background:#f4f3f1}.bar button{font:inherit;padding:8px 18px;border-radius:8px;border:0;background:#7D1435;color:#fff;cursor:pointer}
+.bar{text-align:center;padding:10px;background:#f4f3f1}.bar button{font:inherit;padding:8px 18px;border-radius:8px;border:0;background:#5A0E27;color:#fff;cursor:pointer}
 @media print{.bar{display:none}}
 .pg{page-break-after:always;max-width:182mm;margin:0 auto;padding:6mm 0}.pg:last-child{page-break-after:auto}
-.hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #7D1435;padding-bottom:8px;margin-bottom:16px}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #5A0E27;padding-bottom:8px;margin-bottom:16px}
 .hd img{height:46px}.hd .co{text-align:right;font-size:11.5px;color:#44403c;line-height:1.5}
 h1{font-size:22px;margin:0 0 4px;padding-left:10px;border-left:6px solid var(--k)}
 .sub{color:#57534e;margin:0 0 18px;padding-left:16px}
 table.f{width:100%;border-collapse:collapse;margin-bottom:16px}table.f td{border:1px solid #d6d3d1;padding:7px 10px;vertical-align:top}
 table.f td.l{width:38%;background:#f5f5f4;color:#44403c;font-size:12px}
-.sec{font-weight:700;color:#7D1435;margin:18px 0 8px;font-size:14px}
+.sec{font-weight:700;color:#5A0E27;margin:18px 0 8px;font-size:14px}
 .pill{display:inline-block;padding:2px 10px;border-radius:10px;color:#fff;font-weight:700;background:var(--k)}
 .bx{display:inline-block;width:14px;height:14px;border:1.4px solid #1c1917;vertical-align:-2px;margin-right:6px;text-align:center;line-height:12px;font-size:12px;font-weight:700}
 .chk{display:flex;gap:28px;margin:6px 0 4px}

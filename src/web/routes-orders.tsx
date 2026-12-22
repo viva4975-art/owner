@@ -272,7 +272,7 @@ export const WorkReportTable: FC<{ rows: WorkReportRow[]; select?: boolean; bulk
     <style
       dangerouslySetInnerHTML={{
         __html:
-          '@media (max-width:640px){.wr-cards{display:flex!important}}.wr-cards{flex-direction:column;gap:8px}.wr-card{display:flex;flex-direction:column;gap:3px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-decoration:none;color:inherit}.wr-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.wr-top b{color:var(--accent,#7d1435)}.wr-site{font-weight:600}.wr-desc{font-size:13px;color:var(--mut)}.wr-meta{font-size:12px;color:var(--mut)}',
+          '@media (max-width:640px){.wr-cards{display:flex!important}}.wr-cards{flex-direction:column;gap:8px}.wr-card{display:flex;flex-direction:column;gap:3px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-decoration:none;color:inherit}.wr-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.wr-top b{color:var(--accent,#5A0E27)}.wr-site{font-weight:600}.wr-desc{font-size:13px;color:var(--mut)}.wr-meta{font-size:12px;color:var(--mut)}',
       }}
     />
   </>

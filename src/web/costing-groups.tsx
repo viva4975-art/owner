@@ -70,7 +70,7 @@ export const ViewChips = (p: { view: CostView; href: (v: CostView) => string }) 
 );
 
 export const GROUP_CSS = `tr.grp-head{cursor:pointer;background:#fafafb}tr.grp-head:hover{background:#f3eef0}
-tr.grp-head td:first-child b::before{content:'▸ ';color:var(--brand,#7D1435)}tr.grp-head.open td:first-child b::before{content:'▾ '}
+tr.grp-head td:first-child b::before{content:'▸ ';color:var(--brand,#5A0E27)}tr.grp-head.open td:first-child b::before{content:'▾ '}
 tr.grp-child td:first-child{padding-left:28px}`;
 
 export const GROUP_JS = `(function(){

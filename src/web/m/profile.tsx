@@ -8,9 +8,9 @@ import type { FC } from 'hono/jsx';
 export type Tx = (key: string) => string;
 
 export const PROFILE_CSS = `
-.avatar{width:38px;height:38px;border-radius:999px;background:#f3e3e9;color:#7D1435!important;display:flex!important;align-items:center;justify-content:center;font-weight:700;font-size:14px!important;letter-spacing:.02em;text-decoration:none;flex:none;padding:0!important}
+.avatar{width:38px;height:38px;border-radius:999px;background:#f3e3e9;color:#5A0E27!important;display:flex!important;align-items:center;justify-content:center;font-weight:700;font-size:14px!important;letter-spacing:.02em;text-decoration:none;flex:none;padding:0!important}
 .pf-head{display:flex;align-items:center;gap:16px;padding:8px 2px 4px}
-.pf-head .av{width:72px;height:72px;border-radius:999px;background:#f3e3e9;color:#7D1435;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:650;flex:none}
+.pf-head .av{width:72px;height:72px;border-radius:999px;background:#f3e3e9;color:#5A0E27;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:650;flex:none}
 .pf-head b{display:block;font-size:20px;color:#2a1420}
 .pf-head small{display:block;color:#8a7680;font-size:14px;word-break:break-all}
 .pf-co{color:#5b4650;font-size:15px;padding:0 2px}
@@ -18,7 +18,7 @@ export const PROFILE_CSS = `
 .pf-list>h3{margin:0;padding:14px 16px 6px;font-size:14px;color:#2a1420}
 .pf-list a,.pf-list .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 16px;border-top:1px solid #f3eaee;color:#2a1420;text-decoration:none;font-size:16px}
 .pf-list>h3+a,.pf-list>h3+.row{border-top:0}
-.pf-list a:after{content:'→';color:#7D1435;font-size:18px}
+.pf-list a:after{content:'→';color:#5A0E27;font-size:18px}
 .pf-list .row span:last-child{color:#8a7680;font-size:14px;text-align:right}
 .pf-out{background:none;border:0;color:#b4235a;font:inherit;font-size:16px;padding:14px 2px;cursor:pointer;text-align:left}
 .perm{display:flex;align-items:center;gap:12px;padding:14px 16px;border-top:1px solid #f3eaee}
@@ -26,7 +26,7 @@ export const PROFILE_CSS = `
 .perm .pi{flex:1}.perm .pi b{display:block;font-size:16px}.perm .pi small{color:#8a7680;font-size:13.5px}
 .perm .ps{font-size:13px;font-weight:650;padding:4px 10px;border-radius:999px;background:#f1eef0;color:#5b4650;white-space:nowrap}
 .perm .ps.ok{background:#e9f7ee;color:#15803d}.perm .ps.no{background:#fdeceb;color:#b42318}
-.perm button{margin-top:8px;border:1px solid #e3cfd7;background:#fff;color:#7D1435;border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.perm button{margin-top:8px;border:1px solid #e3cfd7;background:#fff;color:#5A0E27;border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .legal{background:#fff;border-radius:14px;border:1px solid #efe3e7;padding:16px;font-size:14.5px;line-height:1.5}
 .legal h2{font-size:16px;margin:16px 0 4px}.legal h2:first-child{margin-top:0}.legal p,.legal ul{margin:4px 0}
 .tour-hole{position:fixed;z-index:1000;border-radius:14px;box-shadow:0 0 0 9999px rgba(30,8,18,.62);pointer-events:none;transition:all .25s}
@@ -34,7 +34,7 @@ export const PROFILE_CSS = `
 .tour-card p{margin:0 0 12px;font-size:16px;line-height:1.45;color:#2a1420}
 .tour-card .tb{display:flex;align-items:center;gap:10px}.tour-card .tb small{flex:1;color:#8a7680}
 .tour-card button{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:650;cursor:pointer}
-.tour-card .nx{background:#7D1435;color:#fff}.tour-card .sk{background:none;color:#5b4650}
+.tour-card .nx{background:#5A0E27;color:#fff}.tour-card .sk{background:none;color:#5b4650}
 `;
 
 export const initials = (name: string): string =>

@@ -66,11 +66,11 @@ export const LETTER_CSS = `
 .lt-side .card h3{margin:0 0 8px;font-size:15px}
 .lt-edit{color:inherit;text-decoration:none;border-radius:4px;outline:1px dashed transparent;outline-offset:3px;cursor:text}
 .lt-edit:hover{outline-color:#c9a3b0;background:#fbf6f8}
-.lt-edit-tbl{float:right;font-size:12px;color:#7D1435;margin-top:-2px}
+.lt-edit-tbl{float:right;font-size:12px;color:#5A0E27;margin-top:-2px}
 a.lt-addr{display:block}
 .lt-foot{color:#999;font-size:12px;text-align:center;margin-top:10px}
 .lt-row{cursor:pointer}.lt-row:hover td{background:#fbf6f8}
-.lt-add td{color:#7D1435;font-size:13px;border-bottom:0}
+.lt-add td{color:#5A0E27;font-size:13px;border-bottom:0}
 .lt-f{background:#fbf6f8;border:1px solid #e8d5dc;border-radius:6px;padding:10px;margin:6px 0}
 .lt-f textarea,.lt-f input,.lt-f select{width:100%;margin:0}
 .lt-fg{display:grid;gap:6px}

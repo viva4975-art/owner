@@ -29,14 +29,14 @@ import { QmLayout } from './routes-qm.js';
 const CSS = `
 .tm-search{display:flex;gap:8px;margin:6px 0 12px}.tm-search input{flex:1;font:inherit;font-size:16px;padding:12px 14px;border:1px solid #e3d6db;border-radius:14px;background:#fff}
 .tm-row{display:flex;align-items:center;gap:12px;padding:12px 14px;background:#fff;border:1px solid #efe3e7;border-radius:14px;margin-bottom:8px;color:#2a1420;text-decoration:none}
-.tm-row .av{width:40px;height:40px;border-radius:50%;background:#f6dfe7;color:#7d1435;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.tm-row .av{width:40px;height:40px;border-radius:50%;background:#f6dfe7;color:#5A0E27;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 .tm-row .t{flex:1;min-width:0}.tm-row .t b{display:block}.tm-row .t small{color:#8a7a80}
 .tm-pill{flex:none;align-self:center;font-size:12px;padding:3px 9px;border-radius:999px;background:#eee;color:#444;white-space:nowrap}
 .tm-pill.ok{background:#e3f4e8;color:#1d6b35}.tm-pill.warn{background:#fff1d6;color:#8a5a00}.tm-pill.bad{background:#fde3e3;color:#a11d1d}.tm-pill.run{background:#e4eefc;color:#1f4f99}
 .tm-card{background:#fff;border:1px solid #efe3e7;border-radius:16px;padding:14px;margin-bottom:12px}
 .tm-card h2{font-size:16px;margin:0 0 8px}
 .tm-acts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}
-.tm-acts a,.tm-acts button{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border-radius:14px;background:#fff;border:1px solid #efe3e7;color:#7d1435;font:inherit;font-weight:600;text-decoration:none}
+.tm-acts a,.tm-acts button{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border-radius:14px;background:#fff;border:1px solid #efe3e7;color:#5A0E27;font:inherit;font-weight:600;text-decoration:none}
 .tm-acts a svg,.tm-acts button svg{width:20px;height:20px}
 .tm-form{display:flex;flex-direction:column;gap:10px}.tm-form label{font-weight:600}
 .tm-form input,.tm-form select,.tm-form textarea{font:inherit;font-size:16px;padding:12px;border:1px solid #e3d6db;border-radius:12px;background:#fff}
@@ -46,7 +46,7 @@ const CSS = `
 .tm-li small{color:#8a7a80}
 .tm-btns{display:flex;gap:8px;margin-top:8px}.tm-btns button{flex:1;padding:10px;border-radius:12px;border:1px solid #e3d6db;background:#fff;font:inherit;font-weight:600}
 .tm-btns .yes{background:#1d6b35;color:#fff;border-color:#1d6b35}
-.btn-big{font:inherit;font-weight:700;padding:14px;border:0;border-radius:12px;background:#7d1435;color:#fff;width:100%}
+.btn-big{font:inherit;font-weight:700;padding:14px;border:0;border-radius:12px;background:#5A0E27;color:#fff;width:100%}
 `;
 
 const initials = (n: string) =>

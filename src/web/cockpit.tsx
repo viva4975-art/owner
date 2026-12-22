@@ -39,7 +39,7 @@ const TONE: Record<string, string> = {
   g: 'background:#E3F4EA;color:#1F9D55',
   y: 'background:#FDF2DC;color:#9A6400',
   b: 'background:#E6EEFB;color:#2F6FDB',
-  n: 'background:#F7EDF1;color:#811D40',
+  n: 'background:#F7EDF1;color:#5a0e27',
   r: 'background:#FBE5E5;color:#D23B3B',
 };
 

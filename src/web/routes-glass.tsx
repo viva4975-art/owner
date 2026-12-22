@@ -1041,7 +1041,7 @@ sel.addEventListener('change',sync);sync();})();`,
     return c.html(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Terminbestätigungen</title><style>
 @page{size:A4 landscape;margin:10mm}body{font-family:Inter,system-ui,Arial,sans-serif;margin:0 12px;color:#1c1917}
 .bar{padding:10px;border-bottom:1px solid #ddd;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center}
-.bar input,.bar select{font:inherit;padding:5px}.bar button{font:inherit;padding:7px 16px;border-radius:8px;border:0;background:#7D1435;color:#fff}
+.bar input,.bar select{font:inherit;padding:5px}.bar button{font:inherit;padding:7px 16px;border-radius:8px;border:0;background:#5A0E27;color:#fff}
 .hd{display:flex;justify-content:space-between;align-items:flex-end;padding:8px 0}.hd h1{color:#6b1a21;font-size:22px;margin:0}.k{color:#777;font-size:11px}
 h2{font-size:15px;color:#6b1a21;margin:14px 0 4px}.ls{width:100%;border-collapse:collapse;font-size:10px}.ls th{text-align:left;background:#f4eef0;padding:4px}
 .ls td{border-bottom:1px solid #ddd;padding:4px;vertical-align:top}.ls tr{page-break-inside:avoid}.box{display:inline-block;width:120px;border-bottom:1px solid #999;height:12px}
@@ -1109,7 +1109,7 @@ ${zeige !== 'bestaetigt' ? table('Noch nicht bestätigt', open, false) : ''}${ze
       .join('');
     return c.html(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Jahresplaner ${y}</title><style>
 @page{size:A4 landscape;margin:8mm}body{font-family:Inter,system-ui,Arial,sans-serif;margin:0;color:#1c1917}
-.bar{padding:10px;text-align:center;border-bottom:1px solid #ddd}.bar button{font:inherit;padding:8px 18px;border-radius:8px;border:0;background:#7D1435;color:#fff}
+.bar{padding:10px;text-align:center;border-bottom:1px solid #ddd}.bar button{font:inherit;padding:8px 18px;border-radius:8px;border:0;background:#5A0E27;color:#fff}
 .hd{display:flex;justify-content:space-between;align-items:flex-end;padding:8px 4px}.hd h1{color:#6b1a21;font-size:28px;margin:0}.hd .k{color:#777;font-size:12px}
 .yp{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7px}.yp th{background:#6b1a21;color:#fff;font-size:8px;padding:3px}
 .yp td{border:1px solid #ddd;height:15px;padding:1px 2px;vertical-align:top;overflow:hidden;white-space:nowrap}.yp td.x{background:#f6f6f6}

@@ -5,7 +5,7 @@ export const PEEK_CSS = `
 .pk-row:first-child{border-top:0}
 .pk-row:hover{background:#faf5f7}
 .pk-row.on{background:#f7edf1}
-.pk-row .av{width:38px;height:38px;border-radius:19px;background:#f7edf1;color:#811d40;display:grid;place-items:center;font-weight:700;font-size:13px;text-decoration:none}
+.pk-row .av{width:38px;height:38px;border-radius:19px;background:#f7edf1;color:#5a0e27;display:grid;place-items:center;font-weight:700;font-size:13px;text-decoration:none}
 .pk-row .nm{min-width:0}
 .pk-row .nm a{font-weight:600;color:inherit;text-decoration:none;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pk-row .s{display:block;color:#6e6e73;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -13,8 +13,8 @@ export const PEEK_CSS = `
 .pk-row .r{justify-self:end;text-align:right;white-space:nowrap;font-size:13.5px}
 .pk-row .chev{color:#a1a1aa;transition:transform .18s}
 .pk-row.on .chev{transform:rotate(90deg)}
-.pk-row .nm a:hover{color:#811d40;text-decoration:underline}
-.pk-exp{overflow:hidden;max-height:0;opacity:0;transition:max-height .22s ease,opacity .18s;margin:0 0 6px 52px;border-left:2px solid #811d40;padding:0 14px;background:#fff}
+.pk-row .nm a:hover{color:#5a0e27;text-decoration:underline}
+.pk-exp{overflow:hidden;max-height:0;opacity:0;transition:max-height .22s ease,opacity .18s;margin:0 0 6px 52px;border-left:2px solid #5a0e27;padding:0 14px;background:#fff}
 .pk-exp.open{max-height:1400px;opacity:1;padding:8px 14px 12px}
 .pk-exp .pk-in{min-height:0}
 .pk-exp .pk-h{display:none}
@@ -32,7 +32,7 @@ export const PEEK_CSS = `
 .pk-dr.open{pointer-events:auto}.pk-dr.open .pk-sh{opacity:1}.pk-dr.open .pk-pn{transform:none}
 .pk-in{display:flex;flex-direction:column;min-height:100%}
 .pk-h{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
-.pk-av{flex:0 0 52px;width:52px;height:52px;border-radius:26px;background:#f7edf1;color:#811d40;display:grid;place-items:center;font-weight:700;font-size:17px;text-decoration:none}
+.pk-av{flex:0 0 52px;width:52px;height:52px;border-radius:26px;background:#f7edf1;color:#5a0e27;display:grid;place-items:center;font-weight:700;font-size:17px;text-decoration:none}
 .pk-ht{flex:1;min-width:0}.pk-ht h2{font-size:19px;line-height:1.25;margin:2px 0 2px}
 .pk-sub{color:#6e6e73;font-size:13px}
 .pk-x{border:0;background:#f2f2f4;width:34px;height:34px;border-radius:17px;font-size:20px;line-height:1;cursor:pointer;color:#1d1d1f;flex:0 0 auto}
@@ -45,7 +45,7 @@ export const PEEK_CSS = `
 .pk-sec{border-top:1px solid #e5e5ea;padding:12px 0}
 .pk-sec h3{font-size:13px;color:#6e6e73;font-weight:600;margin:0 0 6px}
 .pk-li{display:block;padding:5px 0;font-size:14px}
-.pk-link{color:inherit;text-decoration:none}.pk-link:hover{color:#811d40}
+.pk-link{color:inherit;text-decoration:none}.pk-link:hover{color:#5a0e27}
 .pk-acts{margin-top:auto;border-top:1px solid #e5e5ea;padding-top:14px;display:flex;flex-wrap:wrap;gap:8px}
 .pk-load{color:#6e6e73;padding:40px 0;text-align:center}
 @media (prefers-reduced-motion:reduce){.pk-pn,.pk-sh{transition:none}}

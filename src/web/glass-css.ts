@@ -3,13 +3,13 @@
 // Alles ist auf `html.glas` beschränkt – ohne die Klasse ändert sich nichts.
 
 /** Farbe (Hex ohne #) und Durchsichtigkeit (0 = ganz klar … 100 = milchig) je Browser, Cookie vd_glas="c=7d1435&t=60". */
-export const GLASS_DEFAULT = { color: '811d40', tint: 0 } as const;
+export const GLASS_DEFAULT = { color: '5a0e27', tint: 0 } as const;
 
 /** Farbvorschläge (Bordeaux = Hausfarbe). */
 export const GLASS_PRESETS = [
-  { c: '811d40', label: 'Bordeaux' },
-  { c: '8b2332', label: 'Bordeaux hell' },
-  { c: '64152f', label: 'Bordeaux dunkel' },
+  { c: '5a0e27', label: 'Bordeaux' },
+  { c: '7d1435', label: 'Bordeaux hell' },
+  { c: '430a1d', label: 'Bordeaux dunkel' },
   { c: '1d1d1f', label: 'Graphit' },
   { c: '0071e3', label: 'Blau' },
   { c: '1f7a5a', label: 'Grün' },
@@ -20,12 +20,12 @@ export const GLASS_PRESETS = [
 export const GLASS_APPLY_JS = `function vdGlasApply(c,t){var r=document.documentElement.style;t=Math.max(0,Math.min(100,+t||0))/100;if(/^[0-9a-f]{6}$/i.test(c))r.setProperty('--g-acc','#'+c);r.setProperty('--g-a1',(.32+.66*t).toFixed(3));r.setProperty('--g-a2',(.1+.6*t).toFixed(3));r.setProperty('--g-bl',Math.round(14+16*t)+'px')}`;
 
 /** Setzt Klasse und Werte vor dem ersten Zeichnen (kein Aufblitzen der alten Gestaltung). */
-export const GLASS_HEAD_JS = `(function(){try{var k=document.cookie;if(/(?:^|; )vd_design=standard(?:;|$)/.test(k))return;document.documentElement.classList.add('glas');var de=document.documentElement,sc=function(){de.classList.toggle('scrolled',(window.scrollY||0)>6)};addEventListener('scroll',sc,{passive:true});sc();var m=/(?:^|; )vd_glas=([^;]*)/.exec(k);var q=m?decodeURIComponent(m[1]):'',c=/c=([0-9a-fA-F]{6})/.exec(q),t=/t=(\\d{1,3})/.exec(q);${GLASS_APPLY_JS};vdGlasApply(c?c[1]:'${GLASS_DEFAULT.color}',t?t[1]:${GLASS_DEFAULT.tint})}catch(e){}})();`;
+export const GLASS_HEAD_JS = `(function(){try{var k=document.cookie;if(/(?:^|; )vd_design=standard(?:;|$)/.test(k))return;document.documentElement.classList.add('glas');var de=document.documentElement,sc=function(){de.classList.toggle('scrolled',(window.scrollY||0)>6)};addEventListener('scroll',sc,{passive:true});sc();var m=/(?:^|; )vd_glas=([^;]*)/.exec(k);var q=m?decodeURIComponent(m[1]):'',c=/c=([0-9a-fA-F]{6})/.exec(q),t=/t=(\\d{1,3})/.exec(q);${GLASS_APPLY_JS};vdGlasApply(c&&!/^811d40$/i.test(c[1])?c[1]:'${GLASS_DEFAULT.color}',t?t[1]:${GLASS_DEFAULT.tint})}catch(e){}})();`;
 
 export const GLASS_CSS = `
 /* Fassung 2 (Ahmed 07.11.: „wie auf Apple“): hell und klar wie iOS/macOS 26 – Systemschrift, neutrales Glas mit
    Lichtkante, schwebende Glas-Kapseln für Menü und Leiste, Farbe (Bordeaux) nur als Tönung aktiver Elemente. */
-html.glas{--g-acc:#7d1435;--g-a1:.32;--g-a2:.1;--g-fill:linear-gradient(135deg,rgba(255,255,255,var(--g-a1)),rgba(255,255,255,var(--g-a2)));--g-fill-2:rgba(255,255,255,.5);--g-rim:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35),inset 1px 0 0 rgba(255,255,255,.45),inset -1px 0 0 rgba(255,255,255,.45);--g-ring:0 0 0 .5px rgba(0,0,0,.08);--g-drop:0 8px 32px -8px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.04);--g-bl:14px;--g-blur:saturate(190%) blur(var(--g-bl)) brightness(1.04);--g-tint:color-mix(in srgb,var(--g-acc) 88%,transparent);--ink:#1d1d1f;--mut:#6e6e73}
+html.glas{--g-acc:#5A0E27;--g-a1:.32;--g-a2:.1;--g-fill:linear-gradient(135deg,rgba(255,255,255,var(--g-a1)),rgba(255,255,255,var(--g-a2)));--g-fill-2:rgba(255,255,255,.5);--g-rim:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35),inset 1px 0 0 rgba(255,255,255,.45),inset -1px 0 0 rgba(255,255,255,.45);--g-ring:0 0 0 .5px rgba(0,0,0,.08);--g-drop:0 8px 32px -8px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.04);--g-bl:14px;--g-blur:saturate(190%) blur(var(--g-bl)) brightness(1.04);--g-tint:color-mix(in srgb,var(--g-acc) 88%,transparent);--ink:#1d1d1f;--mut:#6e6e73}
 html.glas body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",Inter,"Helvetica Neue",Arial,sans-serif!important;-webkit-font-smoothing:antialiased;color:#1d1d1f;letter-spacing:-.01em}
 html.glas h1,html.glas h2,html.glas h3{letter-spacing:-.022em}
 html.glas .faint{color:#86868b!important}html.glas .mut,html.glas .muted{color:#6e6e73}
@@ -160,7 +160,7 @@ html.glas .info-col .sc>*{margin-left:18px!important;margin-right:18px!important
 .sc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .sc-cap{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#7c7680}
 .sc-title{display:block;font-size:17px;font-weight:650;line-height:1.35;letter-spacing:-.01em}
-.sc-title a{color:inherit}.sc-title a:hover{color:var(--g-acc,#7d1435)}
+.sc-title a{color:inherit}.sc-title a:hover{color:var(--g-acc,#5A0E27)}
 .sc-addr{color:#666069;margin-top:4px;line-height:1.5}
 .sc-kv{margin:14px 0 0;padding:0;border-top:1px solid #eeecef}
 .sc-kv>div{padding:10px 0;border-bottom:1px solid #eeecef}.sc-kv>div:last-child{border-bottom:0}
@@ -170,10 +170,10 @@ html.glas .info-col .sc>.sc-foot,.info-col .sc>.sc-foot{display:flex;gap:8px;fle
 .sc-foot form{margin:0}
 html.glas .tag{border-radius:999px;font-weight:600}
 @media (max-width:1024px){html.glas body.menu-top .burger-cb:not(:checked)~.appside{box-shadow:none!important}}
-/* Fassung 4 „Apple Business“ (Ahmed 07.11., Vorgabe mit Palette): 85–90 % ruhige neutrale Fläche, Bordeaux #811D40 nur als
+/* Fassung 4 „Apple Business“ (Ahmed 07.11., Vorgabe mit Palette): 85–90 % ruhige neutrale Fläche, Bordeaux #5a0e27 nur als
    Akzent, dezentes Liquid Glass nur für Kopfzeile, Menüleiste, Suche, Klappmenüs, Popover und Dialoge – nie hinter Tabellen.
    Karten weiß, Radius 16, Knöpfe Radius 10, Übergänge 160 ms, Fokus deutlich sichtbar. Steht zuletzt. */
-html.glas{--g-acc:#811d40;--acc-d:#64152f;--acc-soft:#f7edf1;--ink:#1d1d1f;--mut:#6e6e73;--line-c:#e5e5ea;
+html.glas{--g-acc:#5a0e27;--acc-d:#430A1D;--acc-soft:#f7edf1;--ink:#1d1d1f;--mut:#6e6e73;--line-c:#e5e5ea;
   --lg-bg:rgba(255,255,255,.78);--lg-blur:blur(18px) saturate(150%);--lg-line:rgba(255,255,255,.65);
   --lg-shadow:0 4px 24px rgba(20,20,30,.045),inset 0 1px 0 rgba(255,255,255,.65);
   --card-shadow:0 1px 2px rgba(20,20,30,.04),0 1px 0 rgba(20,20,30,.02)}
@@ -374,22 +374,22 @@ html.glas table.perm td.perm-c label{justify-content:center;padding:4px 8px;bord
 html.glas :is(.drop,.cbx-pop,details.dd>.drop),html.glas .menu-top .appside nav.menu .sub{background:rgba(253,253,254,.96)!important}
 /* ===== Fassung 8: Bedienlogik (Ahmed 08.11.) ===== */
 html.glas .vh{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;border:0!important;white-space:nowrap!important}
-html.glas .req{color:var(--brand,#811d40);font-weight:600}
-html.glas th.sortable:focus-visible,html.glas a.sorth:focus-visible{outline:2px solid var(--brand,#811d40);outline-offset:-2px;border-radius:4px}
+html.glas .req{color:var(--brand,#5a0e27);font-weight:600}
+html.glas th.sortable:focus-visible,html.glas a.sorth:focus-visible{outline:2px solid var(--brand,#5a0e27);outline-offset:-2px;border-radius:4px}
 html.glas a.sorth{color:inherit;text-decoration:none;cursor:pointer;white-space:nowrap}
-html.glas a.sorth:hover{color:var(--brand,#811d40)}
-html.glas a.sorth.asc,html.glas a.sorth.desc{color:var(--brand,#811d40);text-decoration:underline;text-underline-offset:4px}
+html.glas a.sorth:hover{color:var(--brand,#5a0e27)}
+html.glas a.sorth.asc,html.glas a.sorth.desc{color:var(--brand,#5a0e27);text-decoration:underline;text-underline-offset:4px}
 html.glas .chips.in-status{margin:12px 0 10px}
 html.glas .filter-reset{white-space:nowrap}
-html.glas details.doc-cat.drop-over{outline:2px dashed var(--brand,#811d40);outline-offset:2px;background:#f7edf1}
-html.glas details.doc-cat.drop-over>summary::after{content:'Datei hier ablegen';margin-left:auto;font-size:13px;color:var(--brand,#811d40);font-weight:600}
+html.glas details.doc-cat.drop-over{outline:2px dashed var(--brand,#5a0e27);outline-offset:2px;background:#f7edf1}
+html.glas details.doc-cat.drop-over>summary::after{content:'Datei hier ablegen';margin-left:auto;font-size:13px;color:var(--brand,#5a0e27);font-weight:600}
 html.glas details.more-filters{display:inline-block;position:relative}
 html.glas details.more-filters>summary{list-style:none;cursor:pointer}
 html.glas details.more-filters>summary::-webkit-details-marker{display:none}
 html.glas details.more-filters[open]>.mf-body{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 html.glas .actstack>details>.act-menu{display:flex;flex-direction:column;padding:4px!important;background:rgba(255,255,255,.7)!important;border-radius:12px!important}
 html.glas .act-menu>a,html.glas .act-menu>form>button{display:block;width:100%;text-align:left;padding:9px 12px;border:0;background:transparent;color:#1d1d1f;font:inherit;font-size:14px;font-weight:500;border-radius:8px;text-decoration:none;cursor:pointer;box-shadow:none;min-height:0;height:auto}
-html.glas .act-menu>a:hover,html.glas .act-menu>form>button:hover{background:rgba(0,0,0,.05);color:var(--brand,#811d40);text-decoration:none}
+html.glas .act-menu>a:hover,html.glas .act-menu>form>button:hover{background:rgba(0,0,0,.05);color:var(--brand,#5a0e27);text-decoration:none}
 html.glas .act-menu>form{margin:0}
 html.glas .act-menu>form>button.quiet{color:#b42318}
 html.glas .issued-flash{align-items:center;justify-content:space-between;flex-wrap:wrap;white-space:normal}
@@ -430,7 +430,7 @@ html.glas .menu-top .appside>nav.menu>.grp[open]:not(.on)>summary .ic{color:#fff
 html .dhero{position:relative;overflow:hidden;color:#fff;border-radius:20px;padding:22px 24px 20px;margin:4px 0 18px;
   background:radial-gradient(620px 300px at 12% 0%,rgba(182,52,98,.55),transparent 70%),
     radial-gradient(520px 260px at 100% 100%,rgba(40,4,16,.55),transparent 70%),
-    linear-gradient(135deg,#5c0e27,var(--g-acc,#811d40) 58%,#3d0a1b);
+    linear-gradient(135deg,#5c0e27,var(--g-acc,#5a0e27) 58%,#3d0a1b);
   box-shadow:0 14px 34px rgba(92,14,39,.22)}
 html .hx-top{display:flex;align-items:flex-end;gap:14px 20px;flex-wrap:wrap}
 html .hx-top>div:first-child{flex:1;min-width:220px}
@@ -440,8 +440,8 @@ html .hx-quick{display:flex;flex-wrap:wrap;gap:8px}
 html .hx-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;font-weight:600;font-size:13.5px;
   color:#fff;text-decoration:none;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);transition:background .16s}
 html .hx-btn:hover{background:rgba(255,255,255,.18);color:#fff}
-html .hx-btn.p{background:#fff;color:var(--g-acc,#811d40);border-color:#fff}
-html .hx-btn.p:hover{background:#f7edf1;color:var(--g-acc,#811d40)}
+html .hx-btn.p{background:#fff;color:var(--g-acc,#5a0e27);border-color:#fff}
+html .hx-btn.p:hover{background:#f7edf1;color:var(--g-acc,#5a0e27)}
 html .hx-btn.ic{padding:8px 10px}
 html .hx-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:18px}
 html .hx-k{display:block;color:#fff;text-decoration:none;border-radius:14px;padding:13px 15px;

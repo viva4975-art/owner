@@ -89,9 +89,9 @@ ${absenceCss(
 .ev-more{display:block;margin:2px 2px 0;padding:2px 4px;border-radius:6px;text-align:center;font-size:12px;font-weight:600;color:var(--mut);text-decoration:none}.ev-more:hover{background:#f2f2f4;color:var(--ink)}
 .ev .ic{flex:none;width:14px;height:14px}
 .ev.plan,.ev.run,.ev.req,.ev.hol{background:#fff;color:#3f3a3c;border-color:#d4cfd1}
-.ev.run{border-left:3px solid #7d1435}.ev.req{border-left:3px solid #7d1435;font-style:italic}
-.ev.ok{background:#7d1435;color:#fff;border-color:#64102a}
-.ev.extra{background:#f6e7ec;color:#7d1435;border:1px dashed #7d1435}
+.ev.run{border-left:3px solid #5A0E27}.ev.req{border-left:3px solid #5A0E27;font-style:italic}
+.ev.ok{background:#5A0E27;color:#fff;border-color:#64102a}
+.ev.extra{background:#f6e7ec;color:#5A0E27;border:1px dashed #5A0E27}
 .ev.miss{background:#fff;color:#b42318;border:1px dashed #d9534f}
 .ev.cx{background:#eceef1;color:#6b7280;border-color:#dfe2e6;text-decoration:line-through}
 .ev.abs{border-left-width:4px}
@@ -113,9 +113,9 @@ ${absenceCss(
 .eg .blk.tiny{padding:2px 20px 2px 6px;font-size:11.5px;white-space:nowrap;text-overflow:ellipsis}.eg .blk.tiny b{display:inline;font-size:12px;padding-right:4px}.eg .blk.tiny div{display:none}.eg .blk.tiny .ic{top:3px;width:13px;height:13px}
 .eg .blk .ic{position:absolute;right:5px;top:5px;width:16px;height:16px}
 /* Seitenleiste wie Fortytools */
-.ec-side .box{border-radius:12px;padding:14px 16px;margin-bottom:12px;color:var(--ink);background:#fff;border:1px solid var(--line);border-top:3px solid #7d1435}
+.ec-side .box{border-radius:12px;padding:14px 16px;margin-bottom:12px;color:var(--ink);background:#fff;border:1px solid var(--line);border-top:3px solid #5A0E27}
 .ec-side .box h4{margin:0 0 10px;font-size:15px;font-weight:650;color:var(--ink)}
-.ec-side .plan{border-top-color:#b8607c}.ec-side .ist{border-top-color:#7d1435}
+.ec-side .plan{border-top-color:#b8607c}.ec-side .ist{border-top-color:#5A0E27}
 .ec-side .row{display:grid;grid-template-columns:1fr auto auto;gap:10px;font-size:13px;padding:2px 0;font-variant-numeric:tabular-nums}
 .ec-side .row.sum{border-top:1px solid var(--line);margin-top:6px;padding-top:6px;font-weight:700;color:var(--ink);background:none}
 .ec-side .box .btn{width:100%;justify-content:center;margin-top:10px;font-size:13px}
@@ -138,7 +138,7 @@ ${absenceCss(
 `;
 
 const CLOCK_SVG =
-  '<svg class="ic" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M12 6.5v5.8l3.6 2.1" stroke="#7d1435" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>';
+  '<svg class="ic" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M12 6.5v5.8l3.6 2.1" stroke="#5A0E27" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>';
 
 const DLG_JS = `(function(){var d=document.getElementById('ec-dlg');if(!d)return;
 function esc(t){return String(t||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -781,7 +781,7 @@ export const EmployeeCalendarView: FC<{
             </div>
             <div class="bar">
               <i
-                style={`width:${(ist / max) * 100}%;background:${ist >= pastPlanned ? '#7d1435' : '#b42318'}`}
+                style={`width:${(ist / max) * 100}%;background:${ist >= pastPlanned ? '#5A0E27' : '#b42318'}`}
               />
             </div>
             <div class="lbl">
@@ -879,7 +879,7 @@ const PL_CSS = `
 .pl-row{display:grid;grid-template-columns:minmax(150px,auto) 130px 90px 1fr auto;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid #f3eef0}
 .pl-row:last-child{border-bottom:0}
 .pl-days{display:flex;gap:4px;flex-wrap:wrap}.pl-days span{width:30px;text-align:center;font-size:12px;font-weight:600;padding:4px 0;border-radius:6px;background:#f3eef0;color:#b9a9b0}
-.pl-days span.on{background:#7d1435;color:#fff}
+.pl-days span.on{background:#5A0E27;color:#fff}
 .pl-time{font-weight:700;font-variant-numeric:tabular-nums}.pl-h{color:var(--mut);font-variant-numeric:tabular-nums}
 .pl-valid{font-size:13px;color:var(--mut)}
 .pill.okp{background:#e3f4e8;color:#1d6b35}.pill.badp{background:#fde3e3;color:#a11d1d}

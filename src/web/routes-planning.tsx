@@ -92,7 +92,7 @@ table.uk thead th span{display:block;font-size:10px;font-weight:400;color:var(--
 table.uk .uk-name{position:sticky;left:0;background:#fff;z-index:1;text-align:left;padding:0 10px;white-space:nowrap;min-width:190px}
 table.uk thead .uk-name{z-index:3;background:#f7f7f9!important;left:0!important;position:sticky!important}table.uk tbody .uk-name{background:#fff!important}
 table.uk td.off,table.uk th.off{background:#f1f2f5}
-table.uk thead th.today{background:#811D40!important;color:#fff!important}table.uk thead th.today span{color:#f3d6e0!important}table.uk td.today{background:#F3E1E8!important;box-shadow:inset 2px 0 #811D40,inset -2px 0 #811D40}
+table.uk thead th.today{background:#5a0e27!important;color:#fff!important}table.uk thead th.today span{color:#f3d6e0!important}table.uk td.today{background:#F3E1E8!important;box-shadow:inset 2px 0 #5a0e27,inset -2px 0 #5a0e27}
 table.uk td.r,table.uk th.r{padding:0 8px;text-align:right;min-width:34px}
 .uk-b{display:block;height:20px;margin:0 -1px;line-height:20px;font-weight:700;font-size:11px;color:#fff;text-decoration:none}
 .uk-b.s{margin-left:3px;border-top-left-radius:6px;border-bottom-left-radius:6px}
@@ -106,7 +106,7 @@ ${absenceCss(
 table.uk{width:auto;font-size:12.5px}
 table.uk th,table.uk td{height:46px;min-width:40px;width:40px;max-width:40px;border-bottom:1px solid #ececf0}
 table.uk td+td,table.uk th+th{border-left:1px solid #f1f1f4}
-table.uk thead tr.uk-kw th{height:26px;font-size:12.5px;font-weight:600;color:#7d1435;background:#fff!important;border-bottom:0;border-left:1px solid #e4e4e8}
+table.uk thead tr.uk-kw th{height:26px;font-size:12.5px;font-weight:600;color:#5A0E27;background:#fff!important;border-bottom:0;border-left:1px solid #e4e4e8}
 table.uk thead tr.uk-days th{top:26px;height:36px;background:#fff;font-size:13px;color:#1d1d1f}
 table.uk thead tr.uk-days th span{font-size:10.5px;color:#8a8a90}
 table.uk thead tr.uk-days th.off{background:#f4f4f6}
@@ -115,7 +115,7 @@ table.uk .uk-name{min-width:220px;width:220px;max-width:220px;padding:0 12px!imp
 .uk-nc{display:flex;align-items:center;gap:10px;min-width:0}
 table.uk td.off{background:#f6f6f8}
 table.uk td.r,table.uk th.r{width:auto;max-width:none}
-.uk-av{width:30px;height:30px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:#f3e6eb;color:#7d1435;font-size:11.5px;font-weight:700;text-transform:uppercase}
+.uk-av{width:30px;height:30px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:#f3e6eb;color:#5A0E27;font-size:11.5px;font-weight:700;text-transform:uppercase}
 .uk-nm{display:flex;flex-direction:column;min-width:0;line-height:1.25}
 .uk-nm a{font-weight:600;color:#1d1d1f;overflow:hidden;text-overflow:ellipsis}
 .uk-sub{font-size:11.5px;color:#8a8a90;overflow:hidden;text-overflow:ellipsis}

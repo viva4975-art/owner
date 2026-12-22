@@ -36,14 +36,14 @@ const PAGE = `<!doctype html><html lang="de"><head><meta charset="utf-8">
 <style>
 *{box-sizing:border-box}body{margin:0;font:16px/1.4 -apple-system,system-ui,Inter,Segoe UI,sans-serif;color:#1d1d1f;background:#f6f6f7;padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px)}
 header{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#fff;border-bottom:1px solid #e5e5ea;position:sticky;top:0;z-index:5}
-header img{height:22px;flex:none}header b{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header a,header button{color:#811D40;text-decoration:none;font-size:15px;background:none;border:0;padding:6px}
+header img{height:22px;flex:none}header b{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header a,header button{color:#5a0e27;text-decoration:none;font-size:15px;background:none;border:0;padding:6px}
 main{padding:12px 16px;max-width:720px;margin:0 auto}
 .card{background:#fff;border:1px solid #e5e5ea;border-radius:14px;padding:14px;margin:0 0 12px}
 h2{font-size:17px;margin:18px 0 8px}.mut{color:#6e6e73;font-size:14px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid #eee;color:inherit;text-decoration:none}
 .row:first-child{border-top:0}.row .t{font-weight:600}.row .a{color:#6e6e73;font-size:13px}
 .btn{display:block;width:100%;text-align:center;padding:13px;border-radius:12px;border:1px solid #d1d1d6;background:#fff;color:#1d1d1f;font:inherit;font-weight:600;margin:8px 0;text-decoration:none}
-.btn.go{background:#811D40;border-color:#811D40;color:#fff}.btn.sm{display:inline-block;width:auto;padding:7px 12px;margin:0;font-size:14px}
+.btn.go{background:#5a0e27;border-color:#5a0e27;color:#fff}.btn.sm{display:inline-block;width:auto;padding:7px 12px;margin:0;font-size:14px}
 .btn.del{color:#b42318;border-color:#f1c0bb}
 .pill{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:#f1f1f4;color:#555}
 .pill.ok{background:#e7f6ec;color:#17733a}.pill.wait{background:#fff4dc;color:#8a5a00}.pill.err{background:#fde8e6;color:#b42318}
@@ -51,11 +51,11 @@ h2{font-size:17px;margin:18px 0 8px}.mut{color:#6e6e73;font-size:14px}
 .item{background:#fff;border:1px solid #e5e5ea;border-radius:14px;padding:12px;margin:0 0 12px}.item.skipped{opacity:.55}
 .item .hd{display:flex;justify-content:space-between;gap:8px}.item label.skip{display:inline-flex;gap:6px;font-size:14px;color:#6e6e73;margin:6px 0}
 .yn{display:flex;gap:8px;margin:8px 0}.yn label{flex:1}.yn input{display:none}.yn span{display:block;text-align:center;padding:10px;border:1px solid #d1d1d6;border-radius:10px}
-.yn input:checked+span{background:#811D40;color:#fff;border-color:#811D40}.yn label.no input:checked+span{background:#b42318;border-color:#b42318}
-input[type=range]{width:100%;accent-color:#811D40}input[type=range]:not(.set){opacity:.4}.sv{text-align:center;font-weight:700;font-size:18px}.ends{display:flex;justify-content:space-between;font-size:12px;color:#6e6e73}
+.yn input:checked+span{background:#5a0e27;color:#fff;border-color:#5a0e27}.yn label.no input:checked+span{background:#b42318;border-color:#b42318}
+input[type=range]{width:100%;accent-color:#5a0e27}input[type=range]:not(.set){opacity:.4}.sv{text-align:center;font-weight:700;font-size:18px}.ends{display:flex;justify-content:space-between;font-size:12px;color:#6e6e73}
 textarea,select,input[type=search]{width:100%;font:inherit;border:1px solid #d1d1d6;border-radius:10px;padding:10px;background:#fff}
 .ph{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}.ph img{width:64px;height:64px;object-fit:cover;border-radius:8px}
-.ph label{width:64px;height:64px;border:1.5px dashed #c7c7cc;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;color:#811D40}
+.ph label{width:64px;height:64px;border:1.5px dashed #c7c7cc;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;color:#5a0e27}
 .ph input{display:none}.ph .x{position:relative}.ph .x button{position:absolute;top:-6px;right:-6px;border:0;border-radius:99px;background:#1d1d1f;color:#fff;width:22px;height:22px;font-size:13px}
 .score{font-weight:700}.flash{padding:10px 12px;border-radius:10px;margin:0 0 12px;font-size:14px}.flash.ok{background:#e7f6ec;color:#17733a}.flash.err{background:#fde8e6;color:#b42318}
 </style></head><body>

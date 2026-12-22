@@ -138,11 +138,11 @@ export async function posterHtml(p: Posting, co: PosterCompany | undefined): Pro
 @page{size:A4;margin:0}*{box-sizing:border-box}a{color:inherit;text-decoration:none}
 body{margin:0;background:#e9e7e8;font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1c1917;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .bar{position:sticky;top:0;z-index:5;background:#fff;padding:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;border-bottom:1px solid #ddd}
-.bar button,.bar a{font:inherit;font-size:14px;padding:9px 16px;border-radius:8px;border:0;background:#7D1435;color:#fff;cursor:pointer}
+.bar button,.bar a{font:inherit;font-size:14px;padding:9px 16px;border-radius:8px;border:0;background:#5A0E27;color:#fff;cursor:pointer}
 .bar a.wa{background:#1f9d55}
 .sheet{--k:1;width:210mm;height:297mm;margin:14px auto;background:#fff;position:relative;overflow:hidden;font-size:calc(15px * var(--k));box-shadow:0 2px 14px rgba(0,0,0,.12)}
 .in{min-height:100%;display:flex;flex-direction:column}
-.hd{background:#7D1435;color:#fff;padding:2.2em 2.7em 2em;position:relative;overflow:hidden}
+.hd{background:#5A0E27;color:#fff;padding:2.2em 2.7em 2em;position:relative;overflow:hidden}
 .hd:after{content:"";position:absolute;right:-6em;top:-6em;width:18em;height:18em;border-radius:50%;background:rgba(255,255,255,.06)}
 .hd .top{display:flex;justify-content:space-between;align-items:center;gap:1em}
 .hd img{height:4.6em;display:block}
@@ -151,33 +151,33 @@ body{margin:0;background:#e9e7e8;font-family:Inter,system-ui,-apple-system,"Sego
 .hd .sub{margin-top:.6em;display:flex;flex-wrap:wrap;gap:.5em;font-size:.95em}
 .hd .pill{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);padding:.25em .8em;border-radius:2em}
 .body{padding:1.6em 2.7em 1.2em;display:flex;flex-direction:column;gap:1.1em;flex:1}
-.ot{display:flex;gap:.9em;align-items:center;background:#f9f1f3;border-left:.3em solid #7D1435;border-radius:.6em;padding:.8em 1.1em}
-.ot .fi{color:#7D1435}.ot b{font-size:1.25em;display:block}.ot span{font-size:.72em;color:#6b5f63}
+.ot{display:flex;gap:.9em;align-items:center;background:#f9f1f3;border-left:.3em solid #5A0E27;border-radius:.6em;padding:.8em 1.1em}
+.ot .fi{color:#5A0E27}.ot b{font-size:1.25em;display:block}.ot span{font-size:.72em;color:#6b5f63}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:.7em}
 .f{display:flex;gap:.8em;align-items:flex-start;border:1px solid #ece6e8;border-radius:.7em;padding:.8em 1em;background:#fff}
 .f.w{grid-column:1/-1}
-.fi{flex:none;width:2.3em;height:2.3em;border-radius:50%;background:#f6e9ed;color:#7D1435;display:flex;align-items:center;justify-content:center}
+.fi{flex:none;width:2.3em;height:2.3em;border-radius:50%;background:#f6e9ed;color:#5A0E27;display:flex;align-items:center;justify-content:center}
 .fi svg{width:1.3em;height:1.3em}
 .fv{font-size:1.32em;font-weight:800;line-height:1.2}
 .fl{font-size:.66em;color:#78716c;margin-top:.3em;line-height:1.35}
 .blks{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:1.1em}
-.bh{font-weight:800;font-size:1.02em;color:#7D1435;border-bottom:2px solid #f0dfe4;padding-bottom:.35em;margin-bottom:.45em}
+.bh{font-weight:800;font-size:1.02em;color:#5A0E27;border-bottom:2px solid #f0dfe4;padding-bottom:.35em;margin-bottom:.45em}
 .bh span{display:block;font-size:.62em;font-weight:500;color:#8a7d81;margin-top:.15em}
 ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.35em}
 li{display:flex;gap:.5em;font-size:.88em;line-height:1.35}
 li svg{flex:none;width:1.1em;height:1.1em;margin-top:.12em;color:#1f9d55}
 .ft{margin-top:auto;background:#fbf7f8;border-top:1px solid #efe4e7;padding:1.4em 2.7em 1.5em;display:flex;gap:1.6em;align-items:center}
 .ft .l{flex:1;min-width:0}
-.ft .k{font-size:.72em;letter-spacing:.14em;text-transform:uppercase;color:#7D1435;font-weight:700}
+.ft .k{font-size:.72em;letter-spacing:.14em;text-transform:uppercase;color:#5A0E27;font-weight:700}
 .wal{display:block;width:max-content}.wab{background-color:#1f9d55;background-repeat:no-repeat;background-position:.6em 50%;background-size:1.9em 1.9em;color:#fff!important;border-radius:3em;padding:.75em 1.4em .75em 3.1em;line-height:1.2;margin:.55em 0 .5em;font-weight:800;font-size:1.15em}
 .ph{font-size:2.6em;font-weight:800;line-height:1.1;letter-spacing:-.01em}
 .ct{display:flex;flex-wrap:wrap;gap:.3em 1.2em;margin-top:.35em;font-size:.9em;color:#44403c}
-.ct span{display:inline-flex;align-items:center;gap:.35em}.ct svg{width:1em;height:1em;color:#7D1435}
+.ct span{display:inline-flex;align-items:center;gap:.35em}.ct svg{width:1em;height:1em;color:#5A0E27}
 .ml{font-size:.62em;color:#8a7d81;margin-top:.6em;line-height:1.4}
 .qr{flex:none;text-align:center;background:#fff;border:1px solid #ece6e8;border-radius:.8em;padding:.7em .7em .5em}
 .qr img{width:8.2em;height:8.2em;display:block}
 .qr div{font-size:.66em;font-weight:700;color:#1f9d55;margin-top:.4em;line-height:1.3}
-.co{background:#7D1435;color:rgba(255,255,255,.85);font-size:.66em;text-align:center;padding:.6em 2em}
+.co{background:#5A0E27;color:rgba(255,255,255,.85);font-size:.66em;text-align:center;padding:.6em 2em}
 @media print{body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;height:296mm}}
 </style></head><body><div class="bar"><button onclick="print()">Drucken / als PDF speichern</button> <button id="jpg" type="button">Als Bild speichern / teilen</button>${waUrl ? ` <a class="wa" href="${esc(waUrl)}" target="_blank" rel="noopener">WhatsApp testen</a>` : ''}</div>
 <div class="sheet" id="sheet"><div class="in" id="in">

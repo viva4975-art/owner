@@ -101,7 +101,7 @@ export const SHEET_CSS = `
 .ts th{background:#f3e8eb;font-weight:700;font-size:11.5px;color:#4a0d22}.ts .r{text-align:right;font-variant-numeric:tabular-nums}
 .ts tbody tr:nth-child(even) td{background:#faf8f7}.ts-hol td{background:#e8f0fa!important}.ts-sub{font-size:11px;color:#57534e}
 .ts-warn{color:#b45309;font-weight:600;font-size:11.5px}.ts-empty{text-align:center;color:#57534e;padding:18px}
-.ts-sum{margin-top:12px;border-collapse:collapse;font-size:12.5px;min-width:60%;border:1.5px solid #7D1435}.ts-sum td{padding:5px 10px;border:1px solid #cfc9c4}
+.ts-sum{margin-top:12px;border-collapse:collapse;font-size:12.5px;min-width:60%;border:1.5px solid #5A0E27}.ts-sum td{padding:5px 10px;border:1px solid #cfc9c4}
 .ts-sum .r{text-align:right;font-variant-numeric:tabular-nums}
 .ts-ab{display:inline-block;padding:1px 7px;border-radius:9px;font-weight:700;font-size:11px;color:#fff;white-space:nowrap}
 ${absenceCss(
@@ -127,11 +127,11 @@ const PRINT_CSS = `@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}bo
 .sheet{page-break-after:always;break-inside:avoid;padding:0;overflow:hidden}.sheet:last-child{page-break-after:auto}
 .sheet.two{break-inside:auto;overflow:visible}.sheet.two tr,.sheet.two .sig-row{break-inside:avoid}
 .sheet-blank{height:1px;page-break-after:always;break-after:page}
-.hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #7D1435;padding-bottom:6px;margin-bottom:8px}
-.hd h1{margin:0 0 3px;font-size:19px;color:#7D1435}.hd .logo{height:42px;margin-bottom:4px}.hd .m{font-size:12px;color:#292524;line-height:1.5}.hd .r{text-align:right}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #5A0E27;padding-bottom:6px;margin-bottom:8px}
+.hd h1{margin:0 0 3px;font-size:19px;color:#5A0E27}.hd .logo{height:42px;margin-bottom:4px}.hd .m{font-size:12px;color:#292524;line-height:1.5}.hd .r{text-align:right}
 .sig-row{display:flex;gap:40px;margin-top:22px}.sig{flex:1}.sig-box{height:54px;border-bottom:1px solid #444;display:flex;align-items:flex-end}.sig-box img{max-height:52px}
 .sig-l{font-size:11px;color:#57534e;margin-top:3px}.legal{font-size:10px;color:#78716c;margin-top:10px}
-.bar{text-align:center;padding:10px;background:#f4f3f1}.bar button{font:inherit;padding:8px 18px;border-radius:8px;border:0;background:#7D1435;color:#fff;cursor:pointer}
+.bar{text-align:center;padding:10px;background:#f4f3f1}.bar button{font:inherit;padding:8px 18px;border-radius:8px;border:0;background:#5A0E27;color:#fff;cursor:pointer}
 @media print{.bar{display:none}}${SHEET_CSS}`;
 
 /**

@@ -103,9 +103,9 @@ const CAL_CSS = `.calbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
 .cal .dc.out{background:var(--bg);color:var(--faint)}.cal .dc .n{font-weight:600;margin-bottom:4px}
 .cal .dc.today .n{color:var(--brand)}
 .sh{border:1px solid #d4cfd1;border-left:3px solid #d4cfd1;background:#fff;border-radius:3px;padding:3px 6px;margin-bottom:4px;line-height:1.3}
-.sh.done{border-color:#64102a;background:#7d1435;color:#fff}.sh.done .mut,.sh.done small,.sh.done .s{color:rgba(255,255,255,.85)}
+.sh.done{border-color:#64102a;background:#5A0E27;color:#fff}.sh.done .mut,.sh.done small,.sh.done .s{color:rgba(255,255,255,.85)}
 .sh.abs{border:1px dashed #d9534f;color:#b42318}
-.sh.sub{border-left-color:#7d1435}.sh.hol{background:#f4f4f5;color:var(--mut)}
+.sh.sub{border-left-color:#5A0E27}.sh.hol{background:#f4f4f5;color:var(--mut)}
 .sh.cx{background:#f4f4f5;text-decoration:line-through;color:var(--mut)}
 .sh .t{font-weight:600}.sh .s{color:var(--mut);font-size:11.5px}
 a.sh{display:block;color:inherit;text-decoration:none;cursor:pointer}a.sh:hover{filter:brightness(.96);box-shadow:0 0 0 1px rgba(0,0,0,.08)}

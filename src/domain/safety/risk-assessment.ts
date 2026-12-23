@@ -487,6 +487,137 @@ export const RISK_MODULES: RiskModule[] = [
 ];
 
 /** Kleinschreibung, Umlaute als ae/oe/ue, ß als ss – für die Suche in Leistungsarten. */
+/**
+ * Spüldienst in Groß- und Kantinenküchen (Objektordner „Spülküche“, Ahmed 23.12.2026) – ersetzt dort die
+ * Reinigungs-Bausteine. Wird nicht automatisch aus den Leistungen gewählt, nur mit der Ordner-Art „Spülküche“.
+ */
+export const SPUEL_MODULE: RiskModule = {
+  key: 'spuelkueche',
+  title: 'Spüldienst in der Spülküche',
+  activities:
+    'Annahme und Abräumen von Geschirr und Tabletts, Sortieren, Spülen an Band- bzw. Korbspülmaschine (Weißgeschirr), Spülen von Töpfen, Blechen und GN-Behältern (Schwarzgeschirr), Einräumen, Reinigung der Spülküche und der Maschinen',
+  psa: [
+    'Rutschhemmende, geschlossene Arbeitsschuhe (mind. SRC, in Nassbereichen mit Wasserschutz)',
+    'Flüssigkeitsdichte Schutzhandschuhe (Nitril, lange Stulpe) und Baumwoll-Unterziehhandschuhe',
+    'Wasserdichte Schürze',
+    'Schutzbrille beim Wechsel der Reiniger- und Klarspülerbehälter und beim Entkalken',
+    'Schnittschutzhandschuhe beim Umgang mit Bruch und Messern',
+  ],
+  hazards: [
+    {
+      factor: 'Mechanisch',
+      hazard:
+        'Ausrutschen auf nassen, fettigen Böden (Speisereste, Spülwasser), Stolpern über Körbe und Wagen',
+      measures: [
+        'T Bodenabläufe und Rinnen frei, Leckagen an Maschine und Schläuchen sofort melden',
+        'O Verschüttetes sofort aufnehmen, Körbe und Wagen nicht in Laufwegen abstellen',
+        'P Rutschhemmende Arbeitsschuhe (SRC)',
+      ],
+      risk: 'hoch',
+      rest: 'mittel',
+    },
+    {
+      factor: 'Thermisch',
+      hazard:
+        'Verbrühen und Verbrennen durch heißes Spül- und Klarspülwasser, Dampf beim Öffnen der Maschine, heiße Körbe und Geschirr',
+      measures: [
+        'T Maschine nur mit geschlossenen Türen/Hauben betreiben, Absaugung/Dampfhaube eingeschaltet',
+        'O Haube bzw. Tür erst nach Programmende öffnen und kurz abdampfen lassen, Geschirr abkühlen lassen',
+        'P Schutzhandschuhe beim Ausräumen heißer Körbe',
+      ],
+      risk: 'mittel',
+      rest: 'gering',
+    },
+    {
+      factor: 'Maschinen',
+      hazard: 'Einziehen, Quetschen und Klemmen am Transportband bzw. an der Haube der Spülmaschine',
+      measures: [
+        'T Schutzeinrichtungen und Not-Aus nicht überbrücken, Not-Aus jederzeit erreichbar',
+        'O Bei Störung: Not-Aus bzw. Maschine ausschalten, erst dann in die Maschine greifen; Reparaturen nur durch den Kundendienst',
+        'O Einweisung an der Maschine vor dem ersten Einsatz (Betriebsanleitung des Herstellers)',
+      ],
+      risk: 'mittel',
+      rest: 'gering',
+    },
+    {
+      factor: 'Gefahrstoffe',
+      hazard:
+        'Alkalische Maschinenreiniger, saure Klarspüler und Entkalker (ätzend, augenschädigend), Spritzer beim Behälterwechsel',
+      measures: [
+        'T Dosierung nur über die Dosieranlage, Behälter mit Sauglanze wechseln, keine offenen Gefäße',
+        'O Produkte nie mischen, Betriebsanweisung und Sicherheitsdatenblatt in der Spülküche, Augenspülflasche bereithalten',
+        'P Schutzbrille und Schutzhandschuhe beim Behälterwechsel und Entkalken',
+      ],
+      risk: 'hoch',
+      rest: 'gering',
+    },
+    {
+      factor: 'Haut',
+      hazard:
+        'Feuchtarbeit (nasse Hände bzw. Handschuhe regelmäßig mehr als 2 Stunden am Tag), Reinigerkontakt',
+      measures: [
+        'O Hautschutzplan aushängen, Hautschutz, -reinigung und -pflege bereitstellen',
+        'O Arbeitsmedizinische Vorsorge anbieten bzw. veranlassen (ArbMedVV, TRGS 401: Angebot ab mehr als 2 Std., Pflicht ab mehr als 4 Std. Feuchtarbeit am Tag)',
+        'P Flüssigkeitsdichte Handschuhe mit Baumwoll-Unterziehhandschuhen, Handschuhe regelmäßig wechseln',
+      ],
+      risk: 'mittel',
+      rest: 'gering',
+    },
+    {
+      factor: 'Mechanisch',
+      hazard:
+        'Schnittverletzungen durch Glas- und Porzellanbruch, Messer und scharfe Kanten (Bleche, GN-Behälter)',
+      measures: [
+        'O Bruch nie mit der Hand aus dem Spülwasser holen, Messer nicht ins Spülbecken legen, Bruch in gesonderten Behälter',
+        'P Schnittschutzhandschuhe beim Aufnehmen von Bruch',
+      ],
+      risk: 'mittel',
+      rest: 'gering',
+    },
+    {
+      factor: 'Körperliche Belastung',
+      hazard:
+        'Heben und Tragen von Geschirrkörben, Tellerstapeln und Töpfen, langes Stehen, gleichförmige Bewegungen',
+      measures: [
+        'T Körbe auf Arbeitshöhe, Rollwagen und Tellerspender nutzen',
+        'O Körbe nicht überladen, schwere Töpfe zu zweit, Tätigkeiten wechseln, Pausen einhalten',
+      ],
+      risk: 'mittel',
+      rest: 'gering',
+    },
+    {
+      factor: 'Klima / Lärm',
+      hazard: 'Wärme und Feuchte an der Spülmaschine, Lärm durch Maschine und Geschirr',
+      measures: [
+        'T Raumlüftung bzw. Dampfabzug in Betrieb, lärmarme Abräumwagen',
+        'O Trinkwasser bereitstellen, Entwärmungspausen, bei Lärm über 80 dB(A) Gehörschutz anbieten (LärmVibrationsArbSchV)',
+      ],
+      risk: 'gering',
+    },
+    {
+      factor: 'Elektrisch',
+      hazard: 'Strom in Verbindung mit Nässe (Maschinen, Steckdosen, beschädigte Leitungen)',
+      measures: [
+        'T Elektrische Anlagen und Geräte des Kunden regelmäßig geprüft (DGUV Vorschrift 3, Sache des Betreibers)',
+        'O Beschädigte Kabel und Stecker nicht benutzen, sofort melden; Maschine vor dem Reinigen ausschalten',
+      ],
+      risk: 'mittel',
+      rest: 'gering',
+    },
+    {
+      factor: 'Biologisch / Hygiene',
+      hazard: 'Speisereste und benutztes Geschirr (Keime), Verschleppen von Keimen auf sauberes Geschirr',
+      measures: [
+        'O Strikte Trennung unrein (Annahme) und rein (Ausgabe), Händewaschen vor dem Umgang mit sauberem Geschirr',
+        'O Belehrung nach § 43 IfSG vor dem ersten Einsatz und alle 2 Jahre, jährliche Hygieneschulung (VO (EG) 852/2004)',
+        'P Saubere Arbeitskleidung, Schmuck ab, Haare zusammengebunden',
+      ],
+      risk: 'mittel',
+      rest: 'gering',
+    },
+  ],
+};
+
 export const normKey = (s: string) =>
   s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
 
@@ -589,6 +720,10 @@ export const MATERNITY: Record<string, { verdict: 'ok' | 'limited' | 'no'; text:
   desinfektion: {
     verdict: 'no',
     text: 'Unzulässig: Infektionsgefahr durch Biostoffe und Desinfektionsmittel (§ 11 Abs. 1, 2 MuSchG) – andere Tätigkeit.',
+  },
+  spuelkueche: {
+    verdict: 'limited',
+    text: 'Möglich mit Umgestaltung: kein Wechsel von Reiniger-/Klarspülerbehältern und kein Entkalken, kein regelmäßiges Heben über 5 kg (volle Geschirrkörbe), keine Arbeit an der heißen Maschinenausgabe bei starker Hitze, Sitzgelegenheit und Pausen (§ 11 MuSchG).',
   },
   kueche: {
     verdict: 'limited',

@@ -6967,3 +6967,17 @@ Testadresse.
   unter „Bekannte Mängel / Schäden“ den Motorschaden ein. Neuer Verkauf = neue Nummer FV-JJJJ-NNN. **Rechtlich:** Der
   Kaufvertrag ändert sich mit dem Mangel – vom Käufer neu unterschreiben lassen; Storno- und neue Rechnung beide dem
   Käufer geben (bzw. bei Privatkäufer nur zur Info) und dem Steuerberater.
+- 2026-12-23: **Objektordner Spülküche zum Auswählen** (Ahmed: „Objektordner für Spülküche separat, zum Auswählen“):
+  Objekt → Objektordner oben „Art des Objektordners: Reinigung | Spülküche“ (je Objekt gespeichert,
+  `sites.folder_info.ordner_art`, keine Migration; `saveFolderArt`). Spülküche-PDF (`buildFolderPdf(..., art)`,
+  `?art=` übersteuert): Deckblatt „Objektordner Spülküche“, Objektstammblatt, **Gefährdungsbeurteilung Spüldienst**
+  (eigener Baustein `SPUEL_MODULE`: Rutschen, Verbrühen/Dampf, Einziehen am Band, alkalische/saure Spülchemie,
+  Feuchtarbeit TRGS 401/ArbMedVV, Bruch/Schnitt, Heben, Wärme/Lärm, Strom, Hygiene; Mutterschutz; + Alleinarbeit),
+  nur Leistungsverzeichnis (kein Raumbuch/Revierplan), **Leistungsbeschreibung Spüldienst** (Weiß-/Schwarzgeschirr,
+  Maschine, Vorarbeiter), **Hygiene und Belehrung** (§ 43 IfSG Erstbelehrung + alle 2 Jahre, jährliche Hygieneschulung
+  VO (EG) 852/2004, Tätigkeitsverbot § 42 IfSG), Aushänge Notfall + Hautschutzplan + 6 Spülküchen-Aushänge
+  (`SPUEL_POSTERS`: Ablauf, Spülmaschine, Schwarzgeschirr, Hygiene, Sicher arbeiten, Schichtende – Temperaturen/
+  Dosierung ohne Zahlen, stehen an der Maschine), Sicherheitsdatenblätter, Anwesenheitsliste. Vorlagenpaket (Reinigung)
+  und Word-ZIP nicht im Spülküchen-Ordner. Spülküchen-Aushänge sind fest (in den Einstellungen nicht änderbar).
+  **Ahmed: bei den 4 Mensen „Spülküche“ wählen, Spülmittel-Sicherheitsdatenblätter unter Einstellungen → Objektordner-Vorlagen
+  hochladen; Texte einmal mit Fachkraft für Arbeitssicherheit abstimmen.** Test in `site-folder.db.test.ts`.

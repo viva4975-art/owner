@@ -29,9 +29,18 @@ import {
   embedSketches,
   fillPlaceholders,
   mergePosters,
+  SPUEL_POSTERS,
 } from '../pdf/posters.js';
 
+/** Art des Objektordners: Reinigung (Standard) oder Spülküche (Spüldienste in Mensen, Ahmed 23.12.2026) */
+export type FolderArt = 'reinigung' | 'spuelkueche';
+export const FOLDER_ART_LABEL: Record<FolderArt, string> = {
+  reinigung: 'Reinigung',
+  spuelkueche: 'Spülküche',
+};
+
 export interface FolderInfo {
+  ordner_art?: FolderArt;
   bereichsleitung?: string;
   bereichsleitung_tel?: string;
   ersthelfer?: string;
@@ -61,7 +70,7 @@ export interface FolderInfo {
 
 /** Angaben, die nur für den Objektordner gebraucht werden (alles andere kommt aus den Stammdaten). */
 export const FOLDER_QUESTIONS: {
-  key: keyof FolderInfo;
+  key: Exclude<keyof FolderInfo, 'ordner_art'>;
   label: string;
   hint: string;
   required: boolean;
@@ -169,6 +178,7 @@ export async function saveFolderDefaults(sql: Sql, d: FolderDefaults, actor: str
 }
 
 export interface FolderFacts {
+  art: FolderArt;
   site: {
     id: string;
     site_no: string;
@@ -233,6 +243,7 @@ export async function folderFacts(sql: Sql, siteId: string): Promise<FolderFacts
   // Sammelplatz, Notausgang, Putzraum nicht mehr gebraucht (Ahmed 05.11.2026): alte Werte werden nirgends mehr gedruckt
   const { sammelplatz: _a, notausgang: _b, putzraum: _c, ...rest } = s.folder_info ?? {};
   const info: FolderInfo = rest;
+  const art: FolderArt = info.ordner_art === 'spuelkueche' ? 'spuelkueche' : 'reinigung';
   // Ersthelfer ist immer die Objektleitung (Ahmed 05.11.2026), weitere eingetragene dahinter
   const firstAider =
     [mgr ? [mgr.name, mgr.phone].filter(Boolean).join(', ') : '', info.ersthelfer ?? '']
@@ -246,11 +257,13 @@ export async function folderFacts(sql: Sql, siteId: string): Promise<FolderFacts
   const scans = await sql<{ category: string }[]>`
     select distinct l.category from app.file_links l join app.files f on f.id = l.file_id
      where l.entity_type = 'site' and l.entity_id = ${siteId} and l.archived_at is null and f.status = 'complete'`;
-  for (const c of ['Revierplan', 'Leistungsverzeichnis', 'Raumbuch'])
+  for (const c of art === 'spuelkueche'
+    ? ['Leistungsverzeichnis']
+    : ['Revierplan', 'Leistungsverzeichnis', 'Raumbuch'])
     if (!scans.some((x) => x.category === c) && !s.docs_not_needed.includes(c))
       missing.push({ label: `${c} (Scan unter Dokumente hochladen)`, href: `/objekte/${siteId}/dokumente` });
   const noDefaults = DEFAULT_QUESTIONS.filter((q) => !defaults[q.key]).map((q) => q.label);
-  if (!defaults.dosierung?.length) noDefaults.push('Reinigungsmittel und Dosierung');
+  if (!defaults.dosierung?.length && art === 'reinigung') noDefaults.push('Reinigungsmittel und Dosierung');
   if (!(await listSafetySheets(sql)).length) noDefaults.push('Sicherheitsdatenblätter');
   if (noDefaults.length)
     missing.push({
@@ -265,6 +278,7 @@ export async function folderFacts(sql: Sql, siteId: string): Promise<FolderFacts
     missing.push({ label: q.label, href: null, key: q.key });
   }
   return {
+    art,
     site: {
       id: s.id,
       site_no: s.site_no,
@@ -299,12 +313,24 @@ export async function saveFolderInfo(sql: Sql, siteId: string, info: FolderInfo,
     if (v) clean[q.key] = v.slice(0, q.key === 'besonderheiten' ? 2000 : 500);
   }
   // Wirksamkeitskontrolle der GBU wird separat gepflegt und bleibt erhalten
-  const [old] = await sql<{ am: string | null; durch: string | null }[]>`
-    select folder_info ->> 'gbu_am' as am, folder_info ->> 'gbu_durch' as durch from app.sites where id = ${siteId}`;
+  const [old] = await sql<{ am: string | null; durch: string | null; art: string | null }[]>`
+    select folder_info ->> 'gbu_am' as am, folder_info ->> 'gbu_durch' as durch, folder_info ->> 'ordner_art' as art
+      from app.sites where id = ${siteId}`;
   if (old?.am) clean.gbu_am = old.am;
   if (old?.durch) clean.gbu_durch = old.durch;
+  if (old?.art === 'spuelkueche') clean.ordner_art = 'spuelkueche';
   await sql`update app.sites set folder_info = ${sql.json(clean as never)} where id = ${siteId}`;
   await sql`insert into app.audit_log (actor, action, entity, entity_id) values (${actor}, 'folder_info', 'site', ${siteId})`;
+}
+
+/** Art des Objektordners wählen (Reinigung / Spülküche) – bleibt je Objekt gespeichert. */
+export async function saveFolderArt(sql: Sql, siteId: string, art: FolderArt, actor: string) {
+  if (art !== 'reinigung' && art !== 'spuelkueche') throw new BusinessError('Unbekannte Ordner-Art');
+  await sql`update app.sites
+               set folder_info = coalesce(folder_info, '{}'::jsonb) || ${sql.json({ ordner_art: art } as never)}
+             where id = ${siteId}`;
+  await sql`insert into app.audit_log (actor, action, entity, entity_id, details)
+            values (${actor}, 'folder_art', 'site', ${siteId}, ${sql.json({ art } as never)})`;
 }
 
 /** Wirksamkeitskontrolle der Gefährdungsbeurteilung festhalten (Ahmed 05.11.2026: „Datum und von wem, ohne Unterschrift“). */
@@ -696,7 +722,7 @@ export const FOLDER_SCANS = [
   { category: 'Raumbuch', title: 'Raumbuch', dir: '05_Reinigungsplaene' },
 ] as const;
 
-export async function folderScans(deps: Deps, siteId: string) {
+export async function folderScans(deps: Deps, siteId: string, art: FolderArt = 'reinigung') {
   const files = await listFiles(deps.sql, { type: 'site', id: siteId });
   const cfg = { dir: deps.env.FILES_DIR, maxBytes: deps.env.UPLOAD_MAX_BYTES };
   const [site] = await deps.sql<{ docs_not_needed: string[] }[]>`
@@ -704,7 +730,9 @@ export async function folderScans(deps: Deps, siteId: string) {
   const notNeeded = new Set(site?.docs_not_needed ?? []);
   // „nicht nötig“ markiert und nichts hochgeladen → keine Seite „Noch nicht hinterlegt“
   const scans = FOLDER_SCANS.filter(
-    (s) => !notNeeded.has(s.category) || files.some((f) => f.category === s.category && !f.archived_at),
+    (s) =>
+      (art === 'reinigung' || s.category === 'Leistungsverzeichnis') &&
+      (!notNeeded.has(s.category) || files.some((f) => f.category === s.category && !f.archived_at)),
   );
   return Promise.all(
     scans.map(async (s) => ({
@@ -890,18 +918,91 @@ const titleFromFile = (n: string) =>
  * verzeichnis (ohne Preise), Reinigungsplan, Revierplan, danach Ahmeds Vorlagen (Word-Dateien mit eingesetzten
  * Objektdaten; Unterschriftsfelder und offene Lücken entfernt) und die Anwesenheitsliste.
  */
-export async function buildFolderPdf(deps: Deps, siteId: string) {
+/** Leistungsbeschreibung für die Mitarbeitenden im Spüldienst (allgemein, ergänzt das LV des Auftraggebers). */
+const SPUEL_LB: [string, string[]][] = [
+  [
+    'Weißgeschirr (Teller, Schüsseln, Tassen, Gläser, Besteck, Tabletts)',
+    [
+      'Rücklauf an der Geschirrrückgabe bzw. am Abräumband laufend annehmen, Rückstau vermeiden.',
+      'Speisereste, Servietten und Verpackungen trennen und in die vorgesehenen Behälter geben.',
+      'Geschirr sortieren, vorspülen und in passenden Körben durch die Spülmaschine geben.',
+      'Sauberes Geschirr kontrollieren (sauber, trocken, ohne Flecken), bei Bedarf nachspülen.',
+      'Sauberes Geschirr trocken an die Ausgabe bzw. in die Regale und Tellerspender bringen.',
+    ],
+  ],
+  [
+    'Schwarzgeschirr (Töpfe, Pfannen, Bleche, GN-Behälter, Küchenutensilien)',
+    [
+      'Annehmen, entleeren, einweichen und von Hand oder in der Topfspülmaschine spülen.',
+      'Trocken und geordnet an den Lagerplatz der Küche zurückstellen.',
+    ],
+  ],
+  [
+    'Spülküche und Maschinen',
+    [
+      'Spülmaschine vor Schichtbeginn vorbereiten (Siebe, Filter, Tanks, Reiniger- und Klarspülerstand) und nach Schichtende entleeren und reinigen.',
+      'Spültische, Abräumband, Wagen und Regale reinigen, Bodenabläufe und Rinnen frei halten.',
+      'Boden der Spülküche am Schichtende reinigen, Abfall zum Sammelplatz bringen.',
+      'Störungen, Schäden und fehlendes Material sofort an Vorarbeiter bzw. Objektleitung melden.',
+    ],
+  ],
+  [
+    'Vorarbeiter/in',
+    [
+      'Arbeitseinteilung in der Schicht, Ansprechpartner/in für die Küchenleitung des Auftraggebers.',
+      'Kontrolle von Sauberkeit, Hygiene und Maschinenbetrieb, Einweisung neuer Kräfte.',
+      'Anwesenheit eintragen, Ausfälle sofort der Objektleitung melden.',
+    ],
+  ],
+];
+
+const SPUEL_HYG: [string, string[]][] = [
+  [
+    'Vor dem ersten Einsatz',
+    [
+      'Belehrung nach § 43 Infektionsschutzgesetz durch das Gesundheitsamt bzw. einen beauftragten Arzt (Bescheinigung nicht älter als 3 Monate bei Beginn) – Kopie in der Personalakte.',
+      'Einweisung an der Spülmaschine und in die Abläufe der Küche, Arbeitsschutzunterweisung (§ 12 ArbSchG).',
+    ],
+  ],
+  [
+    'Regelmäßig',
+    [
+      'Belehrung durch den Arbeitgeber alle 2 Jahre (§ 43 Abs. 4 IfSG), mit Unterschrift dokumentiert.',
+      'Hygieneschulung mindestens einmal im Jahr (VO (EG) 852/2004, Anhang II Kapitel XII).',
+      'Arbeitsschutzunterweisung mindestens einmal im Jahr.',
+    ],
+  ],
+  [
+    'Tätigkeitsverbot (§ 42 IfSG)',
+    [
+      'Nicht arbeiten bei Durchfall, Erbrechen, ansteckender Gelbsucht, infizierten Wunden oder Hauterkrankungen, bei denen Erreger übertragen werden können – sofort der Objektleitung melden.',
+    ],
+  ],
+  [
+    'Persönliche Hygiene',
+    [
+      'Saubere Arbeitskleidung, Haare zusammengebunden, kein Schmuck an Händen und Unterarmen.',
+      'Hände waschen vor Arbeitsbeginn, nach Pausen, nach dem WC und vor dem Umgang mit sauberem Geschirr.',
+      'Unrein (Annahme) und rein (Ausgabe) strikt trennen; Essen, Trinken und Rauchen nur im Pausenbereich.',
+    ],
+  ],
+];
+
+export async function buildFolderPdf(deps: Deps, siteId: string, artParam?: FolderArt) {
   const { sql } = deps;
   const { FormDoc, FORM_Y } = await import('../pdf/form-doc.js');
   const { parseDocx, docxTitle, renderDocx } = await import('../pdf/docx-render.js');
   const { PDFDocument } = await import('@cantoo/pdf-lib');
   const f = await folderFacts(sql, siteId);
+  const art: FolderArt = artParam ?? f.art;
+  const spuel = art === 'spuelkueche';
   const values = folderValues(f);
   const today = todayBerlin();
   const tag = `${f.site.site_no} ${f.site.name}`;
+  const ordner = spuel ? 'Objektordner Spülküche' : 'Objektordner';
   const d = await FormDoc.create({
-    title: `Objektordner ${tag}`,
-    sideRef: `Objektordner ${tag}`,
+    title: `${ordner} ${tag}`,
+    sideRef: `${ordner} ${tag}`,
     date: today,
     author: 'Viva-Deluxe Gebäudereinigung GmbH',
   });
@@ -944,7 +1045,7 @@ export async function buildFolderPdf(deps: Deps, siteId: string) {
     const white = rgb(1, 1, 1);
     const soft = rgb(0.96, 0.86, 0.9);
     let y = 196;
-    d.cap('Objektordner', 48.5, y, { size: 10, color: soft });
+    d.cap(ordner, 48.5, y, { size: 10, color: soft });
     y += 34;
     for (const l of d.wrap(f.site.name, 498, 30, true).slice(0, 3)) {
       d.text(l, 48.5, y, { size: 30, bold: true, color: white });
@@ -974,7 +1075,7 @@ export async function buildFolderPdf(deps: Deps, siteId: string) {
       { label: 'BÜRO VIVA-DELUXE', value: officePhone(f) },
     ]);
     d.muted(
-      `Stand ${formatDateDe(today)} · Dieser Ordner bleibt im Objekt (Putzraum). Die aktuelle Fassung gibt es jederzeit in der App unter Objekt → Objektordner.`,
+      `Stand ${formatDateDe(today)} · Dieser Ordner bleibt im Objekt (${spuel ? 'Spülküche' : 'Putzraum'}). Die aktuelle Fassung gibt es jederzeit in der App unter Objekt → Objektordner.`,
     );
     coverY = d.y;
   }
@@ -994,7 +1095,7 @@ export async function buildFolderPdf(deps: Deps, siteId: string) {
     { k: 'Ansprechpartner Kunde', v: ap },
     { k: 'Ersthelfer im Objekt', v: f.firstAider ?? '–' },
     { k: 'Zugang / Schließung', v: f.info.zugang ?? '–' },
-    { k: 'Reinigungsmittel', v: f.info.produkte ?? '–' },
+    { k: spuel ? 'Spül- und Reinigungsmittel' : 'Reinigungsmittel', v: f.info.produkte ?? '–' },
     { k: 'Schlüssel', v: String(f.keys) },
   ]);
   const notfall: { k: string; v: string }[] = (
@@ -1025,13 +1126,13 @@ export async function buildFolderPdf(deps: Deps, siteId: string) {
     // im Querformat (Ahmed 05.11.); danach geht der Ordner im Hochformat weiter
     d.landscape = true;
     chapter('Gefährdungsbeurteilung', 'Gefährdungsbeurteilung');
-    drawRiskAssessment(d, f, await riskFacts(sql, siteId), today);
+    drawRiskAssessment(d, f, await riskFacts(sql, siteId, art), today);
     d.landscape = false;
   }
 
   // 2.–4. Revierplan, Leistungsverzeichnis, Raumbuch: eingescannte Unterlagen des Objekts (keine eigene Vorlage)
   const { embedImageFile } = await import('../pdf/image-page.js');
-  for (const sc of await folderScans(deps, siteId)) {
+  for (const sc of await folderScans(deps, siteId, art)) {
     const pdfs = sc.files.filter((x) => /pdf/i.test(x.type) || /\.pdf$/i.test(x.name));
     const images = sc.files.filter((x) => /^image\/(png|jpe?g)$/i.test(x.type));
     const other = sc.files.filter((x) => !pdfs.includes(x) && !images.includes(x));
@@ -1073,13 +1174,31 @@ export async function buildFolderPdf(deps: Deps, siteId: string) {
     }
   }
 
-  // 4b. Aushänge im Putzraum (aus der App, mit Piktogrammen)
+  // 4a. Spülküche: Leistungsbeschreibung und Hygiene (Ahmed 23.12.2026)
+  if (spuel) {
+    chapter('Leistungsbeschreibung Spüldienst', 'Spüldienst');
+    d.title('Leistungsbeschreibung Spüldienst', f.site.site_no);
+    d.muted(`Objekt ${f.site.name} · gilt zusammen mit dem Leistungsverzeichnis des Auftraggebers`);
+    for (const [h, items] of SPUEL_LB) {
+      d.section(h);
+      for (const t of items) d.para(`•  ${t}`, { indent: 4 });
+    }
+    chapter('Hygiene und Belehrung', 'Spüldienst');
+    d.title('Hygiene und Belehrung', f.site.site_no);
+    for (const [h, items] of SPUEL_HYG) {
+      d.section(h);
+      for (const t of items) d.para(`•  ${t}`, { indent: 4 });
+    }
+  }
+
+  // 4b. Aushänge im Putzraum bzw. in der Spülküche (aus der App, mit Piktogrammen)
   {
-    const posters = (await getPosters(sql)).filter((p) => p.active);
+    const posters = await sitePosters(sql, art);
+    const sec = spuel ? 'Aushänge in der Spülküche' : 'Aushänge im Putzraum';
     if (posters.length) {
       toc.push({
-        section: 'Aushänge im Putzraum',
-        title: 'Aushänge im Putzraum',
+        section: sec,
+        title: sec,
         page: d.pdf.getPageCount() + 1,
       });
       for (const t of await drawSitePosters(d, f, posters, today)) toc.push(t);
@@ -1089,6 +1208,7 @@ export async function buildFolderPdf(deps: Deps, siteId: string) {
   // 5. Vorlagen aus dem Paket
   const pkgSdb: { title: string; data: Uint8Array }[] = [];
   const pkg = await packageInfo(sql);
+  // Vorlagenpaket ist für die Reinigung – im Spülküchen-Ordner nur dessen Sicherheitsdatenblätter
   if (pkg) {
     const files = unzipSync(await deps.archive.get(pkg.storage_path));
     const names = Object.keys(files)
@@ -1103,6 +1223,7 @@ export async function buildFolderPdf(deps: Deps, siteId: string) {
         pkgSdb.push({ title: titleFromFile(rel), data: files[n]! });
         continue;
       }
+      if (spuel) continue;
       const section = FOLDER_SECTIONS.find(([re]) => re.test(rel))?.[1];
       if (!section) continue;
       if (/inhaltsverzeichnis/i.test(rel) || SKIP_IN_FOLDER.test(rel)) continue;
@@ -1261,7 +1382,12 @@ export async function buildFolderPdf(deps: Deps, siteId: string) {
       color: rgb(1, 1, 1),
     });
   });
-  return { pdf: await d.save(), name: `Objektordner_${safe(tag)}.pdf`, facts: f, withPackage: !!pkg };
+  return {
+    pdf: await d.save(),
+    name: `${spuel ? 'Objektordner_Spuelkueche' : 'Objektordner'}_${safe(tag)}.pdf`,
+    facts: f,
+    withPackage: !!pkg,
+  };
 }
 
 // ------------------------------------------------------------------ Aushänge (Piktogramme, Ahmed 14.10.)
@@ -1269,6 +1395,16 @@ export async function buildFolderPdf(deps: Deps, siteId: string) {
 /** Alle Aushänge (Vorgaben + firmenweite Änderungen aus Einstellungen → Objektordner-Vorlagen → Aushänge). */
 export async function getPosters(sql: Sql): Promise<PosterDef[]> {
   return mergePosters((await getFolderDefaults(sql)).aushaenge);
+}
+
+/**
+ * Aushänge je Ordner-Art: Reinigung = alle eingeschalteten; Spülküche = Notfall und Hautschutzplan (aus den
+ * Einstellungen) und die Spülküchen-Aushänge.
+ */
+export async function sitePosters(sql: Sql, art: FolderArt): Promise<PosterDef[]> {
+  const all = (await getPosters(sql)).filter((p) => p.active);
+  if (art === 'reinigung') return all;
+  return [...all.filter((p) => p.key === 'notfall' || p.key === 'hautschutz'), ...SPUEL_POSTERS];
 }
 
 /** Aushänge speichern (nur die Aushang-Texte; übrige Angaben bleiben). */
@@ -1364,15 +1500,17 @@ async function drawSitePosters(d: FormDoc, f: FolderFacts, posters: PosterDef[],
  * Aushänge fürs Objekt als ein PDF (Ahmed 14.10.: „alle Aushänge in einen Button“): alle eingeschalteten, oder mit
  * `key` nur einer (auch ausgeschaltete – Vorschau in den Einstellungen).
  */
-export async function buildPostersPdf(deps: Deps, siteId: string, key?: string) {
+export async function buildPostersPdf(deps: Deps, siteId: string, key?: string, art?: FolderArt) {
   const { FormDoc } = await import('../pdf/form-doc.js');
   const f = await folderFacts(deps.sql, siteId);
-  const all = await getPosters(deps.sql);
-  const list = key ? all.filter((p) => p.key === key) : all.filter((p) => p.active);
+  const a = art ?? f.art;
+  const all = [...(await getPosters(deps.sql)), ...SPUEL_POSTERS];
+  const list = key ? all.filter((p) => p.key === key) : await sitePosters(deps.sql, a);
   if (!list.length)
     throw new BusinessError('Kein Aushang eingeschaltet (Einstellungen → Objektordner-Vorlagen)');
   const today = todayBerlin();
-  const title = list.length === 1 ? list[0]!.title : 'Aushänge Putzraum';
+  const title =
+    list.length === 1 ? list[0]!.title : a === 'spuelkueche' ? 'Aushänge Spülküche' : 'Aushänge Putzraum';
   const d = await FormDoc.create({
     title: `${title} – ${f.site.name}`,
     sideRef: `${title} · ${f.site.site_no}`,

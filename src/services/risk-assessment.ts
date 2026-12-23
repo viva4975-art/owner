@@ -9,11 +9,12 @@ import {
   type Risk,
   type SelectedModule,
   selectModules,
+  SPUEL_MODULE,
   splitMeasure,
 } from '../domain/safety/risk-assessment.js';
 import { FORM_X, type FormDoc } from '../pdf/form-doc.js';
 import { listSafetySheets } from './safety-sheets.js';
-import { type FolderFacts, folderFacts, folderValues } from './site-folder.js';
+import { type FolderArt, type FolderFacts, folderFacts, folderValues } from './site-folder.js';
 import type { Deps } from './workflow.js';
 
 export interface RiskFacts {
@@ -25,7 +26,7 @@ export interface RiskFacts {
   sheets: { product: string; manufacturer: string | null; issued_on: string | null }[];
 }
 
-export async function riskFacts(sql: Sql, siteId: string): Promise<RiskFacts> {
+export async function riskFacts(sql: Sql, siteId: string, art: FolderArt = 'reinigung'): Promise<RiskFacts> {
   const svc = await sql<{ type: string | null; title: string }[]>`
     select t.name as type, ss.description as title from app.site_services ss
       left join app.service_types t on t.id = ss.service_type_id
@@ -53,7 +54,7 @@ export async function riskFacts(sql: Sql, siteId: string): Promise<RiskFacts> {
   ).map((x) => x.t);
   const names = [...new Set(svc.flatMap((r) => [r.type ?? '', r.title]).filter(Boolean))];
   const types = [...new Set(svc.map((r) => r.type ?? r.title).filter(Boolean))];
-  const modules = selectModules({
+  const auto = selectModules({
     services: names,
     roomTypes: rooms.map((r) => r.name),
     siteName: s?.name ?? '',
@@ -61,6 +62,14 @@ export async function riskFacts(sql: Sql, siteId: string): Promise<RiskFacts> {
     garage: !!s?.garage,
     offHours: !!s?.off_hours,
   });
+  // Spülküche: nur der Spüldienst-Baustein (+ Alleinarbeit), keine Reinigungs-Bausteine
+  const modules: SelectedModule[] =
+    art === 'spuelkueche'
+      ? [
+          { module: SPUEL_MODULE, reason: 'Objektordner Spülküche' },
+          ...auto.filter((m) => m.module.key === 'alleinarbeit'),
+        ]
+      : auto;
   const sheets = (await listSafetySheets(sql)).map((x) => ({
     product: x.product,
     manufacturer: x.manufacturer,
@@ -224,7 +233,7 @@ export function drawRiskAssessment(d: FormDoc, f: FolderFacts, r: RiskFacts, tod
       { size: 8 },
     );
     d.muted(
-      'Betriebsanweisungen (§ 14 GefStoffV) und Sicherheitsdatenblätter liegen im Objektordner bzw. Putzraum aus. Ersatzprüfung: weniger gefährliche Produkte bevorzugen (§ 7 Abs. 3 GefStoffV).',
+      'Betriebsanweisungen (§ 14 GefStoffV) und Sicherheitsdatenblätter liegen im Objektordner aus. Ersatzprüfung: weniger gefährliche Produkte bevorzugen (§ 7 Abs. 3 GefStoffV).',
     );
   } else
     d.noteBox('Noch nicht hinterlegt', [
@@ -302,10 +311,10 @@ export function drawRiskAssessment(d: FormDoc, f: FolderFacts, r: RiskFacts, tod
 }
 
 /** Eigenständiges PDF der Gefährdungsbeurteilung (ohne Objektordner). */
-export async function buildRiskAssessmentPdf(deps: Deps, siteId: string) {
+export async function buildRiskAssessmentPdf(deps: Deps, siteId: string, art: FolderArt = 'reinigung') {
   const { FormDoc } = await import('../pdf/form-doc.js');
   const f = await folderFacts(deps.sql, siteId);
-  const r = await riskFacts(deps.sql, siteId);
+  const r = await riskFacts(deps.sql, siteId, art);
   const today = todayBerlin();
   const d = await FormDoc.create({
     landscape: true,

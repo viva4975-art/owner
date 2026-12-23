@@ -13,6 +13,9 @@ import {
   buildFolderPdf,
   buildPostersPdf,
   getPosters,
+  sitePosters,
+  saveFolderArt,
+  FOLDER_ART_LABEL,
   buildFolderZip,
   folderFacts,
   packageInfo,
@@ -28,6 +31,7 @@ import { zipHref } from './routes-files.js';
 import { Icon } from './icons.js';
 import { raw } from 'hono/html';
 import { pictoSvg } from '../pdf/pictos.js';
+import { SPUEL_POSTERS } from '../pdf/posters.js';
 import { anz, dateDe } from './layout.js';
 import { OfferTable } from './pages-offers.js';
 
@@ -61,19 +65,49 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
       const pkg = await packageInfo(sql);
       const asks = f.missing.filter((m) => m.key);
       const sdbCount = (await listSafetySheets(sql)).length;
-      const posters = (await getPosters(sql)).filter((p) => p.active);
+      const spuel = f.art === 'spuelkueche';
+      const posters = await sitePosters(sql, f.art);
       const canEditPosters = ['admin', 'buchhaltung', 'personal'].includes(c.get('user').role);
       const [{ workers } = { workers: 0 }] = await sql<{ workers: number }[]>`
         select count(distinct employee_id)::int as workers from app.shift_plans
          where site_id = ${s.id} and employee_id is not null and (valid_until is null or valid_until >= current_date)`;
       const links = f.missing.filter((m) => !m.key);
-      const risk = await riskFacts(sql, s.id);
+      const risk = await riskFacts(sql, s.id, f.art);
       return (
         <>
+          <form
+            method="post"
+            action={`/objekte/${s.id}/objektordner/art`}
+            class="card"
+            style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 14px"
+          >
+            <b>Art des Objektordners:</b>
+            <div class="bgroup" role="group" aria-label="Art des Objektordners">
+              {(['reinigung', 'spuelkueche'] as const).map((a) => (
+                <button
+                  type="submit"
+                  name="art"
+                  value={a}
+                  class={f.art === a ? 'on' : ''}
+                  aria-pressed={f.art === a ? 'true' : 'false'}
+                  data-noback
+                >
+                  {FOLDER_ART_LABEL[a]}
+                </button>
+              ))}
+            </div>
+            <span class="small mut">
+              {spuel
+                ? 'Spüldienst in der Mensa: Gefährdungsbeurteilung, Aushänge, Leistungsbeschreibung und Hygiene für die Spülküche.'
+                : 'Unterhaltsreinigung: Aushänge für den Putzraum, Raumbuch, Revierplan und die Vorlagen aus dem Paket.'}
+            </span>
+          </form>
           <div class="card">
             <div class="actions" style="margin-top:0;justify-content:space-between">
               <div>
-                <h3 style="margin:0">Objektordner für {s.name}</h3>
+                <h3 style="margin:0">
+                  {spuel ? 'Objektordner Spülküche' : 'Objektordner'} für {s.name}
+                </h3>
                 <div class="small mut">
                   Ein PDF zum Ausdrucken mit allen Unterlagen, Aushängen und der Anwesenheitsliste – fertig
                   ausgefüllt, Register-Nummern am Rand.
@@ -83,16 +117,18 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
                 <a class="btn" href={`/objekte/${s.id}/objektordner.pdf`} target="_blank">
                   <Icon name="download" /> Objektordner als PDF (zum Drucken)
                 </a>
-                <a class="btn sec sm" href={`/objekte/${s.id}/objektordner.zip`}>
-                  Word-Dateien (ZIP)
-                </a>
+                {!spuel && (
+                  <a class="btn sec sm" href={`/objekte/${s.id}/objektordner.zip`}>
+                    Word-Dateien (ZIP)
+                  </a>
+                )}
               </div>
             </div>
             {posters.length > 0 && (
               <details class="poster-box fold-sec">
                 <summary>
-                  <b>Aushänge für den Putzraum</b>{' '}
-                  <span class="small mut">({posters.length} Aushänge mit Skizzen)</span>
+                  <b>{spuel ? 'Aushänge für die Spülküche' : 'Aushänge für den Putzraum'}</b>{' '}
+                  <span class="small mut">({posters.length} Aushänge)</span>
                 </summary>
                 <div class="poster-head">
                   <div class="small mut">
@@ -133,7 +169,7 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
                       <Icon name="download" /> Sicherheitsdatenblätter ({sdbCount})
                     </a>
                   )}
-                  {canEditPosters && (
+                  {canEditPosters && !spuel && (
                     <a class="small" href="/einstellungen/objektordner/aushaenge" style="align-self:center">
                       Texte der Aushänge ändern
                     </a>
@@ -160,8 +196,10 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
               <div class="poster-head">
                 <div>
                   <div class="small mut">
-                    Automatisch aus den Leistungen des Objekts – steht als eigener Abschnitt im
-                    Objektordner-PDF. Beurteilte Tätigkeiten:{' '}
+                    {spuel
+                      ? 'Für den Spüldienst in der Spülküche – steht als eigener Abschnitt im Objektordner-PDF.'
+                      : 'Automatisch aus den Leistungen des Objekts – steht als eigener Abschnitt im Objektordner-PDF.'}{' '}
+                    Beurteilte Tätigkeiten:{' '}
                     {risk.modules.map((m) => `${m.module.title} (${m.reason})`).join(' · ')}. Neue
                     Leistungsart am Objekt = beim nächsten Erstellen automatisch dabei.
                   </div>
@@ -210,7 +248,7 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
               </summary>
               <AttendanceForm action={`/objekte/${s.id}/anwesenheit.pdf`} />
             </details>
-            {!pkg && (
+            {!pkg && !spuel && (
               <div class="flash warn" style="margin-bottom:0">
                 Das Vorlagenpaket (ZIP „Objektordner-Komplettpaket“) ist noch nicht hochgeladen – unter{' '}
                 <a href="/einstellungen/objektordner">Einstellungen → Objektordner-Vorlagen</a>. Bis dahin
@@ -323,6 +361,15 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
     return back(c, `/objekte/${id}/objektordner`, { ok: 'Angaben gespeichert.' });
   });
 
+  app.post(`/objekte/:id{${UUID}}/objektordner/art`, async (c) => {
+    const id = c.req.param('id');
+    assertSite(c, id);
+    const b = await c.req.parseBody();
+    const art = b.art === 'spuelkueche' ? 'spuelkueche' : 'reinigung';
+    await saveFolderArt(sql, id, art, c.get('actor'));
+    return back(c, `/objekte/${id}/objektordner`, { ok: `Objektordner: ${FOLDER_ART_LABEL[art]}.` });
+  });
+
   app.post(`/objekte/:id{${UUID}}/objektordner/besonderheiten`, async (c) => {
     const id = c.req.param('id');
     assertSite(c, id);
@@ -356,7 +403,8 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
     const id = c.req.param('id');
     assertSite(c, id);
     const key = c.req.param('file').replace(/\.pdf$/, '');
-    if (key !== 'alle' && !(await getPosters(sql)).some((p) => p.key === key)) return c.notFound();
+    if (key !== 'alle' && ![...(await getPosters(sql)), ...SPUEL_POSTERS].some((p) => p.key === key))
+      return c.notFound();
     if (key === 'alle' || key === 'notfall') await fillHospital(sql, id, c.get('actor'));
     const r = await buildPostersPdf(deps, id, key === 'alle' ? undefined : key);
     return c.body(r.pdf as Uint8Array<ArrayBuffer>, 200, {
@@ -382,7 +430,8 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
     const id = c.req.param('id');
     assertSite(c, id);
     await fillHospital(sql, id, c.get('actor'));
-    const r = await buildFolderPdf(deps, id);
+    const q = c.req.query('art');
+    const r = await buildFolderPdf(deps, id, q === 'spuelkueche' || q === 'reinigung' ? q : undefined);
     return c.body(r.pdf as Uint8Array<ArrayBuffer>, 200, {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(r.name)}`,
@@ -408,7 +457,9 @@ export function registerSiteExtraRoutes({ app, deps, shells, back }: Ctx) {
   app.get(`/objekte/:id{${UUID}}/gefaehrdungsbeurteilung.pdf`, async (c) => {
     const id = c.req.param('id');
     assertSite(c, id);
-    const r = await buildRiskAssessmentPdf(deps, id);
+    const q = c.req.query('art');
+    const art = q === 'spuelkueche' || q === 'reinigung' ? q : (await folderFacts(sql, id)).art;
+    const r = await buildRiskAssessmentPdf(deps, id, art);
     return c.body(r.pdf as Uint8Array<ArrayBuffer>, 200, {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(r.name)}`,

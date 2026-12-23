@@ -4,7 +4,7 @@ import { extractText, getDocumentProxy } from 'unpdf';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Sql } from '../db/client.js';
 import { DEMO } from './seed.js';
-import { buildFolderPdf, saveFolderInfo, savePackage } from './site-folder.js';
+import { buildFolderPdf, saveFolderArt, saveFolderInfo, savePackage } from './site-folder.js';
 import { dbAvailable, freshDatabase, testDeps } from './testing.js';
 import type { Deps } from './workflow.js';
 
@@ -111,6 +111,34 @@ describe.skipIf(!ok)('Objektordner als ein PDF', () => {
         const { writeFile } = await import('node:fs/promises');
         await writeFile(process.env.GBU_OUT, (await buildRiskAssessmentPdf(deps, DEMO.siteSchool)).pdf);
       }
+    },
+  );
+
+  it(
+    'Objektordner Spülküche: eigene Aushänge, Gefährdungsbeurteilung Spüldienst, kein Vorlagenpaket',
+    { timeout: 30_000 },
+    async () => {
+      await saveFolderArt(sql, DEMO.siteSchool, 'spuelkueche', 'test');
+      // Angaben bleiben beim Speichern erhalten, die Ordner-Art auch
+      await saveFolderInfo(sql, DEMO.siteSchool, { ansprechpartner: 'Küchenleitung Huber' }, 'test');
+      const r = await buildFolderPdf(deps, DEMO.siteSchool);
+      expect(r.name).toMatch(/^Objektordner_Spuelkueche_.*\.pdf$/);
+      const { text } = await extractText(await getDocumentProxy(r.pdf), { mergePages: false });
+      const all = text.join('\n');
+      expect(text[0]).toContain('SPÜLKÜCHE');
+      expect(text[1]).toContain('Aushänge in der Spülküche');
+      expect(all).toContain('Spülmaschine bedienen und pflegen');
+      expect(all).toContain('Leistungsbeschreibung Spüldienst');
+      expect(all).toContain('§ 43');
+      expect(all).toContain('Spüldienst in der Spülküche');
+      expect(all).not.toContain('Allgemeine Reinigungstätigkeiten');
+      expect(all).not.toContain('Reinigungswagen pflegen');
+      expect(all).not.toContain('Aus der Word-Quelle');
+      expect(all).toContain('Küchenleitung Huber');
+      // Reinigung bleibt auf Wunsch weiter wählbar
+      const rr = await buildFolderPdf(deps, DEMO.siteSchool, 'reinigung');
+      expect(rr.name).toMatch(/^Objektordner_[^S]/);
+      await saveFolderArt(sql, DEMO.siteSchool, 'reinigung', 'test');
     },
   );
 });

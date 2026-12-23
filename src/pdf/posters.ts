@@ -458,6 +458,166 @@ export const DEFAULT_POSTERS: PosterDef[] = [
   },
 ];
 
+/**
+ * Aushänge für die Spülküche (Objektordner „Spülküche“, Ahmed 23.12.2026). Feste Texte; Temperaturen und Dosierung
+ * bewusst ohne Zahlen – sie stehen an der Maschine bzw. in der Betriebsanleitung des Herstellers.
+ */
+const sp = (p: Omit<PosterDef, 'active' | 'builtin' | 'kind'>): PosterDef => ({
+  ...p,
+  kind: 'text',
+  active: true,
+  builtin: true,
+});
+export const SPUEL_POSTERS: PosterDef[] = [
+  sp({
+    key: 'spuel-ablauf',
+    title: 'Ablauf in der Spülküche',
+    icon: 'cup',
+    intro: 'Immer der Reihe nach – unrein und rein bleiben getrennt.',
+    steps: [
+      s(
+        'cart',
+        'Annehmen',
+        'Tabletts und Wagen an der Rückgabe annehmen, Wagen nicht in Laufwegen abstellen.',
+      ),
+      s(
+        'trash',
+        'Abräumen',
+        'Speisereste in die Speiserestetonne, Servietten und Verpackungen in den Restmüll.',
+      ),
+      s(
+        'mix',
+        'Sortieren',
+        'Teller, Schüsseln, Tassen, Gläser, Besteck und Tabletts getrennt in passende Körbe.',
+      ),
+      s(
+        'droplet',
+        'Vorspülen',
+        'Grobe Reste abbrausen, Besteck einweichen – eingetrocknete Reste nicht abkratzen.',
+      ),
+      s('washer', 'Spülen', 'Körbe in die Maschine bzw. aufs Band, nicht überladen, Gläser nach oben offen.'),
+      s('check', 'Kontrollieren', 'Sauber, trocken, ohne Flecken? Sonst noch einmal durchlaufen lassen.'),
+      s('hand', 'Einräumen', 'Erst Hände waschen, dann sauberes Geschirr trocken und geschützt einräumen.'),
+    ],
+    dos: ['Unrein- und Reinseite trennen', 'Bruch sofort in den Bruchbehälter'],
+    donts: ['Sauberes Geschirr mit schmutzigen Händen anfassen', 'Messer ins Spülbecken legen'],
+    note: 'Fragen zum Ablauf: Objektleitung {objektleitung} {objektleitung_tel}',
+  }),
+  sp({
+    key: 'spuel-maschine',
+    title: 'Spülmaschine bedienen und pflegen',
+    icon: 'washer',
+    intro: 'Werte für Temperatur und Dosierung stehen an der Maschine bzw. in der Betriebsanleitung.',
+    steps: [
+      s('filter', 'Vor dem Start', 'Siebe, Filter und Vorhänge einsetzen, Ablaufstopfen schließen.'),
+      s('power', 'Einschalten', 'Maschine einschalten, Tanks füllen und aufheizen lassen.'),
+      s(
+        'bottle',
+        'Reiniger prüfen',
+        'Füllstand Reiniger und Klarspüler prüfen – Wechsel nur mit Schutzbrille und Handschuhen.',
+      ),
+      s('thermo', 'Temperatur', 'Erst spülen, wenn die Temperaturanzeige die Sollwerte erreicht hat.'),
+      s(
+        'alert',
+        'Bei Störung',
+        'Not-Aus bzw. ausschalten, Objektleitung anrufen – nie in die laufende Maschine greifen.',
+      ),
+      s('power', 'Schichtende', 'Ausschalten, Tanks entleeren, Siebe, Filter und Vorhänge reinigen.'),
+      s('air', 'Trocknen', 'Innenraum auswischen, Türen bzw. Hauben offen lassen zum Trocknen.'),
+    ],
+    dos: ['Haube erst nach Programmende öffnen', 'Dampf kurz abziehen lassen'],
+    donts: ['Schutzeinrichtungen überbrücken', 'Reiniger von Hand in den Tank kippen'],
+    note: 'Reparaturen nur durch den Kundendienst des Kunden. Störungen der Objektleitung melden.',
+  }),
+  sp({
+    key: 'spuel-schwarz',
+    title: 'Schwarzgeschirr (Töpfe, Bleche, GN-Behälter)',
+    icon: 'bucket',
+    intro: 'Grobes zuerst entfernen, dann einweichen – spart Kraft und Reiniger.',
+    steps: [
+      s('trash', 'Entleeren', 'Reste vollständig ausleeren, Fett nicht in den Ablauf.'),
+      s('droplet', 'Einweichen', 'Angebranntes mit warmem Wasser einweichen lassen.'),
+      s('wipe', 'Vorreinigen', 'Mit Schaber oder Bürste lösen – keine Stahlwolle auf beschichteten Teilen.'),
+      s('washer', 'Spülen', 'In der Topfspülmaschine oder im Spülbecken mit Bürste spülen.'),
+      s('check', 'Trocknen', 'Kopfüber trocknen lassen, nur trocken stapeln und einräumen.'),
+    ],
+    dos: ['Schwere Töpfe zu zweit heben', 'Wasserdichte Schürze und lange Handschuhe tragen'],
+    donts: ['Heiße Töpfe ohne Handschuhe anfassen', 'Messer im Spülbecken liegen lassen'],
+    note: '',
+  }),
+  sp({
+    key: 'spuel-hygiene',
+    title: 'Hygiene in der Spülküche',
+    icon: 'wash',
+    intro: 'Wir arbeiten im Lebensmittelbereich – Sauberkeit schützt die Gäste.',
+    steps: [
+      s(
+        'wash',
+        'Hände waschen',
+        'Vor Arbeitsbeginn, nach Pausen, nach WC, vor dem Umgang mit sauberem Geschirr.',
+      ),
+      s('user', 'Saubere Kleidung', 'Saubere Arbeitskleidung, Haare zusammengebunden, Schmuck und Uhr ab.'),
+      s('mix', 'Trennen', 'Unrein (Annahme) und rein (Ausgabe) strikt trennen – keine Wege über Kreuz.'),
+      s(
+        'alert',
+        'Krank? Melden!',
+        'Bei Durchfall, Erbrechen, Fieber, eitrigen Wunden: nicht arbeiten, sofort der Objektleitung melden.',
+      ),
+      s('cross', 'Wunden', 'Kleine Wunden mit wasserdichtem Pflaster abdecken und Handschuhe tragen.'),
+      s('cup', 'Kein Essen', 'Essen, Trinken und Rauchen nur im Pausenbereich.'),
+    ],
+    dos: ['Belehrung nach § 43 IfSG mitbringen', 'Einmal im Jahr Hygieneschulung'],
+    donts: ['Krank zur Arbeit kommen', 'Handy auf der Reinseite benutzen'],
+    note: 'Tätigkeitsverbot nach § 42 Infektionsschutzgesetz bei ansteckenden Magen-Darm-Erkrankungen – im Zweifel Objektleitung fragen.',
+  }),
+  sp({
+    key: 'spuel-sicher',
+    title: 'Sicher arbeiten in der Spülküche',
+    icon: 'alert',
+    intro: 'Die häufigsten Unfälle: Ausrutschen, Verbrühen, Schneiden.',
+    steps: [
+      s('mop', 'Rutschgefahr', 'Nasses und Verschüttetes sofort aufnehmen, rutschhemmende Schuhe tragen.'),
+      s('thermo', 'Verbrühung', 'Heißes Wasser und Dampf: Haube langsam öffnen, Körbe abkühlen lassen.'),
+      s(
+        'x',
+        'Bruch',
+        'Bruch nie mit der Hand aus dem Wasser holen – Wasser ablassen, Schnittschutzhandschuhe.',
+      ),
+      s(
+        'bottle',
+        'Chemie',
+        'Nur über die Dosieranlage, nie mischen. Spritzer ins Auge: sofort lange mit Wasser spülen.',
+      ),
+      s('bag', 'Heben', 'Körbe nicht überladen, aus den Knien heben, Rollwagen benutzen.'),
+      s('power', 'Strom', 'Defekte Kabel und Stecker nicht benutzen, sofort melden.'),
+    ],
+    dos: ['Unfälle immer melden (Verbandbuch)', 'Not-Aus kennen'],
+    donts: ['Laufen auf nassem Boden', 'Mit nassen Händen an Stecker fassen'],
+    note: 'Notruf 112 · Giftnotruf München 089 19240',
+  }),
+  sp({
+    key: 'spuel-ende',
+    title: 'Spülküche am Schichtende',
+    icon: 'check',
+    intro: 'So übergeben wir die Spülküche sauber an den nächsten Tag.',
+    steps: [
+      s(
+        'washer',
+        'Maschine',
+        'Ausschalten, entleeren, Siebe/Filter/Vorhänge reinigen, offen trocknen lassen.',
+      ),
+      s('wipe', 'Flächen', 'Spültische, Abräumband, Regale und Wagen abwischen.'),
+      s('filter', 'Abläufe', 'Bodenabläufe und Rinnen von Resten befreien.'),
+      s('mop', 'Boden', 'Boden reinigen, von hinten zur Tür hin.'),
+      s('trash', 'Abfall', 'Speisereste und Müll zum Sammelplatz, Behälter reinigen. {abfall_platz}'),
+      s('check', 'Kontrolle', 'Alles aus, Wasser zu, Licht aus – Auffälligkeiten der Objektleitung melden.'),
+    ],
+    dos: ['Reiniger-Füllstand für morgen prüfen'],
+    donts: ['Nasse Tücher im Becken liegen lassen'],
+    note: '',
+  }),
+];
+
 /** Gespeicherte Änderungen über die Vorgaben legen (neue Standard-Aushänge erscheinen automatisch). */
 export function mergePosters(saved: Partial<PosterDef>[] | undefined): PosterDef[] {
   const byKey = new Map((saved ?? []).filter((p) => p.key).map((p) => [p.key!, p]));

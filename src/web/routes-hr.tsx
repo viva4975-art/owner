@@ -72,6 +72,15 @@ import {
   weatherCertDocx,
   weatherCertPdf,
 } from '../services/weather-cert.js';
+import {
+  FZ_ACTIVITIES,
+  FZ_BASIS,
+  FZ_COST,
+  type PoliceCertInput,
+  policeCertDocx,
+  policeCertPdf,
+  policeCertSites,
+} from '../services/police-cert.js';
 
 /** Personal wie Fortytools: Dokumente je Mitarbeiter, Vorlagen/Serienbrief, Lohnstufen, Einsatzkalender. */
 /** Kategorien zum Hochladen (ohne „Entwurf (aus Vorlage)“). */
@@ -391,6 +400,11 @@ export function registerHrRoutes(ctx: Ctx) {
                           label: 'Bestätigung Witterung',
                           href: `/personal/${e.id}/witterung`,
                           hint: 'kann wegen Witterung von … bis … nicht arbeiten · Wiederbeginn ab …',
+                        },
+                        {
+                          label: 'Erweitertes Führungszeugnis',
+                          href: `/personal/${e.id}/fuehrungszeugnis`,
+                          hint: 'Aufforderung zur Beantragung (§ 30a BZRG) · für Schule, Kita …',
                         },
                         {
                           label: 'Schulungsnachweis Objektleitung',
@@ -1200,6 +1214,151 @@ if(i===all.length-1)this.hidden=true;all[i].querySelector('select').focus();retu
       );
       return back(c, `/personal/${id}/dokumente`, { ok: `${name} unter Personalunterlagen abgelegt.` });
     }
+    return new Response(pdf, {
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `inline; filename="${name}"`,
+        'Cache-Control': 'private, no-store',
+      },
+    });
+  });
+  // Aufforderung erweitertes Führungszeugnis (§ 30a Abs. 2 BZRG; Ahmed 23.12.2026)
+  app.get(`/personal/:id{${UUID}}/fuehrungszeugnis`, (c) =>
+    shells.employee!(c, 'dokumente', async (head) => {
+      ccGuard(c);
+      const [e] = await sql<{ tags: string[] | null; birth: boolean }[]>`
+        select e.tags, p.birth_date is not null as birth
+          from app.employees e left join app.employee_private p on p.employee_id = e.id where e.id = ${head.id}`;
+      const sites = await policeCertSites(sql, head.id);
+      const today = todayBerlin();
+      const t = (e?.tags ?? []).join(' ').toLowerCase();
+      const sug = t.includes('vorarbeit')
+        ? 'Vorarbeiter'
+        : t.includes('objektleit')
+          ? 'Objektleiter'
+          : t.includes('hausmeister')
+            ? 'Hausmeister'
+            : t.includes('glas')
+              ? 'Glasreiniger'
+              : 'Reinigungskraft';
+      const firstSchool = sites.find((s) => s.school) ?? sites[0];
+      return (
+        <div class="card" style="max-width:900px">
+          <h3 style="margin-top:0">Aufforderung erweitertes Führungszeugnis</h3>
+          <p class="small mut" style="margin-top:-4px">
+            Schriftliche Bestätigung des Arbeitgebers (§ 30a Abs. 2 BZRG). Damit beantragt die Person das
+            erweiterte Führungszeugnis im Bürgerbüro oder online beim Bundesamt für Justiz. Ausdrucken,
+            stempeln, unterschreiben, mitgeben.
+          </p>
+          {!e?.birth && (
+            <div class="warn">
+              Geburtsdatum fehlt in den Stammdaten – bitte zuerst nachtragen (die Meldebehörde braucht es).
+            </div>
+          )}
+          <form method="post" action={`/personal/${head.id}/fuehrungszeugnis`} target="_blank">
+            <div class="grid">
+              <label for="fz-act">Tätigkeit</label>
+              <select id="fz-act" name="activity" data-reveal="#fz-act-other">
+                {FZ_ACTIVITIES.map((a) => (
+                  <option value={a} selected={a === sug}>
+                    {a}
+                  </option>
+                ))}
+                <option value="">andere …</option>
+              </select>
+              <span id="fz-act-other" hidden style="display:contents">
+                <label for="fz-act2">Tätigkeit (frei)</label>
+                <input id="fz-act2" name="activity_other" />
+              </span>
+              <label for="fz-place">Einsatzort / Objekt</label>
+              <input
+                id="fz-place"
+                name="place"
+                list="fz-sites"
+                value={firstSchool?.label ?? ''}
+                placeholder="z. B. Grundschule …, Adresse"
+              />
+              <datalist id="fz-sites">
+                {sites.map((s) => (
+                  <option value={s.label} />
+                ))}
+              </datalist>
+              <label for="fz-basis">Grund</label>
+              <select id="fz-basis" name="basis">
+                {FZ_BASIS.map(([v, l]) => (
+                  <option value={v}>{l}</option>
+                ))}
+              </select>
+              <label for="fz-client">Verlangt von (Auftraggeber)</label>
+              <input id="fz-client" name="client" placeholder="optional, z. B. Landeshauptstadt München" />
+              <label for="fz-due">Vorlegen bis</label>
+              <input id="fz-due" type="date" name="due" />
+              <label for="fz-cost">Gebühr</label>
+              <select id="fz-cost" name="cost">
+                {FZ_COST.map(([v, l]) => (
+                  <option value={v}>{l}</option>
+                ))}
+              </select>
+              <label for="fz-city">Ort</label>
+              <input id="fz-city" name="city" placeholder="leer = Firmensitz" />
+              <label for="fz-date">Ausgestellt am</label>
+              <input id="fz-date" type="date" name="date" value={today} />
+            </div>
+            <p class="small mut">
+              Datenschutz: Führungszeugnis nur einsehen, nicht kopieren oder ablegen – Datum der Einsicht und
+              „keine einschlägigen Einträge“ vermerken (vgl. § 72a Abs. 5 SGB VIII). Das Führungszeugnis
+              sollte bei Vorlage nicht älter als 3 Monate sein.
+            </p>
+            <div class="formfoot">
+              <button class="btn" name="aktion" value="pdf" data-noback disabled={!e?.birth}>
+                PDF erstellen
+              </button>
+              <button
+                class="btn sec"
+                name="aktion"
+                value="word"
+                formtarget="_self"
+                data-noback
+                disabled={!e?.birth}
+              >
+                Als Word herunterladen
+              </button>
+            </div>
+          </form>
+        </div>
+      );
+    }),
+  );
+
+  app.post(`/personal/:id{${UUID}}/fuehrungszeugnis`, async (c) => {
+    ccGuard(c);
+    const id = c.req.param('id');
+    const b = await c.req.parseBody({ all: true });
+    const input: PoliceCertInput = {
+      activity: str(b, 'activity') || str(b, 'activity_other') || '',
+      place: str(b, 'place') ?? '',
+      client: str(b, 'client') ?? '',
+      basis: str(b, 'basis') ?? 'c',
+      cost: str(b, 'cost') ?? '',
+      dueBy: str(b, 'due') ?? '',
+      city: str(b, 'city') ?? '',
+      date: str(b, 'date') ?? '',
+    };
+    const aktion = str(b, 'aktion');
+    await sql`insert into app.audit_log (actor, action, entity, entity_id, details)
+              values (${c.get('actor')}, 'police_cert_request', 'employee', ${id},
+                      ${sql.json({ basis: input.basis, aktion: aktion ?? 'pdf' })})`;
+    if (aktion === 'word') {
+      const { data, name } = await policeCertDocx(sql, id, input);
+      return new Response(data, {
+        headers: {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'Content-Disposition': `attachment; filename="${name}"`,
+          'Cache-Control': 'private, no-store',
+        },
+      });
+    }
+    const { pdf, name } = await policeCertPdf(sql, id, input);
     return new Response(pdf, {
       headers: {
         'Content-Type': 'application/pdf',

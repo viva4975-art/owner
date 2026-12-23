@@ -6981,3 +6981,12 @@ Testadresse.
   und Word-ZIP nicht im Spülküchen-Ordner. Spülküchen-Aushänge sind fest (in den Einstellungen nicht änderbar).
   **Ahmed: bei den 4 Mensen „Spülküche“ wählen, Spülmittel-Sicherheitsdatenblätter unter Einstellungen → Objektordner-Vorlagen
   hochladen; Texte einmal mit Fachkraft für Arbeitssicherheit abstimmen.** Test in `site-folder.db.test.ts`.
+- 2026-12-23: **Vorlage „Erweitertes Führungszeugnis“** (Ahmed, wie „Bestätigung Witterung“): Mitarbeiter → Dokumente →
+  „Erweitertes Führungszeugnis“ (`/personal/:id/fuehrungszeugnis`, Admin/Personal, `src/services/police-cert.ts`):
+  Aufforderung des Arbeitgebers nach § 30a Abs. 2 BZRG zur Vorlage bei Meldebehörde/Bundesamt für Justiz. Name,
+  Geburtsdatum/-ort, Anschrift, Personal-Nr. aus den Stammdaten (ohne Geburtsdatum gesperrt), Tätigkeit (Vorschlag aus
+  Tags), Einsatzort (vorbelegt mit dem ersten Schul-Objekt der Person, Auswahlliste ihrer Objekte), Grund § 30a Abs. 1
+  Nr. 2 Buchst. c (Schule/Kita, Kontakt zu Minderjährigen möglich) oder Buchst. a (§ 72a SGB VIII), optional
+  Auftraggeber, „vorlegen bis“, Gebühr erstatten. PDF oder Word; nichts wird abgelegt. Word-Teil gemeinsam mit der
+  Witterungs-Bestätigung in `src/services/simple-docx.ts`. **Datenschutz:** Führungszeugnis nur einsehen, Datum und
+  Ergebnis vermerken, nicht kopieren/ablegen.

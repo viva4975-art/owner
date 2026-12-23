@@ -6959,3 +6959,11 @@ Testadresse.
   unter Mein Konto → Darstellung = neuer Ton (alte gespeicherte Standardfarbe 811d40 wird als neuer Standard gelesen),
   „Bordeaux hell“ = bisheriges #7D1435. Unverändert: PDFs (Rechnungen, Briefe), Mails und Briefpapier-Bild – bereits
   archivierte Belege bleiben ohnehin gleich. Prospekt 2026 neu gebaut (24 Seiten, HTML → PDF, nur an Ahmed, nicht im Repo).
+- 2026-12-23: **Fahrzeugverkauf korrigieren: Angaben nach Storno vorbelegt** (Ahmed: Rechnung eines verkauften Autos auf
+  19 % inkl. korrigieren und Motorschaden dazuschreiben): Eine ausgestellte Verkaufsrechnung lässt sich nicht ändern –
+  Weg: am Fahrzeug „Verkauf stornieren“ (Stornorechnung mit eigener Nummer), dann „Fahrzeug verkaufen“. Das Formular ist
+  jetzt mit allen Angaben des zuletzt stornierten Verkaufs vorbelegt (Käufer, Datum, km, Unterlagen, Preis, Steuer,
+  Mängel, Zahlung …, Hinweis oben); man ändert nur Umsatzsteuer auf „19 %“ (Preis bleibt Endpreis inkl. USt) und trägt
+  unter „Bekannte Mängel / Schäden“ den Motorschaden ein. Neuer Verkauf = neue Nummer FV-JJJJ-NNN. **Rechtlich:** Der
+  Kaufvertrag ändert sich mit dem Mangel – vom Käufer neu unterschreiben lassen; Storno- und neue Rechnung beide dem
+  Käufer geben (bzw. bei Privatkäufer nur zur Info) und dem Steuerberater.

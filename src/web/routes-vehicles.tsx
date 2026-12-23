@@ -570,6 +570,39 @@ export function registerVehicleRoutes({ app, deps, page, back }: Ctx) {
     const today = todayBerlin();
     const formId = randomUUID();
     const [co] = await sql<{ eori_no: string | null }[]>`select eori_no from app.company where id = 1`;
+    // Nach einem Storno: Angaben des stornierten Verkaufs vorbelegen (Korrektur, z. B. andere Umsatzsteuer)
+    const prev = (await listVehicleSales(sql, id)).filter((s) => s.kind === 'verkauf').pop();
+    const pd = prev?.data;
+    const prefill = pd
+      ? {
+          buyer_type: pd.buyerType,
+          buyer_name: pd.buyerName,
+          buyer_address: pd.buyerAddress,
+          buyer_country: pd.buyerCountry,
+          buyer_vat_id: pd.buyerVatId ?? '',
+          buyer_id: pd.buyerId ?? '',
+          buyer_phone: pd.buyerPhone ?? '',
+          buyer_email: pd.buyerEmail ?? '',
+          sale_date: pd.saleDate,
+          handover_date: pd.handoverDate,
+          handover_time: pd.handoverTime ?? '',
+          mileage: pd.mileage,
+          keys: pd.keys,
+          docs: pd.docs,
+          accessories: pd.accessories ?? '',
+          registration: pd.registration,
+          reregister_days: pd.reregisterDays ?? '',
+          accident: pd.accidentFree,
+          damages: pd.damages ?? '',
+          defects: pd.defects ?? '',
+          warranty: pd.warranty,
+          price: pd.priceInput,
+          price_is: pd.priceIs,
+          tax_mode: pd.taxMode,
+          payment: pd.payment,
+          note: pd.note ?? '',
+        }
+      : null;
     const checklist = exportChecklist({
       buyerType: 'unternehmen',
       payment: 'bar',
@@ -597,6 +630,13 @@ export function registerVehicleRoutes({ app, deps, page, back }: Ctx) {
             [v.plate, `/fahrzeuge/${id}`],
           ]}
         />
+        {prev && (
+          <p class="notice warn" style="max-width:820px">
+            Angaben aus dem stornierten Verkauf {prev.sale_no} vom{' '}
+            {prev.sale_date.split('-').reverse().join('.')} sind übernommen – bitte prüfen und ändern (z. B.
+            Umsatzsteuer, Mängel). Der neue Verkauf bekommt eine neue Nummer.
+          </p>
+        )}
         <p class="mut" style="max-width:820px">
           Punkte ausfüllen → <b>PDF-Vorschau</b> prüfen → <b>Verkauf abschließen</b>. Es entsteht ein PDF mit
           Kaufvertrag (inkl. Übergabe) und Rechnung mit Nummer FV-JJJJ-NNN; es liegt danach unter Unterlagen →
@@ -934,7 +974,10 @@ export function registerVehicleRoutes({ app, deps, page, back }: Ctx) {
             __html: `(function(){var t=document.getElementById('bt'),w=document.getElementById('war');if(!t||!w)return;
 var m=document.getElementById('tm'),r=document.getElementById('reg'),c=document.getElementById('bc'),xd=document.getElementById('xd');
 if(m)m.addEventListener('change',function(){if(m.value!=='export')return;if(r){r.value='abgemeldet';r.dispatchEvent(new Event('change',{bubbles:true}));}
-if(xd&&!xd.value&&c&&c.value&&c.value.toUpperCase()!=='DE')xd.value=c.value.toUpperCase();});})();`,
+if(xd&&!xd.value&&c&&c.value&&c.value.toUpperCase()!=='DE')xd.value=c.value.toUpperCase();});})();
+(function(){var P=${JSON.stringify(prefill).replace(/</g, '\\u003c')};if(!P)return;var f=document.querySelector('form input[name=form_id]');f=f&&f.form;if(!f)return;
+Object.keys(P).forEach(function(k){var v=P[k];if(k==='docs'){f.querySelectorAll('input[name=docs]').forEach(function(x){x.checked=v.indexOf(x.value)>=0;});return;}
+var el=f.elements[k];if(!el||el.length>1&&!el.tagName)return;el.value=v==null?'':String(v);el.dispatchEvent(new Event('change',{bubbles:true}));});})();`,
           }}
         />
       </>,

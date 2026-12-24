@@ -86,3 +86,30 @@ describe('replaceOldAddress', () => {
     expect(text).toBe('Landsberger Str. 18 · 82205 Gilching · Tel. 08105 774383-0');
   });
 });
+
+describe('replaceOldAddress – andere Schreibweisen', () => {
+  const co = {
+    street: 'Landsberger Str. 18',
+    postalCode: '82205',
+    city: 'Gilching',
+    phone: '+49 8105 774383-0',
+  };
+  const text = (x: string) => [...x.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('');
+  it('Telefon mit Schrägstrich/Leerzeichen, Straße ausgeschrieben, Wort über Läufe geteilt', async () => {
+    const { replaceOldAddress } = await import('./word-templates.js');
+    const xml =
+      '<w:p><w:r><w:t>WÜRM</w:t></w:r><w:r><w:t>TALSTRASSE 10, 8137</w:t></w:r><w:r><w:t>5 München</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:t>Telefon: 089/638 554-96, Telefax: +49 (0)89 99 75 30 96</w:t></w:r></w:p>';
+    expect(text(replaceOldAddress(xml, co))).toBe(
+      'Landsberger Str. 18, 82205 GilchingTelefon: 08105 774383-0',
+    );
+  });
+  it('„München, den …“ wird Ort der Firma, Amtsgericht München bleibt', async () => {
+    const { replaceOldPlace } = await import('./word-templates.js');
+    const xml =
+      '<w:p><w:r><w:t>München, den 24.12.2026</w:t></w:r></w:p><w:p><w:r><w:t>Amtsgericht München, HRB 262567</w:t></w:r></w:p>';
+    expect(text(replaceOldPlace(xml, 'Gilching'))).toBe(
+      'Gilching, den 24.12.2026Amtsgericht München, HRB 262567',
+    );
+  });
+});

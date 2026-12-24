@@ -6998,3 +6998,11 @@ Testadresse.
   wie bisher an den Monat gebunden. **Vorschuss:** Übersicht NU-Abrechnung zeigt unter „abgerechnet“ „abzgl. Vorschuss …“,
   die Abrechnungsseite des NU je Rechnung den verrechneten Vorschuss (`Statement.advanceOffset`). Test
   `nu-statement-once.db.test.ts`.
+- 2026-12-24: **Alte Anschrift in Word-Vorlagen (Kündigung fristgerecht u. a.)** (Ahmed: „hat noch alte Angaben“): Die
+  Ersetzung beim Erzeugen griff nicht, wenn Word die Wörter auf mehrere Läufe verteilt („Würm“ | „talstr. 10“) – die
+  Vorprüfung lief auf dem rohen XML. Jetzt auf dem reinen Text; außerdem erkannt: Großschreibung, „Würmtalstraße“,
+  „D-81375 München(-Sendling)“, Telefon/Fax in jeder Schreibweise (089/638 554-96, +49 (0)89 63 85 54 96, „Telefax“).
+  Neu: festes „München, den …“ (bzw. „München, 24.12.2026“) wird Ort laut Firmendaten (Gilching); „Amtsgericht München“,
+  Sitz der Gesellschaft bleiben. Gilt für alle Word-Vorlagen (PDF und Word) und das Objektordner-Paket, ohne neues
+  Hochladen (`replaceOldAddress`/`replaceOldPlace` in `word-templates.ts`). Bleibt danach noch etwas Altes stehen
+  (z. B. als Bild im Briefkopf), Vorlage an Claude schicken.

@@ -234,19 +234,34 @@ export function replaceOldAddress(
   xml: string,
   co: { street: string; postalCode: string; city: string; phone: string },
 ): string {
-  if (!/W(ü|ue)rmtal|81375|63\s*85\s*54\s*96|99\s*75\s*30\s*96/.test(xml)) return xml;
-  let x = replaceInParas(xml, /W(?:ü|ue)rmtal(?:stra(?:ß|ss)e|str\.?)\s*10/g, () => co.street);
-  x = replaceInParas(x, /81375\s+M(?:ü|ue)nchen/g, () => `${co.postalCode} ${co.city}`);
+  // Ziffern mit beliebigen Trennzeichen (089/638 554-96, +49 (0)89 63 85 54 96 …)
+  const digits = (d: string) => d.split('').join('[\\s./-]*');
+  const area = '(?:\\+\\s*49[\\s/()-]*(?:0[\\s)/-]*)?|0)[\\s/()-]*' + digits('89') + '[\\s/)-]*';
+  const tel = area + digits('63855496');
+  const fax = area + digits('99753096');
+  // Prüfung auf den reinen Text: Word teilt Wörter oft auf mehrere Läufe („Würm“ | „talstr. 10“)
+  const plain = xml.replace(/<[^>]+>/g, '');
+  if (
+    !new RegExp(`W(ü|ue|u)rmtal|8\\s*1\\s*3\\s*7\\s*5|${digits('63855496')}|${digits('99753096')}`, 'i').test(
+      plain,
+    )
+  )
+    return xml;
+  let x = replaceInParas(xml, /W(?:ü|ue|u)rmtal[\s-]*(?:stra(?:ß|ss)e|str\.?)\s*10\b/gi, () => co.street);
   x = replaceInParas(
     x,
-    /\s*(?:[·|,;]\s*)?Fax\.?:?\s*(?:\+49\s*\(?0?\)?\s*89|089)[\s/-]*99\s*75\s*30\s*96/gi,
-    () => '',
+    /(?:D[\s-]*)?81375[\s,]*M(?:ü|ue|u)nchen(?:[\s-]+Sendling)?/gi,
+    () => `${co.postalCode} ${co.city}`,
   );
-  if (co.phone)
-    x = replaceInParas(x, /(?:\+49\s*\(?0?\)?\s*89|089)[\s/-]*63\s*85\s*54\s*96/g, () =>
-      nationalPhone(co.phone),
-    );
+  x = replaceInParas(x, new RegExp(`\\s*(?:[·|,;]\\s*)?(?:Tele)?fax\\.?\\s*:?\\s*${fax}`, 'gi'), () => '');
+  if (co.phone) x = replaceInParas(x, new RegExp(tel, 'g'), () => nationalPhone(co.phone));
   return x;
+}
+
+/** „München, den …“ / „München, im …“ als fester Text → Ort laut Firmendaten (Büro jetzt Gilching, Ahmed 24.12.). */
+export function replaceOldPlace(xml: string, city: string): string {
+  if (!city || /^m(ü|ue)nchen$/i.test(city.trim())) return xml;
+  return replaceInParas(xml, /M(?:ü|ue)nchen(?=,\s*(?:den|am|im)\b|,\s*\d)/g, () => city);
 }
 
 const PART = /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
@@ -301,6 +316,7 @@ export function fillDocx(
         city: value('Firma.Ort') ?? '',
         phone: value('Firma.Telefon') ?? '',
       });
+    xml = replaceOldPlace(xml, value('Firma.Ort') ?? '');
     files[name] = strToU8(fillXml(xml, value, missing));
   }
   return { data: zipSync(files, { level: 6 }), missing: [...missing] };

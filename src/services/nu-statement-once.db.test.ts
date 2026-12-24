@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Sql } from '../db/client.js';
-import type { Cents } from '../domain/money.js';
+import type { Cents } from '../domain/money/money.js';
 import { offsetAdvance, saveAdvance } from './advances.js';
 import { saveSupplier } from './inventory.js';
 import { nuStatement } from './nu-statement.js';

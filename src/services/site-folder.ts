@@ -17,7 +17,7 @@ import { renderAttendancePdf } from '../pdf/attendance.js';
 import { renderTablePdf } from '../pdf/table.js';
 import { BusinessError } from './errors.js';
 import { filePath, listFiles } from './uploads.js';
-import { freezeDateFields, nationalPhone, replaceOldAddress } from './word-templates.js';
+import { freezeDateFields, nationalPhone, replaceOldAddress, replaceOldPlace } from './word-templates.js';
 import { listSafetySheets, safeName } from './safety-sheets.js';
 import type { Deps } from './workflow.js';
 import type { FormDoc } from '../pdf/form-doc.js';
@@ -667,7 +667,8 @@ export function prepareFolderXml(xml: string, values: Record<string, string>, f:
         phone: f.office.phone,
       })
     : xml;
-  const filled = fillFolderXml(fillDosageTable(base, f.defaults.dosierung ?? []), values).xml;
+  const placed = f.office ? replaceOldPlace(base, f.office.city) : base;
+  const filled = fillFolderXml(fillDosageTable(placed, f.defaults.dosierung ?? []), values).xml;
   return cleanFolderXml(freezeDateFields(filled, formatDateDe(todayBerlin())));
 }
 

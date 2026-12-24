@@ -1423,7 +1423,7 @@ export const CLIENT_JS = String.raw`
     if (!tables.length) return;
     function topOffset() {
       var off = 0;
-      document.querySelectorAll('.top, nav.menu, .menu-top .appside, .apphead, .ls-tabs-sticky').forEach(function (el) {
+      document.querySelectorAll('.top, .apphead, .ls-tabs-sticky').forEach(function (el) {
         var cs = getComputedStyle(el);
         if (cs.position !== 'sticky' && cs.position !== 'fixed') return;
         var r = el.getBoundingClientRect();

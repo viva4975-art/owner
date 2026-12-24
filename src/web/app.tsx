@@ -116,9 +116,6 @@ export type AppEnv = {
     actor: string;
     user: User;
     sites: string[] | null;
-    menuTop?: boolean;
-    uiNew?: boolean;
-    oldMenu?: boolean;
     /** gewählte Niederlassung (null = alle); nur Büro-Rollen, Objektleitung immer null */
     branch?: string | null;
     /** Kunden/Objekte/Mitarbeitende der gewählten Niederlassung (null = alle) */
@@ -425,17 +422,9 @@ export function createApp(deps: Deps) {
     c.set('user', user);
     c.set('actor', user.login);
     const [[pref], sites] = await Promise.all([
-      sql<
-        { menu_pos: string | null; ui: string | null; menu_style: string | null; branch_id: string | null }[]
-      >`select menu_pos, ui, menu_style, branch_id from app.user_prefs where user_id = ${user.id}`,
+      sql<{ branch_id: string | null }[]>`select branch_id from app.user_prefs where user_id = ${user.id}`,
       managedSites(sql, user),
     ]);
-    // Menü oben ist Standard (Ahmed 12.10.), „links“ nur, wenn im Konto so gewählt
-    c.set('menuTop', pref?.menu_pos !== 'links');
-    // Neue Oberfläche ist Standard (Ahmed 13.11.), „bisherige“ unter Mein Konto → Darstellung
-    c.set('uiNew', pref?.ui !== 'alt');
-    // Menü nach Aufgaben ist Standard (Ahmed 02.12.), das bisherige bleibt wählbar
-    c.set('oldMenu', pref?.menu_style === 'bisher');
     c.set('sites', sites);
     c.set('branch', canSwitchBranch(user.role) ? (pref?.branch_id ?? null) : null);
     c.set('scope', await branchScope(deps.sql, c.get('branch') ?? null));
@@ -540,8 +529,7 @@ export function createApp(deps: Deps) {
     const u = c.get('user') as User | undefined;
     // Zahl am Menüpunkt „Eingang“ (nur neue Oberfläche, am PC)
     const branches = u && canSwitchBranch(u.role) ? await listBranches(deps.sql).catch(() => []) : [];
-    const inbox =
-      u && c.get('uiNew') && !inAppFrame(c) ? await inboxCount(deps, c).catch(() => 0) : undefined;
+    const inbox = u && !inAppFrame(c) ? await inboxCount(deps, c).catch(() => 0) : undefined;
     // „Meine Zeiten“ nur bei Konten mit verknüpftem Mitarbeiter (Rundgang 13.12.: sonst Sackgasse)
     const ownTime = u ? !!(await linkedEmployee(deps.sql, u.id).catch(() => null)) : false;
     return c.html(
@@ -555,10 +543,7 @@ export function createApp(deps: Deps) {
             app={inAppFrame(c)}
             noTabs={/^\/(qualitaet|qm\/audit|arbeitsscheine)(\/|$)/.test(c.req.path)}
             path={c.req.path}
-            menuTop={c.get('menuTop') ?? false}
             ownTime={ownTime}
-            uiNew={c.get('uiNew') ?? false}
-            oldMenu={c.get('oldMenu') ?? false}
             {...(inbox !== undefined ? { inbox } : {})}
             {...(branches.length > 1
               ? {
@@ -860,12 +845,11 @@ export function createApp(deps: Deps) {
 
   app.get('/health', (c) => c.text('ok'));
   app.get('/health/version', (c) => c.text(appVersion()));
-  // Gestaltung „Glas“ ist Standard (Ahmed 07.11.); /design/standard schaltet für diesen Browser zurück
+  // früherer Umschalter Glas/Standard (24.12. entfernt): Cookie löschen, nur noch eine Gestaltung
   app.get('/design/:art{glas|standard}', (c) => {
-    const glas = c.req.param('art') === 'glas';
     const back = c.req.query('zurueck') ?? '/';
     const to = back.startsWith('/') && !back.startsWith('//') ? back : '/';
-    c.header('Set-Cookie', `vd_design=${glas ? 'glas' : 'standard'}; Path=/; Max-Age=31536000; SameSite=Lax`);
+    c.header('Set-Cookie', 'vd_design=; Path=/; Max-Age=0; SameSite=Lax');
     return c.redirect(to);
   });
   // Für den externen Wächter (UptimeRobot o. ä.): 200 „ok“ nur, wenn alle Störungs-Prüfungen bestehen; sonst 503 mit

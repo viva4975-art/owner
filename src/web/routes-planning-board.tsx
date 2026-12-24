@@ -269,10 +269,9 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
         (selected.size ? selected.has(e.id) : busy.has(e.id) || q.alle === '1'),
     );
     const compact = view === 'monat';
-    // Neue Oberfläche: Soll/Ist je Person und Warnungen im Plan (Ahmed 13.11., Vorbild Blink)
-    const nui = !!c.get('uiNew');
+    // Soll/Ist je Person und Warnungen im Plan (Ahmed 13.11., Vorbild Blink)
     const permitWarn = new Map<string, string>();
-    if (nui && visible.length) {
+    if (visible.length) {
       const rows = await sql<{ id: string; nationality: string | null; until: string | null }[]>`
         select e.id, p.nationality, least(p.residence_permit_until, p.work_permit_until)::text as until
           from app.employees e left join app.employee_private p on p.employee_id = e.id
@@ -520,38 +519,32 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
                           <a href={`/personal/${e.id}/kalender`}>
                             {e.last_name}, {e.first_name}
                           </a>
-                          {nui ? (
-                            (() => {
-                              const soll = sollMin(e);
-                              const tone = !soll
-                                ? ''
-                                : total < soll * 0.9
-                                  ? 'lo'
-                                  : total > soll * 1.1
-                                    ? 'hi'
-                                    : 'ok';
-                              return (
-                                <>
-                                  <span class={`pb-soll ${tone}`}>
-                                    <b>{hm(total)}</b>
-                                    {soll ? ` / ${hm(soll)} Std.` : ' Std.'}
+                          {(() => {
+                            const soll = sollMin(e);
+                            const tone = !soll
+                              ? ''
+                              : total < soll * 0.9
+                                ? 'lo'
+                                : total > soll * 1.1
+                                  ? 'hi'
+                                  : 'ok';
+                            return (
+                              <>
+                                <span class={`pb-soll ${tone}`}>
+                                  <b>{hm(total)}</b>
+                                  {soll ? ` / ${hm(soll)} Std.` : ' Std.'}
+                                </span>
+                                {soll > 0 && (
+                                  <span class={`pb-sbar ${tone}`}>
+                                    <i style={`width:${Math.min(100, Math.round((total / soll) * 100))}%`} />
                                   </span>
-                                  {soll > 0 && (
-                                    <span class={`pb-sbar ${tone}`}>
-                                      <i
-                                        style={`width:${Math.min(100, Math.round((total / soll) * 100))}%`}
-                                      />
-                                    </span>
-                                  )}
-                                  {permitWarn.get(e.id) && (
-                                    <span class="pb-warn">⚠ {permitWarn.get(e.id)}</span>
-                                  )}
-                                </>
-                              );
-                            })()
-                          ) : (
-                            <span class="small mut">{total ? `${hm(total)} Std.` : e.personnel_no}</span>
-                          )}
+                                )}
+                                {permitWarn.get(e.id) && (
+                                  <span class="pb-warn">⚠ {permitWarn.get(e.id)}</span>
+                                )}
+                              </>
+                            );
+                          })()}
                         </div>
                         {days.map((d) => {
                           const abs = absences.find(

@@ -301,7 +301,7 @@ export function registerModuleRoutes(ctx: Ctx) {
       geplant: ['', 'geplant'],
       erledigt: ['ok', 'erledigt'],
     };
-    const olInbox = c.get('uiNew') ? await inboxItems(deps, c) : null;
+    const olInbox = await inboxItems(deps, c);
     return page(
       c,
       'Übersicht',
@@ -700,9 +700,9 @@ export function registerModuleRoutes(ctx: Ctx) {
         ] as HeroTile[]
       ).filter((t) => canOpen(role, t.href!));
     }
-    // Neue Oberfläche: Cockpit-Zeile (Eingang, Personal, Objekte)
+    // Cockpit-Zeile (Eingang, Personal, Objekte)
     let cockpit: Child | undefined;
-    if (c.get('uiNew')) {
+    {
       const inbox = await inboxItems(deps, c);
       const nowAbs = absent.filter((a) => a.start_date <= today);
       const personal =
@@ -1799,26 +1799,22 @@ export function registerModuleRoutes(ctx: Ctx) {
         active={active}
         notes={cnt!.notes}
         tasks={cnt!.tasks}
-        nui={!!c.get('uiNew')}
+        nui={true}
         head={
           <>
             <StagePill stage={stage} />
-            {c.get('uiNew') && (
-              <div class="emp-head-r">
-                <EmployeeActions
-                  id={id}
-                  canHr={canHr}
-                  exitDate={data.employee.exit_date ?? null}
-                  notStarted={
-                    canHr &&
-                    !data.employee.exit_date &&
-                    data.employee.entry_date >= addDays(todayBerlin(), -60)
-                      ? `${data.employee.first_name} ${data.employee.last_name}`
-                      : undefined
-                  }
-                />
-              </div>
-            )}
+            <div class="emp-head-r">
+              <EmployeeActions
+                id={id}
+                canHr={canHr}
+                exitDate={data.employee.exit_date ?? null}
+                notStarted={
+                  canHr && !data.employee.exit_date && data.employee.entry_date >= addDays(todayBerlin(), -60)
+                    ? `${data.employee.first_name} ${data.employee.last_name}`
+                    : undefined
+                }
+              />
+            </div>
           </>
         }
       >
@@ -1953,15 +1949,14 @@ export function registerModuleRoutes(ctx: Ctx) {
           parts.push(
             <ChecklistCard id={e.id} phase="aus" items={await checklist(sql, e.id, 'aus')} canEdit />,
           );
-        if (c.get('uiNew'))
-          parts.push(
-            <QualificationCard
-              id={e.id}
-              rows={await listQualifications(sql, e.id)}
-              today={todayBerlin()}
-              suggestions={QUALIFICATION_SUGGESTIONS}
-            />,
-          );
+        parts.push(
+          <QualificationCard
+            id={e.id}
+            rows={await listQualifications(sql, e.id)}
+            today={todayBerlin()}
+            suggestions={QUALIFICATION_SUGGESTIONS}
+          />,
+        );
         checklists = <>{parts}</>;
       }
       const beschaeftigung = (

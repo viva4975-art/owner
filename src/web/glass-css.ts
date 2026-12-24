@@ -1,5 +1,5 @@
-// Gestaltung „Glas“ (Ahmed 07.11.: „Liquid Glass wie beim iPhone“). Seit 07.11. Standard für alle; aus nur mit
-// Cookie vd_design=standard (Mein Konto → Darstellung). Klasse `glas` am <html>. Wirkt am PC (Layout), im App-Rahmen, in /m und /qm.
+// Gestaltung „Glas“ (Ahmed 07.11.: „Liquid Glass wie beim iPhone“), seit 24.12. die einzige Gestaltung (Umschalter
+// Glas/Standard entfernt). Klasse `glas` am <html>. Wirkt am PC (Layout), im App-Rahmen, in /m und /qm.
 // Alles ist auf `html.glas` beschränkt – ohne die Klasse ändert sich nichts.
 
 /** Farbe (Hex ohne #) und Durchsichtigkeit (0 = ganz klar … 100 = milchig) je Browser, Cookie vd_glas="c=7d1435&t=60". */
@@ -20,7 +20,7 @@ export const GLASS_PRESETS = [
 export const GLASS_APPLY_JS = `function vdGlasApply(c,t){var r=document.documentElement.style;t=Math.max(0,Math.min(100,+t||0))/100;if(/^[0-9a-f]{6}$/i.test(c))r.setProperty('--g-acc','#'+c);r.setProperty('--g-a1',(.32+.66*t).toFixed(3));r.setProperty('--g-a2',(.1+.6*t).toFixed(3));r.setProperty('--g-bl',Math.round(14+16*t)+'px')}`;
 
 /** Setzt Klasse und Werte vor dem ersten Zeichnen (kein Aufblitzen der alten Gestaltung). */
-export const GLASS_HEAD_JS = `(function(){try{var k=document.cookie;if(/(?:^|; )vd_design=standard(?:;|$)/.test(k))return;document.documentElement.classList.add('glas');var de=document.documentElement,sc=function(){de.classList.toggle('scrolled',(window.scrollY||0)>6)};addEventListener('scroll',sc,{passive:true});sc();var m=/(?:^|; )vd_glas=([^;]*)/.exec(k);var q=m?decodeURIComponent(m[1]):'',c=/c=([0-9a-fA-F]{6})/.exec(q),t=/t=(\\d{1,3})/.exec(q);${GLASS_APPLY_JS};vdGlasApply(c&&!/^811d40$/i.test(c[1])?c[1]:'${GLASS_DEFAULT.color}',t?t[1]:${GLASS_DEFAULT.tint})}catch(e){}})();`;
+export const GLASS_HEAD_JS = `(function(){try{var k=document.cookie;document.documentElement.classList.add('glas');var de=document.documentElement,sc=function(){de.classList.toggle('scrolled',(window.scrollY||0)>6)};addEventListener('scroll',sc,{passive:true});sc();var m=/(?:^|; )vd_glas=([^;]*)/.exec(k);var q=m?decodeURIComponent(m[1]):'',c=/c=([0-9a-fA-F]{6})/.exec(q),t=/t=(\\d{1,3})/.exec(q);${GLASS_APPLY_JS};vdGlasApply(c&&!/^811d40$/i.test(c[1])?c[1]:'${GLASS_DEFAULT.color}',t?t[1]:${GLASS_DEFAULT.tint})}catch(e){}})();`;
 
 export const GLASS_CSS = `
 /* Fassung 2 (Ahmed 07.11.: „wie auf Apple“): hell und klar wie iOS/macOS 26 – Systemschrift, neutrales Glas mit
@@ -30,7 +30,7 @@ html.glas body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pr
 html.glas h1,html.glas h2,html.glas h3{letter-spacing:-.022em}
 html.glas .faint{color:#86868b!important}html.glas .mut,html.glas .muted{color:#6e6e73}
 /* Logo ohne weißen Kasten (transparent), wie in den Apps */
-html.glas .top .logo img,html.glas .top-logo img{content:url(/static/logo-transparent.png)}
+html.glas .top .logo img{content:url(/static/logo-transparent.png)}
 /* Hintergrund: hell, wie ein iOS-Hintergrundbild mit sanften Farben */
 html.glas body,html.glas body.shell,html.glas body.appmode,html.glas body.mshell,html.glas body.bare{background-color:#f6f4f6!important;background-image:radial-gradient(1100px 700px at 0% 0%,color-mix(in srgb,var(--g-acc) 15%,rgba(255,255,255,.5)),transparent 60%),radial-gradient(900px 700px at 100% 0%,color-mix(in srgb,var(--g-acc) 6%,rgba(240,238,246,.6)),transparent 60%),radial-gradient(1000px 800px at 85% 100%,color-mix(in srgb,var(--g-acc) 8%,rgba(255,255,255,.6)),transparent 60%),radial-gradient(800px 700px at 0% 100%,color-mix(in srgb,var(--g-acc) 5%,rgba(244,242,246,.6)),transparent 60%)!important;background-attachment:fixed!important}
 html.glas .shell .mainc,html.glas main{background:transparent!important}
@@ -38,31 +38,14 @@ html.glas .shell .mainc,html.glas main{background:transparent!important}
 html.glas .card,html.glas .panel,html.glas .kpi,html.glas .bs-kpi,html.glas .tile,html.glas .flash,html.glas details.box,html.glas dialog,html.glas .vw-grid a,html.glas .vw-stats .vs,html.glas body.mshell .shift,html.glas .qm-audit{background:var(--g-fill)!important;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);border:0!important;box-shadow:var(--g-rim),var(--g-ring),var(--g-drop)!important;border-radius:26px!important}
 html.glas .vw-grid .vi{background:color-mix(in srgb,var(--g-acc) 10%,transparent)!important}
 html.glas .card .card,html.glas .panel .card,html.glas .card .kpi{background:rgba(255,255,255,.45)!important;box-shadow:var(--g-rim),var(--g-ring)!important;border-radius:18px!important}
-html.glas .drop,html.glas .cbx-pop,html.glas .menu-top .appside nav.menu .sub{background:rgba(250,250,252,.78)!important;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);border:0!important;border-radius:18px!important;box-shadow:var(--g-rim),var(--g-ring),0 18px 48px -12px rgba(0,0,0,.25)!important;padding:6px!important}
-html.glas .menu-top .appside nav.menu .sub a{border-radius:10px;color:#1d1d1f}
-html.glas .menu-top .appside nav.menu .sub a:hover,html.glas .menu-top .appside nav.menu .sub a.on{background:color-mix(in srgb,var(--g-acc) 10%,transparent)!important;color:var(--g-acc)!important;box-shadow:none!important}
+html.glas .drop,html.glas .cbx-pop{background:rgba(250,250,252,.78)!important;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);border:0!important;border-radius:18px!important;box-shadow:var(--g-rim),var(--g-ring),0 18px 48px -12px rgba(0,0,0,.25)!important;padding:6px!important}
 /* Kopfzeile: ohne Fläche, nur Glas beim Scrollen darunter */
-html.glas .shell .top,html.glas .menu-top .top{position:sticky;top:0;z-index:61;background:rgba(246,247,250,.55)!important;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);border-bottom:0!important;box-shadow:0 .5px 0 rgba(0,0,0,.08)!important}
+html.glas .shell .top{position:sticky;top:0;z-index:61;background:rgba(246,247,250,.55)!important;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);border-bottom:0!important;box-shadow:0 .5px 0 rgba(0,0,0,.08)!important}
 html.glas .search{background:rgba(118,118,128,.12)!important;border:0!important;border-radius:999px!important;box-shadow:none!important}
 html.glas .search input{background:transparent!important;border:0!important;box-shadow:none!important}
 html.glas .search kbd{background:rgba(255,255,255,.7);border:0;box-shadow:var(--g-ring)}
 /* Menü oben: helle Glas-Kapsel, aktiver Punkt als Bordeaux-getönte Pille */
-@media (min-width:1025px){
-html.glas .menu-top .appside{top:72px!important;margin:10px auto 0;width:max-content!important;max-width:calc(100% - 32px);border-radius:999px;padding:5px!important;background:var(--g-fill)!important;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);border:0;box-shadow:var(--g-rim),var(--g-ring),var(--g-drop)!important;--side-ink:#1d1d1f;--side-mut:#6e6e73;--side-2:rgba(0,0,0,.05)}
-html.glas .menu-top .appside nav.menu{padding:0!important;gap:0;flex-wrap:nowrap!important}
-html.glas .menu-top .appside nav.menu a.item,html.glas .menu-top .appside nav.menu .grp>summary{min-height:38px!important;border-radius:999px!important;color:#1d1d1f!important;padding:0 9px!important;font-size:13px!important;box-shadow:none!important}
-html.glas .menu-top .appside nav.menu a.item:hover,html.glas .menu-top .appside nav.menu .grp>summary:hover{background:rgba(0,0,0,.05)!important}
-html.glas .menu-top .appside nav.menu a.item.on,html.glas .menu-top .appside nav.menu .grp.on>summary{background:var(--g-tint)!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 12px -4px color-mix(in srgb,var(--g-acc) 55%,transparent)!important}
-html.glas .menu-top .appside .ic{color:inherit!important}
-}
 /* Handy/Tablet: Menü als Glas-Schublade (nicht als Kapsel – Ahmed 07.11., Bild „Menü als Riesen-Pille“) */
-@media (max-width:1024px){html.glas body.menu-top .appside{background:rgba(250,250,252,.82)!important;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);border-radius:0 24px 24px 0!important;border:0!important;box-shadow:var(--g-rim),0 24px 60px -12px rgba(0,0,0,.35)!important;--side-ink:#1d1d1f;--side-mut:#6e6e73;--side-2:rgba(0,0,0,.05)}
-html.glas body.menu-top .appside nav.menu a.item,html.glas body.menu-top .appside nav.menu .grp>summary{border-radius:14px!important;color:#1d1d1f!important}
-html.glas body.menu-top .appside nav.menu a.item.on,html.glas body.menu-top .appside nav.menu .grp.on>summary{background:var(--g-tint)!important;color:#fff!important}
-html.glas body.menu-top .appside .sub a{color:#1d1d1f!important;border-radius:10px}html.glas body.menu-top .appside .sub a.on{background:color-mix(in srgb,var(--g-acc) 12%,transparent)!important;color:var(--g-acc)!important}
-html.glas body.menu-top .appside .side-logo img{content:url(/static/logo-transparent.png)}
-html.glas body.menu-top .scrim{background:rgba(20,16,20,.22)!important;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}}
-html.glas body.shell:not(.menu-top) .appside{background:linear-gradient(180deg,rgba(130,21,56,.86),rgba(100,14,42,.9))!important;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur)}
 /* Knöpfe: Hauptaktion = getöntes Glas, sonst klares Glas */
 html.glas .btn,html.glas button.btn{border-radius:999px!important;border:0!important;background:var(--g-tint)!important;color:#fff!important;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -1px 0 rgba(0,0,0,.12),0 6px 16px -6px color-mix(in srgb,var(--g-acc) 50%,transparent)!important;font-weight:600}
 html.glas .btn:active{transform:scale(.97)}
@@ -119,20 +102,9 @@ html.glas body,html.glas body.shell,html.glas body.appmode,html.glas body.mshell
 html.glas .card,html.glas .panel,html.glas .kpi,html.glas .bs-kpi,html.glas .tile,html.glas details.box,html.glas dialog,html.glas .vw-grid a,html.glas .vw-stats .vs,html.glas body.mshell .shift,html.glas .qm-audit,html.glas .pb-sec,html.glas .actstack{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1px solid var(--line-c)!important;box-shadow:0 1px 2px rgba(20,10,15,.04)!important;border-radius:14px!important}
 html.glas .flash{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;border-radius:12px!important}
 html.glas .card .card,html.glas .panel .card,html.glas .card .kpi{background:#fafafa!important;box-shadow:none!important;border:1px solid var(--line-c)!important;border-radius:12px!important}
-html.glas .drop,html.glas .cbx-pop,html.glas .menu-top .appside nav.menu .sub{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1px solid var(--line-c)!important;border-radius:12px!important;box-shadow:0 12px 32px -10px rgba(20,10,15,.18)!important}
-html.glas .menu-top .appside nav.menu .sub a{font-size:14.5px;padding:8px 12px}
-html.glas .menu-top .appside nav.menu .sub a:hover,html.glas .menu-top .appside nav.menu .sub a.on{background:#f7edf1!important;color:var(--g-acc)!important}
-html.glas .shell .top,html.glas .menu-top .top{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:0 1px 0 var(--line-c)!important}
+html.glas .drop,html.glas .cbx-pop{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1px solid var(--line-c)!important;border-radius:12px!important;box-shadow:0 12px 32px -10px rgba(20,10,15,.18)!important}
+html.glas .shell .top{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:0 1px 0 var(--line-c)!important}
 html.glas .search{background:#f3f2f4!important}
-@media (min-width:1025px){
-html.glas .menu-top .appside{position:sticky!important;top:64px!important;margin:0!important;width:auto!important;max-width:none!important;border-radius:0!important;padding:0 24px!important;background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:0 1px 0 var(--line-c)!important}
-html.glas .menu-top .appside nav.menu{justify-content:flex-start;gap:4px}
-html.glas .menu-top .appside nav.menu a.item,html.glas .menu-top .appside nav.menu .grp>summary{min-height:48px!important;border-radius:0!important;padding:0 14px!important;font-size:15px!important;font-weight:550;color:#3b363d!important;background:transparent!important;box-shadow:inset 0 -2px 0 transparent!important}
-html.glas .menu-top .appside nav.menu a.item:hover,html.glas .menu-top .appside nav.menu .grp>summary:hover{background:transparent!important;color:var(--g-acc)!important}
-html.glas .menu-top .appside nav.menu a.item.on,html.glas .menu-top .appside nav.menu .grp.on>summary{background:transparent!important;color:var(--g-acc)!important;font-weight:650;box-shadow:inset 0 -3px 0 var(--g-acc)!important}
-}
-@media (max-width:1024px){html.glas body.menu-top .appside{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html.glas body.menu-top .appside nav.menu a.item.on,html.glas body.menu-top .appside nav.menu .grp.on>summary{background:#f7edf1!important;color:var(--g-acc)!important}}
 html.glas .btn,html.glas button.btn{border-radius:10px!important;background:var(--g-acc)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;font-weight:600}
 html.glas .btn:hover{filter:brightness(1.08)}
 html.glas .btn.secondary,html.glas .btn.ghost,html.glas .btn.sec,html.glas a.btn.light,html.glas .btn.outline,html.glas .btn.subtle{background:#fff!important;color:var(--ink)!important;border:1px solid #d9d5da!important;box-shadow:none!important;filter:none}
@@ -169,7 +141,6 @@ html.glas .info-col .sc>.sc-foot,.info-col .sc>.sc-foot{display:flex;gap:8px;fle
 .info-col .sc>:last-child:not(.sc-foot){margin-bottom:18px!important}
 .sc-foot form{margin:0}
 html.glas .tag{border-radius:999px;font-weight:600}
-@media (max-width:1024px){html.glas body.menu-top .burger-cb:not(:checked)~.appside{box-shadow:none!important}}
 /* Fassung 4 „Apple Business“ (Ahmed 07.11., Vorgabe mit Palette): 85–90 % ruhige neutrale Fläche, Bordeaux #5a0e27 nur als
    Akzent, dezentes Liquid Glass nur für Kopfzeile, Menüleiste, Suche, Klappmenüs, Popover und Dialoge – nie hinter Tabellen.
    Karten weiß, Radius 16, Knöpfe Radius 10, Übergänge 160 ms, Fokus deutlich sichtbar. Steht zuletzt. */
@@ -180,16 +151,11 @@ html.glas{--g-acc:#5a0e27;--acc-d:#430A1D;--acc-soft:#f7edf1;--ink:#1d1d1f;--mut
 html.glas body,html.glas body.shell,html.glas body.appmode,html.glas body.mshell,html.glas body.bare{background:#f8f9fa!important;background-image:none!important;color:var(--ink)}
 html.glas .faint{color:#86868b!important}
 /* Liquid Glass: Kopfzeile + Menüleiste (schweben über dem Inhalt) */
-html.glas .shell .top,html.glas .menu-top .top{background:var(--lg-bg)!important;-webkit-backdrop-filter:var(--lg-blur)!important;backdrop-filter:var(--lg-blur)!important;box-shadow:0 1px 0 rgba(229,229,234,.9)!important;border-bottom:0!important}
-@media (min-width:1025px){
-html.glas .menu-top .appside{background:var(--lg-bg)!important;-webkit-backdrop-filter:var(--lg-blur)!important;backdrop-filter:var(--lg-blur)!important;box-shadow:0 1px 0 rgba(229,229,234,.9),0 4px 24px rgba(20,20,30,.03)!important}
-html.glas .menu-top .appside nav.menu a.item,html.glas .menu-top .appside nav.menu .grp>summary{color:#3a3a3c!important;transition:color .16s ease,box-shadow .16s ease}
-html.glas .menu-top .appside nav.menu a.item.on,html.glas .menu-top .appside nav.menu .grp.on>summary{color:var(--g-acc)!important;box-shadow:inset 0 -2.5px 0 var(--g-acc)!important}
-}
+html.glas .shell .top{background:var(--lg-bg)!important;-webkit-backdrop-filter:var(--lg-blur)!important;backdrop-filter:var(--lg-blur)!important;box-shadow:0 1px 0 rgba(229,229,234,.9)!important;border-bottom:0!important}
 /* Liquid Glass: Suche, Suchvorschläge, Klappmenüs, Popover, Dialoge */
 html.glas .search{background:rgba(118,118,128,.1)!important;border:1px solid transparent!important;border-radius:12px!important;transition:background .16s ease,border-color .16s ease,box-shadow .16s ease}
 html.glas .search:focus-within{background:#fff!important;border-color:color-mix(in srgb,var(--g-acc) 40%,#e5e5ea)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--g-acc) 14%,transparent)!important}
-html.glas .sdrop,html.glas .drop,html.glas .cbx-pop,html.glas .menu-top .appside nav.menu .sub,html.glas dialog,html.glas .ev-dlg .box,html.glas details.dd>.drop{background:rgba(252,252,253,.8)!important;-webkit-backdrop-filter:blur(26px) saturate(170%)!important;backdrop-filter:blur(26px) saturate(170%)!important;border:1px solid var(--lg-line)!important;outline:1px solid rgba(229,229,234,.7);outline-offset:-1px;border-radius:14px!important;box-shadow:var(--lg-shadow),0 16px 40px -12px rgba(20,20,30,.16)!important}
+html.glas .sdrop,html.glas .drop,html.glas .cbx-pop,html.glas dialog,html.glas .ev-dlg .box,html.glas details.dd>.drop{background:rgba(252,252,253,.8)!important;-webkit-backdrop-filter:blur(26px) saturate(170%)!important;backdrop-filter:blur(26px) saturate(170%)!important;border:1px solid var(--lg-line)!important;outline:1px solid rgba(229,229,234,.7);outline-offset:-1px;border-radius:14px!important;box-shadow:var(--lg-shadow),0 16px 40px -12px rgba(20,20,30,.16)!important}
 html.glas .sdrop a:hover,html.glas .drop a:hover,html.glas .cbx-pop .on,html.glas .cbx-pop [aria-selected=true]{background:var(--acc-soft)!important;color:var(--g-acc)!important}
 html.glas dialog::backdrop{background:rgba(20,20,30,.18);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 /* Karten: weiß, Radius 16, sehr dezente Linie und Schatten – kein Glas */
@@ -224,12 +190,9 @@ html.glas .info-col .sc>.sc-foot{padding:12px 20px 14px!important;border-radius:
 .sc-cap{color:#86868b}.sc-addr{color:#6e6e73}.sc-kv{border-top-color:#efeff2}.sc-kv>div{border-bottom-color:#efeff2}
 /* Ahmed 07.11. Nachtrag: Kopf/Menü oben deckend, beim Scrollen leicht durchsichtig mit feinem Schatten; ausgewählte Karten
    mit 2-px-Bordeaux-Kante; sanftes Hover (180 ms) für Karten und Knöpfe. */
-html.glas .shell .top,html.glas .menu-top .top,html.glas .menu-top .appside{transition:background-color .2s ease,box-shadow .2s ease}
-html.glas:not(.scrolled) .shell .top,html.glas:not(.scrolled) .menu-top .top{background:rgba(255,255,255,.96)!important}
-@media (min-width:1025px){html.glas:not(.scrolled) .menu-top .appside{background:rgba(255,255,255,.96)!important;box-shadow:0 1px 0 rgba(229,229,234,.9)!important}
-html.glas.scrolled .menu-top .appside{background:rgba(255,255,255,.7)!important;box-shadow:0 1px 0 rgba(229,229,234,.6),0 8px 24px -12px rgba(20,20,30,.14)!important}}
-html.glas.scrolled .shell .top,html.glas.scrolled .menu-top .top{background:rgba(255,255,255,.7)!important}
-html.glas.scrolled body:not(.menu-top) .top{box-shadow:0 1px 0 rgba(229,229,234,.6),0 8px 24px -12px rgba(20,20,30,.14)!important}
+html.glas .shell .top{transition:background-color .2s ease,box-shadow .2s ease}
+html.glas:not(.scrolled) .shell .top{background:rgba(255,255,255,.96)!important}
+html.glas.scrolled .shell .top{background:rgba(255,255,255,.7)!important}
 html.glas .accent:is(.card,.panel,.kpi),html.glas .bs-kpi.on,html.glas .info-col .sc:first-child{box-shadow:inset 0 2px 0 var(--g-acc),var(--card-shadow)!important}
 html.glas .card.accent .dash-head h2,html.glas .card.accent h2{color:var(--ink)}
 html.glas .accent:is(.card,.panel,.kpi) :is(h2,h3)>.ic,html.glas .accent:is(.card,.panel,.kpi) .dash-head .ic{color:var(--g-acc)}
@@ -244,8 +207,8 @@ html.glas table tbody tr td{transition:background-color .15s ease}
 html.glas{--r-card:16px;--r-pop:14px;--r-ctl:10px;--r-item:8px;--sh-card:0 1px 2px rgba(20,20,30,.04);--sh-hover:0 2px 10px -4px rgba(20,20,30,.1),0 1px 2px rgba(20,20,30,.04);--sh-float:0 4px 24px rgba(20,20,30,.05),0 16px 40px -12px rgba(20,20,30,.16)}
 html.glas :is(.card,.panel,.kpi,.bs-kpi,.tile,details.box,.vw-grid a,.qm-audit,.pb-sec,.actstack){border-radius:var(--r-card)!important}
 html.glas .card .card,html.glas .panel .card,html.glas .card .kpi{border-radius:12px!important}
-html.glas :is(.sdrop,.drop,.cbx-pop,dialog,details.dd>.drop),html.glas .menu-top .appside nav.menu .sub{border-radius:var(--r-pop)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),var(--sh-float)!important;background:rgba(252,252,253,.88)!important;-webkit-backdrop-filter:blur(26px) saturate(170%)!important;backdrop-filter:blur(26px) saturate(170%)!important}
-html.glas :is(.sdrop,.drop,.cbx-pop,details.dd>.drop) :is(a,button,li,.opt),html.glas .menu-top .appside nav.menu .sub a{border-radius:var(--r-item)!important;transition:background-color .18s ease,color .18s ease}
+html.glas :is(.sdrop,.drop,.cbx-pop,dialog,details.dd>.drop){border-radius:var(--r-pop)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),var(--sh-float)!important;background:rgba(252,252,253,.88)!important;-webkit-backdrop-filter:blur(26px) saturate(170%)!important;backdrop-filter:blur(26px) saturate(170%)!important}
+html.glas :is(.sdrop,.drop,.cbx-pop,details.dd>.drop) :is(a,button,li,.opt){border-radius:var(--r-item)!important;transition:background-color .18s ease,color .18s ease}
 html.glas :is(.btn,button.btn,select,textarea,.search){border-radius:var(--r-ctl)!important}
 html.glas input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]){border-radius:var(--r-ctl)!important}
 html.glas .btn.sm{border-radius:8px!important}
@@ -254,12 +217,6 @@ html.glas :is(.card,.panel,.kpi,.tile):hover{box-shadow:var(--sh-hover)!importan
 html.glas .accent:is(.card,.panel,.kpi):hover,html.glas .bs-kpi.on:hover,html.glas .info-col .sc:first-child:hover{box-shadow:inset 0 2px 0 var(--g-acc),var(--sh-hover)!important}
 html.glas .accent:is(.card,.panel,.kpi),html.glas .bs-kpi.on,html.glas .info-col .sc:first-child{box-shadow:inset 0 2px 0 var(--g-acc),var(--sh-card)!important}
 /* Menü: aktive Seite = Unterstrich; nur geöffnet = Bordeaux-Text + Pfeil gedreht, ohne Unterstrich */
-@media (min-width:1025px){
-html.glas .menu-top .appside nav.menu .grp>summary .ic:last-child{transition:transform .18s ease,color .18s ease}
-html.glas .menu-top .appside nav.menu .grp[open]>summary .ic:last-child{transform:rotate(180deg);color:var(--g-acc)}
-html.glas .menu-top .appside nav.menu .grp[open]:not(.on)>summary{color:var(--g-acc)!important;box-shadow:none!important;background:transparent!important}
-html.glas .menu-top .appside nav.menu .grp.on[open]>summary{box-shadow:inset 0 -2.5px 0 var(--g-acc)!important}
-}
 html.glas{--faint:#7d7d84}
 html.glas .faint{color:#7d7d84!important}
 html.glas .pill.on span,html.glas .chips a.on span,html.glas .chip.on span{color:var(--g-acc)!important}
@@ -269,12 +226,8 @@ html.glas .sticky-clone{background:rgba(255,255,255,.97)!important}
 html.glas .search input:focus-visible{outline:0!important;box-shadow:none!important}
 /* Verschachteltes backdrop-filter wirkt nicht: hätten Kopf/Menüleiste selbst den Filter, könnten die Klappmenüs darin den
    Inhalt darunter nicht verwischen (Text schien scharf durch). Deshalb liegt das Glas von Kopf und Leiste auf ::before. */
-html.glas .shell .top,html.glas .menu-top .top{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;isolation:isolate}
-html.glas .shell .top::before,html.glas .menu-top .top::before{content:"";position:absolute;inset:0;z-index:-1;background:inherit;-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);pointer-events:none}
-@media (min-width:1025px){
-html.glas .menu-top .appside{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;isolation:isolate}
-html.glas .menu-top .appside::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:inherit;-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);pointer-events:none}
-}
+html.glas .shell .top{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;isolation:isolate}
+html.glas .shell .top::before{content:"";position:absolute;inset:0;z-index:-1;background:inherit;-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);pointer-events:none}
 /* Fassung 5 „Feinschliff“ (Ahmed 07.11.): gemeinsame Tokens für Typografie, Kennzahlen, Tabellen, Leer-Hinweise, Meldungen
    und ruhigere Kalender. Gemessen über 71 Seiten (Ausreißer: Titel 24/26 px, Kennzahlen 12,5–28 px, Tabellenköpfe,
    vier Stile für Leer-Hinweise). Nur Darstellung. */
@@ -371,7 +324,7 @@ html.glas main tr.sum td.neg,html.glas main tr:first-child td.neg{box-shadow:ins
 html.glas table.perm input[type=checkbox]{width:18px;height:18px;cursor:pointer}
 html.glas table.perm td.perm-c label{justify-content:center;padding:4px 8px;border-radius:6px}
 /* Lesbarkeit vor Glas: schwebende Listen fast deckend, Hintergrund nur noch als Unschärfe */
-html.glas :is(.drop,.cbx-pop,details.dd>.drop),html.glas .menu-top .appside nav.menu .sub{background:rgba(253,253,254,.96)!important}
+html.glas :is(.drop,.cbx-pop,details.dd>.drop){background:rgba(253,253,254,.96)!important}
 /* ===== Fassung 8: Bedienlogik (Ahmed 08.11.) ===== */
 html.glas .vh{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;border:0!important;white-space:nowrap!important}
 html.glas .req{color:var(--brand,#5a0e27);font-weight:600}
@@ -407,24 +360,11 @@ html.glas details.fold-sec[open]>summary::before,html.glas details.tool-box[open
    Menüleiste als Bordeaux-Glas mit weißer Schrift, aktiver Punkt weiß unterstrichen; Hintergrund mit leichtem
    Bordeaux-Schimmer oben und zarten Farbflächen, Karten bleiben weiß. Klappmenüs bleiben hell. */
 html.glas body,html.glas body.shell,html.glas body.appmode,html.glas body.mshell,html.glas body.bare{background:#f6f3f5!important;background-image:radial-gradient(1100px 520px at 12% -8%,color-mix(in srgb,var(--g-acc) 16%,transparent),transparent 70%),radial-gradient(900px 480px at 100% 0%,color-mix(in srgb,var(--g-acc) 9%,transparent),transparent 70%),radial-gradient(1000px 600px at 85% 105%,color-mix(in srgb,var(--g-acc) 7%,transparent),transparent 70%),radial-gradient(800px 500px at 0% 100%,color-mix(in srgb,var(--g-acc) 5%,transparent),transparent 70%)!important;background-attachment:fixed!important}
-@media (min-width:1025px){
-html.glas .menu-top .appside,html.glas:not(.scrolled) .menu-top .appside{background:color-mix(in srgb,var(--g-acc) 92%,transparent)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 6px 22px -10px color-mix(in srgb,var(--g-acc) 60%,transparent)!important}
-html.glas.scrolled .menu-top .appside{background:color-mix(in srgb,var(--g-acc) 80%,transparent)!important}
-html.glas .menu-top .appside>nav.menu>a.item,html.glas .menu-top .appside>nav.menu>.grp>summary,html.glas .menu-top .appside>nav.menu>.grp>summary .ic{color:rgba(255,255,255,.9)!important}
-html.glas .menu-top .appside>nav.menu>a.item:hover,html.glas .menu-top .appside>nav.menu>.grp>summary:hover{background:rgba(255,255,255,.12)!important;color:#fff!important}
-html.glas .menu-top .appside>nav.menu>a.item.on,html.glas .menu-top .appside>nav.menu>.grp.on>summary{color:#fff!important;background:rgba(255,255,255,.14)!important;box-shadow:inset 0 -2.5px 0 #fff!important}
-html.glas .menu-top .appside>nav.menu>.grp[open]>summary,html.glas .menu-top .appside>nav.menu>.grp[open]>summary .ic{color:#fff!important}
-html.glas .menu-top .appside>nav.menu>.grp[open]:not(.on)>summary{color:#fff!important;background:rgba(255,255,255,.12)!important}
-html.glas .menu-top .appside>nav.menu>.grp>summary .ic{background:transparent!important}
-html.glas .menu-top .appside>nav.menu>.grp[open]:not(.on)>summary .ic{color:#fff!important}
-}
 /* Ohne backdrop-filter: deckend weiß */
-@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){html.glas .shell .top,html.glas .menu-top .appside,html.glas .sdrop,html.glas .drop,html.glas .cbx-pop,html.glas dialog,html.glas .menu-top .appside nav.menu .sub{background:#fff!important}}
-@media (prefers-reduced-transparency:reduce){html.glas .shell .top,html.glas .menu-top .appside,html.glas .sdrop,html.glas .drop,html.glas .cbx-pop,html.glas dialog,html.glas .menu-top .appside nav.menu .sub{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){html.glas .shell .top,html.glas .sdrop,html.glas .drop,html.glas .cbx-pop,html.glas dialog{background:#fff!important}}
+@media (prefers-reduced-transparency:reduce){html.glas .shell .top,html.glas .sdrop,html.glas .drop,html.glas .cbx-pop,html.glas dialog{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
 @media (prefers-reduced-motion:reduce){html.glas *{transition:none!important;animation:none!important}}
-@media (prefers-reduced-transparency:reduce){html.glas .card,html.glas .panel,html.glas .kpi,html.glas .shell .top,html.glas .menu-top .appside,html.glas .apptabs,html.glas .tabbar{background:rgba(255,255,255,.96)!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
-@media (prefers-reduced-transparency:reduce) and (min-width:1025px){html.glas .menu-top .appside{background:var(--g-acc)!important}}
-@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){@media (min-width:1025px){html.glas .menu-top .appside{background:var(--g-acc)!important}}}
+@media (prefers-reduced-transparency:reduce){html.glas .card,html.glas .panel,html.glas .kpi,html.glas .shell .top,html.glas .apptabs,html.glas .tabbar{background:rgba(255,255,255,.96)!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media print{html.glas body{background:#fff!important;background-image:none!important}html.glas .card,html.glas .panel{background:#fff!important;box-shadow:none!important;backdrop-filter:none!important}}
 /* Übersicht: Bordeaux-Kopf mit Kennzahlen je Rolle (Ahmed 12.11., Vorschlag C) */
 html .dhero{position:relative;overflow:hidden;color:#fff;border-radius:20px;padding:22px 24px 20px;margin:4px 0 18px;

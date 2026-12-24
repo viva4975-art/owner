@@ -2492,7 +2492,7 @@ export function registerMasterdataRoutes(ctx: Ctx) {
       return (
         <>
           <ServicesPanel
-            progress={c.get('uiNew') ? progress : undefined}
+            progress={progress}
             siteId={s.id}
             services={services}
             newServiceId={randomUUID()}

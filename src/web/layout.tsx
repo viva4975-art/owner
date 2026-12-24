@@ -125,10 +125,6 @@ a{color:var(--brand-2);text-decoration:none}a:hover{text-decoration:underline}
 .env{font-size:11px;font-weight:700;letter-spacing:.06em;padding:3px 8px;border:1px solid #fde68a}
 .env.live{background:var(--ok-50);color:var(--ok);border-color:#bbf7d0}
 /* ---- Navigation ---- */
-nav.menu{position:sticky;top:0;z-index:20}
-nav.menu .in{max-width:1360px;margin:0 auto;display:flex;flex-wrap:wrap}
-nav.menu .item>summary,nav.menu a.item{display:flex;align-items:center;gap:4px;cursor:pointer;list-style:none;white-space:nowrap;text-decoration:none;font-size:14px}
-nav.menu .item>summary::-webkit-details-marker{display:none}
 details.dd{position:relative}details.dd:not([open])>.drop{display:none}details.dd>.drop{max-width:calc(100vw - 24px)}
 details.dd>summary{list-style:none}details.dd>summary::-webkit-details-marker{display:none}
 details.dd>.drop{position:absolute;left:0;top:100%;min-width:280px;background:#fff;z-index:30}
@@ -358,10 +354,8 @@ details.pop>.panel .btn{margin-top:12px;width:100%;justify-content:center}
   .search{order:3;flex-basis:100%;max-width:none}
   .search kbd,.usr span{display:none}
   .burgerbtn{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;font-weight:600;cursor:pointer;color:var(--ink)}
-  nav.menu .in{display:none;flex-direction:column;padding:0 0 8px}
   #burger:checked~.in{display:flex}
   details.dd>.drop{position:static;box-shadow:none;border:0;margin:0 12px 8px;border-radius:var(--r)}
-  nav.menu{position:static}
   main{padding:16px 14px 56px}
   h1{font-size:21px}
   .newform{margin-left:0}
@@ -393,7 +387,6 @@ details.pop>.panel .btn{margin-top:12px;width:100%;justify-content:center}
 .search kbd{font-family:inherit}
 .usr,.top .right a{color:#fff}
 .env{background:#fff3c4;border-color:#fff3c4;color:#6b4e00}
-nav.menu .item>summary .ic{opacity:.7}
 details.dd>.drop{margin-top:0}
 .drop a{font-weight:400}
 .drop .soon{border-radius:3px}
@@ -752,11 +745,6 @@ body{font:14px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-
 /* Kopf: Bordeaux mit Logo-Karte, Suche als helle Pille */
 .top .logo{border-radius:10px}
 /* Menü: weiß, aktiver Punkt unterstrichen */
-nav.menu{background:rgba(255,255,255,.95);backdrop-filter:saturate(1.4) blur(8px);-webkit-backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(0,0,0,.02)}
-nav.menu .in{padding:0 16px;gap:2px}
-nav.menu .item>summary,nav.menu a.item{height:48px;border-radius:0;color:var(--ink-2);font-weight:550;padding:0 14px;border-bottom:2px solid transparent}
-nav.menu .item>summary:hover,nav.menu a.item:hover,nav.menu details[open]>summary{background:transparent;color:var(--brand)}
-nav.menu .item.on>summary,nav.menu a.item.on{background:transparent;color:var(--brand);border-bottom-color:var(--brand)}
 main{padding-top:28px}
 h1{color:var(--ink)}
 h1 .no{font-weight:500;color:var(--faint)}
@@ -802,28 +790,9 @@ body.shell{display:block}
 .burger-cb{position:absolute;opacity:0;pointer-events:none}
 /* Seitenleiste */
 .appside{position:fixed;inset:0 auto 0 0;width:248px;background:linear-gradient(180deg,#6A1230 0%,#4A0B20 100%);color:var(--side-ink);display:flex;flex-direction:column;z-index:40;overflow:hidden}
-.side-logo{display:flex;align-items:center;height:64px;padding:0 18px;border-bottom:1px solid rgba(255,255,255,.06)}
-.side-logo img{height:34px;width:auto;display:block}
-.appside nav.menu{position:static;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border:0;box-shadow:none;flex:1;overflow-y:auto;padding:10px 10px 16px;display:flex;flex-direction:column;gap:1px}
-.appside nav.menu a.item,.appside nav.menu .grp>summary{display:flex;align-items:center;gap:11px;min-height:38px;padding:4px 10px;line-height:1.2;border:0;border-radius:6px;color:var(--side-ink);font-weight:500;font-size:14px;cursor:pointer;list-style:none;text-decoration:none;white-space:normal}
-.appside nav.menu .grp>summary::-webkit-details-marker{display:none}
-.appside nav.menu .grp>summary .ic:last-child{margin-left:auto;opacity:.45;transition:transform .15s}
-.appside nav.menu .grp[open]>summary .ic:last-child{transform:rotate(180deg)}
-.appside nav.menu a.item .ic,.appside nav.menu .grp>summary .ic:first-child{opacity:.7}
-.appside nav.menu a.item:hover,.appside nav.menu .grp>summary:hover{background:var(--side-2);color:#fff;text-decoration:none}
-.appside nav.menu a.item.on,.appside nav.menu .grp.on>summary{color:#fff;background:var(--side-2)}
-.appside nav.menu a.item.on{box-shadow:inset 3px 0 0 #fff}
-.appside nav.menu a.item.on .ic,.appside nav.menu .grp.on>summary .ic:first-child{opacity:1;color:#fff}
-.appside nav.menu .sub{display:flex;flex-direction:column;padding:2px 0 6px 39px}
-.appside nav.menu .sub a{display:block;padding:6px 10px;border-radius:6px;color:var(--side-mut);font-size:13.5px;line-height:1.3;text-decoration:none}
-.appside nav.menu .sub a:hover{color:#fff;background:var(--side-2)}
-.appside nav.menu .sub a.on{color:#fff;background:rgba(255,255,255,.16);box-shadow:inset 3px 0 0 #fff;font-weight:550}
-.appside nav.menu .sub a.gap{margin-top:6px}
-.appside nav.menu .soon{margin-left:6px;font-size:10px;color:var(--side-mut)}
 .side-foot{padding:12px 18px;border-top:1px solid rgba(255,255,255,.06)}
 .side-foot .env{background:transparent;border:1px solid rgba(255,255,255,.3);color:var(--side-mut);font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px}
 .side-foot .env.live{border-color:#3d8a5c;color:#7fd3a0}
-.appside nav.menu>*{flex:none}
 .pb-bar{background:var(--side)}.pb-bar.light{background:var(--head)}
 /* Inhalt rechts daneben */
 .shell .mainc{margin-left:248px;min-height:100vh;display:flex;flex-direction:column}
@@ -1408,46 +1377,9 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .actstack-note{font-size:13px;color:var(--mut);margin:-6px 0 16px;line-height:1.5}
 /* Menü oben (Konto → Menü, Cookie vd_menu): Bordeaux-Leiste mit Aufklapp-Menüs, nur ab Tablet-Breite;
    darunter bleibt die Schublade (☰) wie bisher */
-@media (min-width:1025px){
-  .menu-top .appside{position:sticky;top:0;inset:auto;width:auto;height:auto;min-height:52px;flex-direction:row;align-items:center;overflow:visible;padding:0 12px 0 0;z-index:41}
-  .menu-top .side-logo{height:52px;border:0;padding:0 12px 0 16px;flex:none}
-  .menu-top .side-logo img{height:26px}
-  .menu-top .side-foot{display:none}
-  .menu-top .appside nav.menu{flex-direction:row;flex-wrap:wrap;align-items:center;overflow:visible;padding:6px 0;gap:0;flex:1;min-width:0}
-  .menu-top .appside nav.menu a.item,.menu-top .appside nav.menu .grp>summary{min-height:36px;padding:4px 8px;gap:3px;font-size:13px;white-space:nowrap}
-  .menu-top .appside nav.menu a.item .ic:first-child,.menu-top .appside nav.menu .grp>summary .ic:first-child{display:none}
-  .menu-top .appside nav.menu .grp>summary .ic:last-child{margin-left:2px}
-  .menu-top .appside nav.menu a.item.on{box-shadow:inset 0 -2px 0 #fff}
-  .menu-top .appside nav.menu .grp{position:relative}
-  .menu-top .appside nav.menu .sub{position:absolute;top:calc(100% + 6px);left:0;min-width:240px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh-2);z-index:50}
-  .menu-top .appside nav.menu .sub a{color:var(--ink-2);white-space:nowrap}
-  .menu-top .appside nav.menu .sub a:hover{background:var(--head);color:var(--brand)}
-  .menu-top .appside nav.menu .sub a.on{background:var(--brand-50);color:var(--brand);box-shadow:inset 3px 0 0 var(--brand)}
-  .menu-top .appside nav.menu .soon{color:var(--faint)}
-  .menu-top.shell .mainc{margin-left:0;min-height:calc(100vh - 52px)}
-  .menu-top .top{position:static}
-  .menu-top .burgerbtn{display:none}
-}
 /* Konzern-Kopf (Ahmed 12.10.: „bedienerfreundlicher, einfacher, professioneller wie bei einem Konzern“):
    oben weiße Kopfzeile mit farbigem Logo, Suche und Benutzer, darunter die Bordeaux-Menüleiste (bleibt beim Scrollen
    stehen). Grundfläche ruhig grau ohne Farbschimmer. */
-.top-logo{display:none}
-@media (min-width:1025px){
-  body.menu-top{display:flex;flex-direction:column;min-height:100vh}
-  .menu-top.shell .mainc{display:contents}
-  .menu-top .mainc>.top{order:1}
-  .menu-top .appside{order:2;top:0;min-height:46px;box-shadow:0 1px 0 rgba(0,0,0,.08)}
-  .menu-top .mainc>:not(.top){order:3}
-  .menu-top .side-logo{display:none}
-  .menu-top .appside nav.menu{padding:0 0 0 16px}
-  .menu-top .appside nav.menu a.item,.menu-top .appside nav.menu .grp>summary{min-height:46px;padding:0 12px;font-size:13.5px;font-weight:500;border-radius:0}
-  .menu-top .appside nav.menu a.item.on,.menu-top .appside nav.menu .grp.on>summary{background:rgba(0,0,0,.14);box-shadow:inset 0 -3px 0 #fff}
-  .menu-top .top{position:relative;z-index:60;background:#fff;border-bottom:1px solid var(--line)}
-  .menu-top .top .in{height:64px;gap:24px;padding:0 20px}
-  .menu-top .top-logo{display:flex;align-items:center;flex:none}
-  .menu-top .top-logo img{height:38px;width:auto}
-  .menu-top .top .search{max-width:520px;margin:0 auto}
-}
 :root{--bg:#f4f4f5;--tint-2:#f8eff2}
 /* Variante D (Ahmed 13.10.): oben heller Bordeaux-Schimmer, nach unten ruhiges Grau; graue Flächen in den Karten
    (Tabellenköpfe, Kartenköpfe, Hinweiskästen) hell-bordeaux, Arbeitsflächen weiß */
@@ -1463,7 +1395,6 @@ main .dr-list th,main .dr-sum td,main .dr-foot{background:var(--tint-2)}
 .newmenu .newmore>summary::-webkit-details-marker{display:none}
 .newmenu .newmore .drop{min-width:220px;max-height:60vh;overflow:auto}
 .eh-top{background:#fff}
-@media (min-width:1025px){.menu-top .dash-brand{display:none}}
 /* Sammelaktionen erst zeigen, wenn etwas markiert ist */
 main:not(:has(input[name=ids]:checked)) .bulkbar .btn{display:none}
 main:has(input[name=ids]:checked) .bulkbar .small.mut{display:none}
@@ -1593,117 +1524,6 @@ export const euro = (c: bigint) => formatEuro(c as Cents);
 export const anz = (n: number, eins: string, mehr: string) => `${n} ${n === 1 ? eins : mehr}`;
 export const dateDe = (d: string | null | undefined) => (d ? formatDateDe(d) : '–');
 
-interface MenuEntry {
-  label: string;
-  href: string;
-  soon?: boolean;
-  sep?: boolean;
-  /** nur für die Objektleitung (Büro hat die volle Seite) */
-  olOnly?: boolean;
-}
-
-/** Hauptmenü wie Fortytools. `soon` = geplant (Seite erklärt, was kommt). */
-export const MENU: { key: string; label: string; href?: string; items?: MenuEntry[] }[] = [
-  { key: 'home', label: 'Übersicht', href: '/' },
-  // Ahmed 07.11.: Menü vereinfacht – 8 statt 11 Hauptpunkte (Angebote zu Kunden, Inventar zu Betrieb, Transfer zu
-  // Verwaltung, Planung/Urlaub zu Personal & Zeit). Alte nav-Schlüssel der Seiten laufen über NAV_ALIAS.
-  {
-    key: 'kunden',
-    label: 'Kunden',
-    items: [
-      { label: 'Kundenliste', href: '/kunden' },
-      { label: 'Objekte', href: '/objekte' },
-      { label: 'Angebote & Ausschreibungen', href: '/angebote' },
-      { label: 'Akquise', href: '/akquise' },
-      { label: 'Preisanpassung', href: '/preisanpassung' },
-    ],
-  },
-  {
-    key: 'rechnungen',
-    label: 'Rechnungen',
-    items: [
-      { label: 'Entwürfe / Vorfaktura', href: '/rechnungen/entwuerfe' },
-      { label: 'Alle Rechnungen', href: '/rechnungen' },
-      { label: 'Offene Posten', href: '/offene-posten', sep: true },
-      { label: 'Mahnwesen', href: '/mahnungen' },
-    ],
-  },
-  {
-    key: 'lieferanten',
-    label: 'Einkauf',
-    // Drei Punkte (Ahmed 15.11.): Nachunternehmer (Bestellungen je NU), Lieferanten, Abrechnung (NU-Monatsabrechnung,
-    // Eingangsrechnungen, Vorschüsse, Zahlungsliste, wiederkehrende Zahlungen als Reiter). Keine eigene Bestellliste mehr.
-    items: [
-      { label: 'Nachunternehmer', href: '/nachunternehmer' },
-      { label: 'Lieferanten', href: '/lieferanten' },
-      { label: 'Abrechnung', href: '/nachunternehmer/abrechnung' },
-    ],
-  },
-  {
-    key: 'personal',
-    label: 'Personal & Zeit',
-    items: [
-      // Unterseiten als Reiter auf der Seite (SECTION_TABS), nicht im Menü (Ahmed 18.10.)
-      { label: 'Mitarbeiter', href: '/personal' },
-      { label: 'Mein Team', href: '/team', olOnly: true },
-      { label: 'Zeiterfassung', href: '/zeiterfassung' },
-      { label: 'Planung', href: '/einsatzplanung' },
-      { label: 'Urlaub & Abwesenheiten', href: '/urlaub' },
-      { label: 'Bewerber & Stellen', href: '/bewerber', sep: true },
-      { label: 'Fehlende Unterlagen', href: '/personal/unterlagen', olOnly: true },
-      { label: 'Verbandbuch', href: '/verbandbuch', olOnly: true },
-      { label: 'Offene Stellen', href: '/stellen', olOnly: true },
-      { label: 'Personalbogen ausfüllen', href: '/qm/personalbogen', olOnly: true },
-    ],
-  },
-  {
-    key: 'disposition',
-    label: 'Betrieb',
-    items: [
-      { label: 'Arbeitsscheine', href: '/arbeitsscheine' },
-      // Objektleitung: Audits ihrer Objekte mit Auswertungsbericht am PC (Ahmed 04.11.)
-      { label: 'Qualitätsberichte', href: '/qualitaet', olOnly: true },
-      { label: 'Glasreinigung', href: '/glasreinigung' },
-      { label: 'Tiefgaragenreinigung', href: '/tiefgarage' },
-      { label: 'Grundreinigung', href: '/grundreinigung' },
-      // Objektleitung: Termine ohne Preise (Büro sieht die volle Planung oben)
-      { label: 'Grundreinigung', href: '/grundreinigung/objektleitung', olOnly: true },
-      { label: 'Artikel & Materialausgabe', href: '/artikel', sep: true },
-      { label: 'Geräte', href: '/geraete' },
-      { label: 'Schlüsselbuch', href: '/schluessel' },
-      { label: 'Fahrzeuge', href: '/fahrzeuge' },
-    ],
-  },
-  {
-    key: 'verwaltung',
-    label: 'Verwaltung',
-    items: [
-      // Ahmed 02.12.: zusammengelegt, Unterseiten als Reiter (SECTION_TABS); Bank nur über die Zuordnung
-      // (Startseite „Kontostand“, Offene Posten), Einstellungen nur über das Zahnrad oben
-      { label: 'Kassenbuch', href: '/kassenbuch' },
-      { label: 'Lohn & DATEV', href: '/datev' },
-      { label: 'Dokumente & Briefe', href: '/transfer/dokumenteneingang' },
-      { label: 'Firma & Compliance', href: '/eigen-compliance' },
-    ],
-  },
-  {
-    key: 'auswertungen',
-    label: 'Auswertungen',
-    items: [
-      { label: 'Umsatz & Ausgaben', href: '/auswertungen/statistik' },
-      { label: 'Nachkalkulation', href: '/auswertungen/nachkalkulation' },
-      { label: 'Urlaub & Krankheit', href: '/auswertungen/urlaub' },
-    ],
-  },
-];
-
-/** Alte Bereichs-Schlüssel der Seiten → neuer Hauptpunkt (Menü vom 07.11.). */
-const NAV_ALIAS: Record<string, string> = {
-  angebote: 'kunden',
-  inventar: 'disposition',
-  transfer: 'verwaltung',
-};
-
 /**
  * Zusammengefasste Bereiche (Ahmed 18.10.: „weniger Unterseiten“): ein Menüpunkt, die Seiten darunter als Reiter oben
  * auf der Seite. `also` = weitere Adressen, auf denen der Reiter als aktiv gilt. Reiter erscheinen nur auf genau diesen
@@ -1789,19 +1609,6 @@ const SectionTabs: FC<{ path: string; role: Role }> = ({ path, role }) => {
       ))}
     </nav>
   );
-};
-
-/** Symbole der Seitenleiste je Hauptbereich */
-const MENU_ICON: Record<string, string> = {
-  home: 'home',
-  kunden: 'user',
-  angebote: 'file',
-  rechnungen: 'euro',
-  lieferanten: 'clip',
-  personal: 'user',
-  disposition: 'calendar',
-  verwaltung: 'shield',
-  auswertungen: 'clock',
 };
 
 /**
@@ -1956,7 +1763,6 @@ const NuiSide: FC<{
   user?: string | undefined;
   env: string;
   inbox?: number | undefined;
-  oldMenu?: boolean | undefined;
 }> = ({ role, path, env, inbox }) => {
   const ol = role === 'objektleitung';
   const ok = (i: NuiItem) => !NUI_SOON.has(i.href) && canOpen(role, i.href);
@@ -2180,14 +1986,8 @@ export const Layout: FC<{
   app?: boolean;
   /** App-Rahmen ohne Leiste unten (während einer Qualitätskontrolle) */
   noTabs?: boolean;
-  /** Hauptmenü als Leiste oben statt Seitenleiste links (Cookie vd_menu) */
-  menuTop?: boolean;
   /** aktuelle Adresse (für die Bereichs-Reiter) */
   path?: string;
-  /** neue Oberfläche (Menü links mit Gruppen, Ahmed 13.11.) */
-  uiNew?: boolean;
-  /** bisheriges Menü der neuen Oberfläche statt des aufgabenorientierten (Ahmed 02.12.) */
-  oldMenu?: boolean;
   /** Anzahl offener Einträge im Eingang (Zahl am Menüpunkt) */
   inbox?: number;
   /** Niederlassungen zum Wechseln (nur Büro-Rollen) und die gewählte (null = alle) */
@@ -2199,17 +1999,14 @@ export const Layout: FC<{
   children?: Child;
 }> = ({
   title,
-  nav: navIn,
+  nav: _nav,
   env,
   user,
   role,
   bare,
   app,
   noTabs,
-  menuTop: menuTopIn,
   path,
-  uiNew,
-  oldMenu,
   inbox,
   ownTime,
   branches,
@@ -2217,24 +2014,7 @@ export const Layout: FC<{
   flash,
   children,
 }) => {
-  const nav = NAV_ALIAS[navIn] ?? navIn;
-  const nui = !!uiNew && !bare && !!role;
-  const menuTop = !nui && menuTopIn;
-  const menu = role
-    ? MENU.map((m) => ({
-        ...m,
-        items: m.items?.filter(
-          (i) =>
-            canOpen(role, i.href) &&
-            (!i.olOnly || role === 'objektleitung') &&
-            // geplante Bereiche nur fürs Büro einblenden
-            (!i.soon || role === 'admin' || role === 'buchhaltung'),
-        ),
-      }))
-        // Auswertungen braucht die Objektleitung nicht (Ahmed 14.10.); Dienste-Liste bleibt über Planung erreichbar
-        .filter((m) => !(m.key === 'auswertungen' && role === 'objektleitung'))
-        .filter((m) => (m.href ? canAccess(role, m.href) : (m.items?.length ?? 0) > 0))
-    : [];
+  const nui = !bare && !!role;
   const search = !!role && canAccess(role, '/suche');
   return (
     <html lang="de">
@@ -2299,69 +2079,9 @@ export const Layout: FC<{
           <script dangerouslySetInnerHTML={{ __html: SCROLL_JS }} />
         </body>
       ) : (
-        <body class={bare ? 'bare' : nui ? 'shell nui' : menuTop ? 'shell menu-top' : 'shell'}>
+        <body class={bare ? 'bare' : nui ? 'shell nui' : 'shell'}>
           <input type="checkbox" id="burger" class="burger-cb" aria-hidden="true" />
-          {nui && role && (
-            <NuiSide role={role} path={path ?? '/'} user={user} env={env} inbox={inbox} oldMenu={oldMenu} />
-          )}
-          {!bare && !nui && (
-            <aside class="appside" aria-label="Navigation">
-              <a class="side-logo" href="/" aria-label="Viva-Deluxe – Übersicht">
-                <img
-                  src="/static/logo-hell.png"
-                  alt="Viva-Deluxe Gebäudereinigung GmbH"
-                  width="149"
-                  height="34"
-                />
-              </a>
-              <nav class="menu" aria-label="Hauptmenü">
-                {menu.map((m) =>
-                  m.href ? (
-                    <a class={`item${nav === m.key ? ' on' : ''}`} href={m.href}>
-                      <Icon name={MENU_ICON[m.key] ?? 'file'} size={18} />
-                      <span>{m.label}</span>
-                    </a>
-                  ) : (
-                    <details class={`grp item${nav === m.key ? ' on' : ''}`} open={!menuTop && nav === m.key}>
-                      <summary>
-                        <Icon name={MENU_ICON[m.key] ?? 'file'} size={18} />
-                        <span>{m.label}</span>
-                        <Icon name="chevron" size={14} />
-                      </summary>
-                      <div class="sub">
-                        {(m.items ?? []).map((i) => (
-                          <a
-                            href={i.href}
-                            class={i.sep ? 'gap' : ''}
-                            data-also={
-                              SECTION_TABS.find(
-                                (g) => g[0]?.href === i.href || g.some((t) => t.href === i.href),
-                              )
-                                ?.flatMap((t) => [t.href, ...(t.also ?? [])])
-                                .join(' ') || undefined
-                            }
-                          >
-                            {i.label}
-                            {i.soon && <span class="soon">bald</span>}
-                          </a>
-                        ))}
-                      </div>
-                    </details>
-                  ),
-                )}
-              </nav>
-              <script
-                dangerouslySetInnerHTML={{
-                  __html: `(function(){var p=location.pathname,best=null,len=0,top=document.body.classList.contains('menu-top');document.querySelectorAll('.appside .sub a[href]').forEach(function(a){var h=a.getAttribute('href').split('?')[0];if((p===h||p.indexOf(h+'/')===0)&&h.length>len){best=a;len=h.length}var al=(a.getAttribute('data-also')||'').split(' ');if(al.indexOf(p)>=0&&p.length>len){best=a;len=p.length}});if(best){best.classList.add('on');var d=best.closest('details');if(d){document.querySelectorAll('.appside .item.on').forEach(function(o){o.classList.remove('on')});d.classList.add('on');if(!top)d.open=true}}if(top){var g=[].slice.call(document.querySelectorAll('.appside .grp'));var mq=window.matchMedia('(min-width:1025px)');g.forEach(function(d){d.querySelector('summary').addEventListener('click',function(){if(mq.matches)g.forEach(function(o){if(o!==d)o.open=false})})});document.addEventListener('click',function(e){if(mq.matches&&!e.target.closest('.appside .grp'))g.forEach(function(o){o.open=false})});document.addEventListener('keydown',function(e){if(e.key==='Escape')g.forEach(function(o){o.open=false})})}})();`,
-                }}
-              />
-              {env !== 'live' && (
-                <div class="side-foot">
-                  <span class="env">{env === 'test' ? 'Testbetrieb' : 'Lokal'}</span>
-                </div>
-              )}
-            </aside>
-          )}
+          {nui && role && <NuiSide role={role} path={path ?? '/'} user={user} env={env} inbox={inbox} />}
           {!bare && <label for="burger" class="scrim" aria-hidden="true" />}
           <div class="mainc">
             <header class="top">
@@ -2400,16 +2120,6 @@ export const Layout: FC<{
                           />
                         </a>
                       </span>
-                    )}
-                    {menuTop && (
-                      <a class="top-logo" href="/" aria-label="Viva-Deluxe – Übersicht">
-                        <img
-                          src="/static/logo.png"
-                          alt="Viva-Deluxe Gebäudereinigung GmbH"
-                          width="179"
-                          height="36"
-                        />
-                      </a>
                     )}
                   </>
                 )}
@@ -2501,22 +2211,6 @@ export const Layout: FC<{
                       <div class="drop right">
                         <a href="/konto">Mein Konto / Passwort</a>
                         <a href="/konto/darstellung">Darstellung (Glas, Farbe)</a>
-                        {!nui && (
-                          <form method="post" action="/konto/menue" style="margin:0" class="menu-pos">
-                            <input type="hidden" name="pos" value={menuTop ? 'links' : 'oben'} />
-                            <input type="hidden" name="zurueck" value="" data-here />
-                            <button class="btn ghost" style="width:100%;justify-content:flex-start">
-                              {menuTop ? 'Menü links anzeigen' : 'Menü oben anzeigen'}
-                            </button>
-                          </form>
-                        )}
-                        <form method="post" action="/konto/oberflaeche" style="margin:0">
-                          <input type="hidden" name="ui" value={nui ? 'alt' : 'neu'} />
-                          <input type="hidden" name="zurueck" value="" data-here />
-                          <button class="btn ghost" style="width:100%;justify-content:flex-start">
-                            {nui ? 'Bisherige Oberfläche' : 'Neue Oberfläche'}
-                          </button>
-                        </form>
                         {role === 'admin' && <a href="/benutzer">Benutzer & Rechte</a>}
                         <div class="sep" />
                         <form method="post" action="/abmelden" style="margin:0">

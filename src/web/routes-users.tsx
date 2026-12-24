@@ -133,42 +133,9 @@ export function registerAuthRoutes({ app, deps, page, back }: Ctx) {
             </div>
           </form>
           <div class="card">
-            <h3>Oberfläche</h3>
-            <p class="small mut" style="margin-top:0">
-              Neue Oberfläche: Menü links mit Tagesarbeit oben, Startseite mit Kennzahlen, Eingang für alles
-              Offene. Die bisherige Oberfläche bleibt wählbar – gilt für Ihr Benutzerkonto auf allen Geräten.
-            </p>
-            <form method="post" action="/konto/oberflaeche" class="actions" style="margin-top:0">
-              <input type="hidden" name="zurueck" value="/konto" />
-              <button class={`btn${c.get('uiNew') ? '' : ' sec'}`} name="ui" value="neu">
-                Neue Oberfläche
-              </button>
-              <button class={`btn${c.get('uiNew') ? ' sec' : ''}`} name="ui" value="alt">
-                Bisherige Oberfläche
-              </button>
-            </form>
-          </div>
-          <div class="card">
-            <h3>Menü</h3>
-            <p class="small mut" style="margin-top:0">
-              Wo soll das Hauptmenü stehen? Gilt für Ihr Benutzerkonto auf allen Geräten (Handy: immer über
-              ☰).
-            </p>
-            <form method="post" action="/konto/menue" class="actions" style="margin-top:0">
-              <input type="hidden" name="zurueck" value="/konto" />
-              <button class={`btn${c.get('menuTop') ? ' sec' : ''}`} name="pos" value="links">
-                Links (Seitenleiste)
-              </button>
-              <button class={`btn${c.get('menuTop') ? '' : ' sec'}`} name="pos" value="oben">
-                Oben (Menüleiste)
-              </button>
-            </form>
-          </div>
-          <div class="card">
             <h3>Darstellung</h3>
             <p class="small mut" style="margin-top:0">
-              Gestaltung „Glas“ (wie iPhone) mit eigener Farbe und Durchsichtigkeit – zum Ausprobieren, gilt
-              nur in diesem Browser.
+              Farbe und Durchsichtigkeit der Oberfläche – gilt nur in diesem Browser.
             </p>
             <a class="btn sec" href="/konto/darstellung">
               Darstellung einstellen
@@ -191,10 +158,9 @@ export function registerAuthRoutes({ app, deps, page, back }: Ctx) {
     );
   });
 
-  // Gestaltung „Glas“: Farbe + Durchsichtigkeit je Browser (Cookie vd_design/vd_glas, Ahmed 07.11.)
+  // Farbe + Durchsichtigkeit je Browser (Cookie vd_glas, Ahmed 07.11.); Umschalter Glas/Standard 24.12. entfernt
   app.get('/konto/darstellung', (c) => {
     const ck = c.req.header('cookie') ?? '';
-    const on = !/(?:^|; )vd_design=standard(?:;|$)/.test(ck);
     const q = decodeURIComponent(/(?:^|; )vd_glas=([^;]*)/.exec(ck)?.[1] ?? '');
     const color = (/c=([0-9a-fA-F]{6})/.exec(q)?.[1] ?? GLASS_DEFAULT.color).toLowerCase();
     const tint = Math.min(100, Math.max(0, Number(/t=(\d{1,3})/.exec(q)?.[1] ?? GLASS_DEFAULT.tint)));
@@ -205,16 +171,7 @@ export function registerAuthRoutes({ app, deps, page, back }: Ctx) {
       <>
         <PageHead title="Darstellung" crumbs={[['Mein Konto', '/konto']]} />
         <form method="get" action="/konto/darstellung/speichern" class="card" style="max-width:640px">
-          <h3>Gestaltung</h3>
-          <div class="actions" style="margin-top:0">
-            <label class="chk">
-              <input type="radio" name="art" value="glas" checked={on} /> Glas (wie iPhone)
-            </label>
-            <label class="chk">
-              <input type="radio" name="art" value="standard" checked={!on} /> Standard
-            </label>
-          </div>
-          <h3 style="margin-top:18px">Farbe</h3>
+          <h3>Farbe</h3>
           <div class="actions" style="margin-top:0;flex-wrap:wrap" id="gl-presets">
             {GLASS_PRESETS.map((p) => (
               <button type="button" class="btn sec" data-c={p.c} title={p.label} style={`gap:8px`}>
@@ -251,29 +208,26 @@ export function registerAuthRoutes({ app, deps, page, back }: Ctx) {
           </p>
           <div class="formfoot">
             <button class="btn">Übernehmen</button>
-            <a class="btn ghost" href="/konto/darstellung/speichern?art=glas&c=5a0e27&t=0">
+            <a class="btn ghost" href="/konto/darstellung/speichern?c=5a0e27&t=0">
               Auf Bordeaux zurücksetzen
             </a>
           </div>
         </form>
         <script
           dangerouslySetInnerHTML={{
-            __html: `${GLASS_APPLY_JS};(function(){var h=document.documentElement,c=document.getElementById('gl-c'),v=document.getElementById('gl-cv'),t=document.getElementById('gl-t');function art(){return (document.querySelector('input[name=art]:checked')||{}).value}function upd(){h.classList.toggle('glas',art()==='glas');vdGlasApply(v.value,t.value)}c.addEventListener('input',function(){v.value=c.value.slice(1);upd()});t.addEventListener('input',upd);document.querySelectorAll('input[name=art]').forEach(function(r){r.addEventListener('change',upd)});document.querySelectorAll('#gl-presets [data-c]').forEach(function(b){b.addEventListener('click',function(){v.value=b.dataset.c;c.value='#'+b.dataset.c;upd()})});})();`,
+            __html: `${GLASS_APPLY_JS};(function(){var c=document.getElementById('gl-c'),v=document.getElementById('gl-cv'),t=document.getElementById('gl-t');function upd(){vdGlasApply(v.value,t.value)}c.addEventListener('input',function(){v.value=c.value.slice(1);upd()});t.addEventListener('input',upd);document.querySelectorAll('#gl-presets [data-c]').forEach(function(b){b.addEventListener('click',function(){v.value=b.dataset.c;c.value='#'+b.dataset.c;upd()})});})();`,
           }}
         />
       </>,
     );
   });
   app.get('/konto/darstellung/speichern', (c) => {
-    const glas = c.req.query('art') !== 'standard';
     const col = /^[0-9a-fA-F]{6}$/.test(c.req.query('c') ?? '')
       ? c.req.query('c')!.toLowerCase()
       : GLASS_DEFAULT.color;
     const t = Math.min(100, Math.max(0, Math.round(Number(c.req.query('t') ?? GLASS_DEFAULT.tint)) || 0));
     const year = 31536000;
-    c.header('Set-Cookie', `vd_design=${glas ? 'glas' : 'standard'}; Path=/; Max-Age=${year}; SameSite=Lax`, {
-      append: true,
-    });
+    c.header('Set-Cookie', 'vd_design=; Path=/; Max-Age=0; SameSite=Lax', { append: true });
     c.header(
       'Set-Cookie',
       `vd_glas=${encodeURIComponent(`c=${col}&t=${t}`)}; Path=/; Max-Age=${year}; SameSite=Lax`,
@@ -282,36 +236,6 @@ export function registerAuthRoutes({ app, deps, page, back }: Ctx) {
       },
     );
     return c.redirect('/konto/darstellung', 303);
-  });
-
-  // Menü oben oder links – je Benutzerkonto gespeichert (gilt auf allen Geräten)
-  app.post('/konto/menue', async (c) => {
-    const b = await c.req.parseBody();
-    const pos = b.pos === 'links' ? 'links' : 'oben';
-    await sql`insert into app.user_prefs (user_id, menu_pos) values (${c.get('user').id}, ${pos})
-              on conflict (user_id) do update set menu_pos = excluded.menu_pos, updated_at = now()`;
-    const to = String(b.zurueck ?? '');
-    return c.redirect(/^\/(?!\/)/.test(to) ? to : '/konto', 303);
-  });
-
-  // Menü nach Aufgaben oder bisheriges Menü – je Benutzerkonto (Ahmed 02.12.: „wieder zurück haben können“)
-  app.post('/konto/menuestil', async (c) => {
-    const b = await c.req.parseBody();
-    const stil = b.stil === 'bisher' ? 'bisher' : 'neu';
-    await sql`insert into app.user_prefs (user_id, menu_style) values (${c.get('user').id}, ${stil})
-              on conflict (user_id) do update set menu_style = excluded.menu_style, updated_at = now()`;
-    const to = String(b.zurueck ?? '');
-    return c.redirect(/^\/(?!\/)/.test(to) ? to : '/konto', 303);
-  });
-
-  // Neue oder bisherige Oberfläche – je Benutzerkonto (Rücksprung ohne Code-Änderung, Ahmed 13.11.)
-  app.post('/konto/oberflaeche', async (c) => {
-    const b = await c.req.parseBody();
-    const ui = b.ui === 'alt' ? 'alt' : 'neu';
-    await sql`insert into app.user_prefs (user_id, ui) values (${c.get('user').id}, ${ui})
-              on conflict (user_id) do update set ui = excluded.ui, updated_at = now()`;
-    const to = String(b.zurueck ?? '');
-    return c.redirect(/^\/(?!\/)/.test(to) ? to : '/konto/darstellung', 303);
   });
 
   app.post('/konto', async (c) => {

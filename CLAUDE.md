@@ -7006,3 +7006,12 @@ Testadresse.
   Sitz der Gesellschaft bleiben. Gilt für alle Word-Vorlagen (PDF und Word) und das Objektordner-Paket, ohne neues
   Hochladen (`replaceOldAddress`/`replaceOldPlace` in `word-templates.ts`). Bleibt danach noch etwas Altes stehen
   (z. B. als Bild im Briefkopf), Vorlage an Claude schicken.
+- 2026-12-24: **Alte Oberfläche und alte Designs entfernt** (Ahmed: „entfern alle alten designs und lass die Oberfläche
+  und alles wie es jetzt ist“): Es gibt nur noch die aktuelle Oberfläche (Menü links, Glas-Gestaltung in Bordeaux).
+  Entfernt: „Bisherige Oberfläche“ (Mein Konto, Benutzermenü, `/konto/oberflaeche`), Menü oben/links (`/konto/menue`,
+  `/konto/menuestil`), das alte Seitenleisten-/Leisten-Menü (`MENU`, `NAV_ALIAS`, `MENU_ICON`, `body.menu-top`),
+  Gestaltung „Standard“ (Cookie `vd_design` wird ignoriert bzw. gelöscht, `/design/…` leitet nur noch zurück) und
+  114 CSS-Regeln, die nur das alte Menü/Standard betrafen (`.menu-top`, `nav.menu`, `.side-logo`, `.top-logo`).
+  Farbe und Durchsichtigkeit unter Mein Konto → Darstellung bleiben. Spalten `user_prefs.ui/menu_pos/menu_style`
+  bleiben ungenutzt in der Datenbank (nichts gelöscht). Geprüft: 44 Bildschirmfotos (22 Seiten PC + Handy) vorher/
+  nachher pixelgleich; `e2e:menu` neu (12 Prüfungen), `e2e:login` 47 grün.

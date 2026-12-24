@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { formatDateDe, todayBerlin } from '../domain/invoice/calc.js';
 import { parseEuro } from '../domain/money/money.js';
 import { BusinessError } from '../services/errors.js';
-import { offsetAdvance, openAdvances } from '../services/advances.js';
+import { invoiceOffsets, offsetAdvance, openAdvances } from '../services/advances.js';
 import { getSupplier } from '../services/inventory.js';
 import { listIncoming } from '../services/purchasing.js';
 import {
@@ -111,7 +111,10 @@ export function registerNuBillingRoutes({ app, deps, page, back }: Ctx) {
             </div>
           </td>
           <td class="r">{anz(s.lines.length, 'Position', 'Positionen')}</td>
-          <td class="r">{s.billedTotal ? euro(s.billedTotal) : '–'}</td>
+          <td class="r">
+            {s.billedTotal ? euro(s.billedTotal) : '–'}
+            {!!s.advanceOffset && <div class="small mut">abzgl. Vorschuss {euro(s.advanceOffset)}</div>}
+          </td>
           <td class="r">
             <b>{nOpen ? euro(s.openTotal) : '–'}</b>
           </td>
@@ -221,6 +224,9 @@ export function registerNuBillingRoutes({ app, deps, page, back }: Ctx) {
     ]);
     const sameMonth = notes.filter((n) => n.period_month.slice(0, 7) === month);
     const advOpen = advMap.get(id) ?? 0n;
+    const invOffs = await invoiceOffsets(sql, [
+      ...new Set(st.lines.flatMap((l) => l.invoices.map((i) => i.id))),
+    ]);
     const rc = s.self_billing_vat ? s.self_billing_vat === '13b' : (last[0]?.reverse_charge ?? true);
     const anyOpen = st.lines.some((l) => l.state === 'offen');
     const rid = randomUUID();
@@ -339,6 +345,9 @@ export function registerNuBillingRoutes({ app, deps, page, back }: Ctx) {
                           {l.invoices.map((i) => (
                             <div>
                               <a href={`/rechnungseingang/${i.id}`}>{i.invoice_no}</a>
+                              {!!invOffs.get(i.id) && (
+                                <span class="mut"> · abzgl. Vorschuss {euro(invOffs.get(i.id)!)}</span>
+                              )}
                             </div>
                           ))}
                           {l.state === 'keine' && l.skipReason && <div class="mut">{l.skipReason}</div>}

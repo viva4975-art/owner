@@ -6990,3 +6990,11 @@ Testadresse.
   Auftraggeber, „vorlegen bis“, Gebühr erstatten. PDF oder Word; nichts wird abgelegt. Word-Teil gemeinsam mit der
   Witterungs-Bestätigung in `src/services/simple-docx.ts`. **Datenschutz:** Führungszeugnis nur einsehen, Datum und
   Ergebnis vermerken, nicht kopieren/ablegen.
+- 2026-12-24: **NU-Abrechnung: einmalige Bestellung mit Rechnung im Folgemonat** (Ahmed, SN Gebäudereinigung: Arbeit im
+  November, Rechnung 26059 vom 15.12. mit Vorschuss – stand in der Abrechnung November weiter als „1 offen“ 4.500 €):
+  Bei einmaligen Bestellungen deckt eine ausdrücklich zugeordnete Eingangsrechnung (Bestellung bzw. Zeile „Bestellung +
+  Monat“) die Ausführung jetzt unabhängig vom Monat der Rechnung (`coverFor` in `expected-invoices.ts`; vorher nur im
+  Monat der Ausführung). Gilt auch für „Rechnung erwartet“ und die Spalte Abrechnung. Rechnungen ohne Zuordnung bleiben
+  wie bisher an den Monat gebunden. **Vorschuss:** Übersicht NU-Abrechnung zeigt unter „abgerechnet“ „abzgl. Vorschuss …“,
+  die Abrechnungsseite des NU je Rechnung den verrechneten Vorschuss (`Statement.advanceOffset`). Test
+  `nu-statement-once.db.test.ts`.

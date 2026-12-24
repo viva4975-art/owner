@@ -71,6 +71,8 @@ export interface Statement {
   /** Summe der offenen Zeilen */
   openTotal: bigint;
   billedTotal: bigint;
+  /** an den Rechnungen der abgerechneten Positionen verrechnete Vorschüsse */
+  advanceOffset?: bigint;
 }
 
 const euro = (c: bigint) => formatEuro(c as Cents);
@@ -306,6 +308,13 @@ export async function nuStatements(
       if (l.state === 'offen') s.openTotal += l.amount ?? 0n;
       if (l.state === 'abgerechnet') s.billedTotal += l.amount ?? 0n;
     }
+  }
+  // Vorschüsse, die an den Rechnungen dieser Abrechnung verrechnet sind (Ahmed 24.12.)
+  const invIds = [...new Set(out.flatMap((s) => s.lines.flatMap((l) => l.invoices.map((i) => i.id))))];
+  const offs = await invoiceOffsets(sql, invIds);
+  for (const s of out) {
+    const mine = [...new Set(s.lines.flatMap((l) => l.invoices.map((i) => i.id)))];
+    s.advanceOffset = mine.reduce((a, id) => a + (offs.get(id) ?? 0n), 0n);
   }
   return out;
 }

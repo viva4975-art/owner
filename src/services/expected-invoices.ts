@@ -100,7 +100,10 @@ function coverFor(
         (!c.peers?.length || (c.peers.length === 1 && c.peers[0] === o.id)));
     if (!mine) continue;
     const upper = c.how === 'link' ? p.end.slice(0, 7) : last;
-    if (c.m >= p.start && c.m <= upper && !out.has(c.id))
+    // einmalige Bestellung: eine ausdrücklich zugeordnete Rechnung deckt die Ausführung, egal in welchem Monat sie
+    // datiert ist (Ahmed 24.12.: Arbeit im November, Rechnung vom 15.12. stand in der Abrechnung weiter als „offen“)
+    const anyMonth = step === 0 && c.how !== 'loose';
+    if ((anyMonth || (c.m >= p.start && c.m <= upper)) && !out.has(c.id))
       out.set(c.id, { id: c.id, invoice_no: c.invoice_no, net: c.net, loose: c.how === 'loose' });
   }
   return [...out.values()];

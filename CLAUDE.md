@@ -7015,3 +7015,19 @@ Testadresse.
   Farbe und Durchsichtigkeit unter Mein Konto → Darstellung bleiben. Spalten `user_prefs.ui/menu_pos/menu_style`
   bleiben ungenutzt in der Datenbank (nichts gelöscht). Geprüft: 44 Bildschirmfotos (22 Seiten PC + Handy) vorher/
   nachher pixelgleich; `e2e:menu` neu (12 Prüfungen), `e2e:login` 47 grün.
+- 2026-12-24: **Schwerbehinderten-Pflichtplätze-Rechner** (Ahmed: „alle auch ausgeschiedene pro Monat, abzüglich unter 18
+  Wochenstunden usw.“): Auswertungen → Urlaub & Krankheit → Reiter **Schwerbehinderung** (`/auswertungen/schwerbehinderung`,
+  nur Admin/Personal – Gesundheitsdaten Art. 9 DSGVO; `src/domain/hr/sb-quota.ts`, `src/services/sb-quota.ts`,
+  `routes-sb-quota.tsx`, Migration `20270237000001`). Je Monat des Jahres: alle Beschäftigten (auch Ausgeschiedene und
+  frühere Beschäftigungszeiten aus `employee_employments`, gezählt bei mind. einem Tag im Monat) − unter 18 Std./Woche
+  (Stand am letzten Beschäftigungstag, Stunden-Verlauf) − Beschäftigung bis 8 Wochen − Auszubildende (Tag „Azubi“) −
+  Geschäftsführer (abschaltbar) = Arbeitsplätze (§ 156 Abs. 3, § 157 SGB IX); Pflichtplätze 5 % je Monat (ab ,5 auf-, bei
+  < 60 Ø abrunden; < 20 keine Pflicht, < 40 = 1, < 60 = 2), besetzt = schwerbehinderte/gleichgestellte mit mind. 18 Std.
+  (darunter nur mit Zulassung der BA), Azubis doppelt, Mehrfachanrechnung laut Bescheid. Quote im Jahresdurchschnitt,
+  Ausgleichsabgabe = (Summe Pflichtplätze − Summe besetzt) × Betrag nach Quote (§ 160). Schwerbehinderung/Gleichstellung
+  je Mitarbeiter (Art, GdB, gültig ab/bis, Anrechnung, unter 18 Std. zugelassen) direkt auf der Seite eintragen/löschen
+  (`app.employee_disability`, Protokoll ohne Gesundheitsdaten). Beträge je Jahr (`app.sb_levy_rates`, hinterlegt ab 2024
+  140/245/360/720 €, nur Admin änderbar; fehlt ein Jahr → gelber Hinweis). Liste je Mitarbeiter mit Monatszeichen,
+  Export PDF/Excel. **Ahmed: Schwerbehinderte eintragen, Beträge für 2025/2026 laut Bekanntmachung bzw. IW-Elan prüfen;
+  Anzeige und Abgabe bis 31.03. des Folgejahres.** Kleinbetriebsregeln (< 60) nicht gerechnet. Tests `sb-quota.test.ts`,
+  `sb-quota.db.test.ts`.

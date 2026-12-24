@@ -101,6 +101,12 @@ export const REPORTS: (Tab & { text: string })[] = [
     href: '/auswertungen/ausfallzeiten',
     text: 'Ø Urlaubs- und Krankheitstage, Kranken-/Ausfallquote und Ausfallzuschlag für die Kalkulation',
   },
+  {
+    key: 'schwerbehinderung',
+    label: 'Schwerbehinderten-Pflichtplätze',
+    href: '/auswertungen/schwerbehinderung',
+    text: 'Arbeitsplätze je Monat (ohne unter 18 Std. usw.), Pflichtplätze, Quote, Ausgleichsabgabe',
+  },
 ];
 
 /** Reiter aller Auswertungen, die die Rolle öffnen darf. */

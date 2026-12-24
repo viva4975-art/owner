@@ -1591,6 +1591,7 @@ export const SECTION_TABS: { label: string; href: string; also?: string[] }[][] 
     { label: 'Urlaubskonten', href: '/auswertungen/urlaub' },
     { label: 'Krankheitstage', href: '/auswertungen/krankheit' },
     { label: 'Ausfallzeiten (Kalkulation)', href: '/auswertungen/ausfallzeiten' },
+    { label: 'Schwerbehinderung', href: '/auswertungen/schwerbehinderung' },
   ],
 ];
 

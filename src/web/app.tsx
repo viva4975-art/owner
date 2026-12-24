@@ -56,6 +56,7 @@ import { registerSiteClosureRoutes } from './routes-site-closures.js';
 import { registerCyclicRoutes } from './routes-cyclic.js';
 import { registerSiteTimesheetRoutes } from './routes-site-timesheet.js';
 import { registerAbsenceStatsRoutes } from './routes-absence-stats.js';
+import { registerSbQuotaRoutes } from './routes-sb-quota.js';
 import { registerTransferRoutes } from './routes-transfer.js';
 import { registerBankRoutes } from './routes-bank.js';
 import { registerImportRoutes } from './routes-import.js';
@@ -785,6 +786,7 @@ export function createApp(deps: Deps) {
   registerPlanningMonthRoutes(ctx);
   registerReportRoutes(ctx);
   registerAbsenceStatsRoutes(ctx);
+  registerSbQuotaRoutes(ctx);
   registerSchoolLeaveRoutes(ctx);
   registerSiteClosureRoutes(ctx);
   registerCyclicRoutes(ctx);

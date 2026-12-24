@@ -59,6 +59,8 @@ const RULES: [RegExp, Role[]][] = [
   [/^\/urlaub\/[0-9a-f-]{36}\/(loeschen|stunden)/, ['admin', 'personal', 'buchhaltung']],
   // Objektleitung: nur ihre eingeplanten Leute (Filter in routes-planning, Ahmed 14.10.)
   [/^\/urlaub(\/|$)/, ['admin', 'personal', 'buchhaltung', 'objektleitung']],
+  // Schwerbehinderung = Gesundheitsdaten (Art. 9 DSGVO): nur Admin/Personal
+  [/^\/auswertungen\/schwerbehinderung([/.]|$)/, HR],
   [/^\/auswertungen\/(urlaub|krankheit|ausfallzeiten)([/.]|$)/, ['admin', 'personal', 'buchhaltung']],
   [/^\/auswertungen\/stunden([/.]|$)/, HR],
   [/^\/auswertungen\/dienste([/.]|$)/, ALL],
@@ -238,6 +240,11 @@ export const PERM_GROUPS: { label: string; areas: PermArea[] }[] = [
         key: 'urlaub-krank',
         label: 'Urlaub & Krankheit (Auswertung)',
         prefixes: ['/auswertungen/urlaub', '/auswertungen/krankheit', '/auswertungen/ausfallzeiten'],
+      },
+      {
+        key: 'schwerbehinderung',
+        label: 'Schwerbehinderten-Pflichtplätze',
+        prefixes: ['/auswertungen/schwerbehinderung'],
       },
       { key: 'einstellungen', label: 'Einstellungen (ohne Admin-Bereiche)', prefixes: ['/einstellungen'] },
     ],

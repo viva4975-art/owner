@@ -214,7 +214,8 @@ export async function collectReminders(
   // Einsätze von gestern ohne erfasste Zeit (nicht abwesend, kein Ausfall)
   const y = addDays(today, -1);
   const missing = (await plannedShifts(sql, { from: y, to: y })).filter(
-    (s) => !s.entry && !s.absence && s.exception?.kind !== 'ausfall' && keepSite(s.plan.site_id),
+    (s) =>
+      !s.entry && !s.absence && !s.holiday && s.exception?.kind !== 'ausfall' && keepSite(s.plan.site_id),
   );
   if (missing.length)
     out.push({

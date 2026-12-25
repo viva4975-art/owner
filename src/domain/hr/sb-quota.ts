@@ -64,6 +64,9 @@ export interface SbRates {
   r2: number;
   r3: number;
   r4: number;
+  /** Kleinbetrieb unter 40 bzw. unter 60 Arbeitsplätzen, wenn niemand besetzt ist (§ 160 Abs. 2 S. 2) */
+  zero40: number;
+  zero60: number;
 }
 
 export interface SbResult {
@@ -80,7 +83,7 @@ export interface SbResult {
   rate: number;
   rateTier: 1 | 2 | 3 | 4 | 0;
   levyCents: number;
-  /** Sonderregel Kleinbetrieb (< 60 Arbeitsplätze): Abgabe nicht gerechnet, nur Hinweis */
+  /** Kleinbetrieb (< 60 Arbeitsplätze im Jahresdurchschnitt): Satz nach besetzten Plätzen statt nach Quote */
   smallEmployer: boolean;
 }
 
@@ -105,6 +108,12 @@ export function rateTier(quota: number, filledAny: boolean): 1 | 2 | 3 | 4 | 0 {
   if (quota >= 0.02) return 2;
   if (filledAny && quota > 0) return 3;
   return 4;
+}
+
+/** Satz je unbesetztem Pflichtplatz und Monat im Kleinbetrieb (§ 160 Abs. 2 S. 2 SGB IX). */
+export function smallEmployerRate(avgPlaces: number, avgFilled: number, r: SbRates): number {
+  if (avgPlaces < 40) return avgFilled >= 1 ? 0 : avgFilled > 0 ? r.r1 : r.zero40;
+  return avgFilled >= 2 ? 0 : avgFilled >= 1 ? r.r1 : avgFilled > 0 ? r.r2 : r.zero60;
 }
 
 /**
@@ -186,8 +195,17 @@ export function sbQuota(
     months.reduce((s, x) => s + x.required, 0) - months.reduce((s, x) => s + x.filled, 0),
   );
   const tier = noDuty || smallEmployer ? 0 : rateTier(quota, avgFilled > 0);
-  const rate =
-    tier === 1 ? rates.r1 : tier === 2 ? rates.r2 : tier === 3 ? rates.r3 : tier === 4 ? rates.r4 : 0;
+  const rate = smallEmployer
+    ? smallEmployerRate(avgPlaces, avgFilled, rates)
+    : tier === 1
+      ? rates.r1
+      : tier === 2
+        ? rates.r2
+        : tier === 3
+          ? rates.r3
+          : tier === 4
+            ? rates.r4
+            : 0;
   return {
     year,
     months,

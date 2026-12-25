@@ -45,7 +45,7 @@ import { encodeCp1252 } from '../services/datev.js';
 import type { Context } from 'hono';
 import type { AppEnv, Ctx } from './app.js';
 import { arr, str } from './forms.js';
-import { PageHead, dateDe, euro } from './layout.js';
+import { PageHead, anz, dateDe, euro } from './layout.js';
 import { Icon } from './icons.js';
 import type { WageType } from '../services/payroll.js';
 
@@ -773,6 +773,13 @@ ${absenceCss(
             <tbody>
               {rows.map((x) => {
                 const { e, s, sg, state, p } = x;
+                const hints = p
+                  ? [
+                      p.uncoveredSundayHolidayMinutes,
+                      p.holidayWorkedAsLfzMinutes,
+                      p.absenceConflictMinutes,
+                    ].filter((m) => m > 0).length
+                  : 0;
                 return (
                   <tr>
                     {d.view === 'stunden' && (
@@ -797,44 +804,49 @@ ${absenceCss(
                       <div class="small mut">
                         {EMPLOYMENT_TYPES[e.employment_type]}
                         {p && !p.wage_cents && <span class="badge warn"> Lohn fehlt</span>}
-                        {p && p.uncoveredSundayHolidayMinutes > 0 && (
-                          <div
-                            class="small"
-                            style="color:var(--warn)"
-                            title="Zeit an Sonntagen ohne Einsatz „auch an Sonn- und Feiertagen“ – kein Zuschlag berechnet"
-                          >
-                            {(p.uncoveredSundayHolidayMinutes / 60).toLocaleString('de-DE', {
-                              maximumFractionDigits: 2,
-                            })}{' '}
-                            Std. Sonn-/Feiertag ohne Zuschlag
-                          </div>
-                        )}
-                        {p && p.holidayWorkedAsLfzMinutes > 0 && (
-                          <div
-                            class="small"
-                            style="color:var(--warn)"
-                            title="Zeit an Feiertagen ohne Einsatz „auch an Sonn- und Feiertagen“ – als Feiertagslohn gezählt, nicht als Arbeit mit Zuschlag"
-                          >
-                            {(p.holidayWorkedAsLfzMinutes / 60).toLocaleString('de-DE', {
-                              maximumFractionDigits: 2,
-                            })}{' '}
-                            Std. am Feiertag gearbeitet → Feiertagslohn
-                          </div>
-                        )}
-                        {p && p.absenceConflictMinutes > 0 && (
-                          <div
-                            class="small"
-                            style="color:var(--warn)"
-                            title="An diesen Tagen ist eine ganztägige Abwesenheit eingetragen – die Abwesenheit zählt, die erfasste Zeit nicht. Hat die Person wirklich gearbeitet: Abwesenheit ändern oder löschen; sonst die Zeit entfernen."
-                          >
-                            {(p.absenceConflictMinutes / 60).toLocaleString('de-DE', {
-                              maximumFractionDigits: 2,
-                            })}{' '}
-                            Std. erfasst an Abwesenheitstagen → nicht gezählt
-                          </div>
-                        )}
                         {(s.open.running > 0 || s.open.pending > 0) && (
                           <span class="badge warn"> offene Zeiten</span>
+                        )}
+                        {hints > 0 && (
+                          <details class="ts-hint">
+                            <summary>{anz(hints, 'Hinweis', 'Hinweise')}</summary>
+                            {p && p.uncoveredSundayHolidayMinutes > 0 && (
+                              <div
+                                class="small"
+                                style="color:var(--warn)"
+                                title="Zeit an Sonntagen ohne Einsatz „auch an Sonn- und Feiertagen“ – kein Zuschlag berechnet"
+                              >
+                                {(p.uncoveredSundayHolidayMinutes / 60).toLocaleString('de-DE', {
+                                  maximumFractionDigits: 2,
+                                })}{' '}
+                                Std. Sonn-/Feiertag ohne Zuschlag
+                              </div>
+                            )}
+                            {p && p.holidayWorkedAsLfzMinutes > 0 && (
+                              <div
+                                class="small"
+                                style="color:var(--warn)"
+                                title="Zeit an Feiertagen ohne Einsatz „auch an Sonn- und Feiertagen“ – als Feiertagslohn gezählt, nicht als Arbeit mit Zuschlag"
+                              >
+                                {(p.holidayWorkedAsLfzMinutes / 60).toLocaleString('de-DE', {
+                                  maximumFractionDigits: 2,
+                                })}{' '}
+                                Std. am Feiertag gearbeitet → Feiertagslohn
+                              </div>
+                            )}
+                            {p && p.absenceConflictMinutes > 0 && (
+                              <div
+                                class="small"
+                                style="color:var(--warn)"
+                                title="An diesen Tagen ist eine ganztägige Abwesenheit eingetragen – die Abwesenheit zählt, die erfasste Zeit nicht. Hat die Person wirklich gearbeitet: Abwesenheit ändern oder löschen; sonst die Zeit entfernen."
+                              >
+                                {(p.absenceConflictMinutes / 60).toLocaleString('de-DE', {
+                                  maximumFractionDigits: 2,
+                                })}{' '}
+                                Std. erfasst an Abwesenheitstagen → nicht gezählt
+                              </div>
+                            )}
+                          </details>
                         )}
                       </div>
                     </td>
@@ -866,12 +878,14 @@ ${absenceCss(
                         </td>
                         <td>
                           <a
-                            class="btn sm sec"
+                            class="icon-lnk"
                             href={`/personal/${e.id}/stundenzettel/druck?monat=${month}${d.onlySite ? `&objekt=${encodeURIComponent(d.siteName)}` : ''}`}
                             target="_blank"
                             rel="noopener"
+                            title="Stundenliste drucken"
+                            aria-label={`Stundenliste ${e.last_name} drucken`}
                           >
-                            Drucken
+                            <Icon name="printer" size={16} />
                           </a>
                         </td>
                       </>

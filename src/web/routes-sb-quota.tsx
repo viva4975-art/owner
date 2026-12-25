@@ -141,16 +141,24 @@ export function registerSbQuotaRoutes({ app, deps, page, back }: Ctx) {
             [
               'Pflichtplätze',
               n2(r.avgRequired),
-              r.noDuty ? 'keine Pflicht (< 20 Arbeitsplätze)' : '5 % je Monat',
+              r.noDuty
+                ? 'keine Pflicht (< 20 Arbeitsplätze)'
+                : r.smallEmployer
+                  ? 'fest, weil unter 60 Arbeitsplätze'
+                  : '5 % je Monat',
             ],
-            ['besetzt', n2(r.avgFilled), 'Schwerbehinderte/Gleichgestellte'],
-            ['Beschäftigungsquote', pct(r.quota), r.quota >= 0.05 ? 'Pflicht erfüllt' : 'Pflicht: 5 %'],
+            ['besetzt', n2(r.avgFilled), 'Schwerbehinderte, Gleichgestellte'],
+            [
+              'Beschäftigungsquote',
+              pct(r.quota),
+              r.openMonths === 0 ? 'Pflicht erfüllt' : r.smallEmployer ? 'nur zur Info' : 'Pflicht: 5 %',
+            ],
             ['Unbesetzt im Jahr', String(r.openMonths), 'Pflichtplatz-Monate'],
             [
               'Ausgleichsabgabe',
-              r.smallEmployer ? '–' : euro(BigInt(r.levyCents)),
+              euro(BigInt(r.levyCents)),
               r.smallEmployer
-                ? 'Kleinbetrieb – Sonderregeln, selbst prüfen'
+                ? `Kleinbetrieb (unter 60) · ${euro(BigInt(r.rate))} je Platz und Monat`
                 : r.rateTier
                   ? `${TIER[r.rateTier]} · ${euro(BigInt(r.rate))} je Monat`
                   : TIER[0]!,
@@ -164,9 +172,9 @@ export function registerSbQuotaRoutes({ app, deps, page, back }: Ctx) {
           ))}
         </div>
         {!rates.exact && (
-          <div class="flash err">
-            Für {year} sind keine Beträge der Ausgleichsabgabe hinterlegt – gerechnet mit den Beträgen ab{' '}
-            {rates.fromYear ?? 2024}. Bitte unten prüfen und eintragen.
+          <div class="small mut" style="margin:8px 0">
+            Gerechnet mit den Beträgen ab {rates.fromYear ?? 2024}. Neue Beträge für {year} bitte bei der
+            Anzeige mit IW-Elan abgleichen und unten eintragen.
           </div>
         )}
         {missing.length > 0 && (
@@ -398,6 +406,8 @@ export function registerSbQuotaRoutes({ app, deps, page, back }: Ctx) {
                     ['r2', 'Quote 2 % bis unter 3 %', rates.r2],
                     ['r3', 'Quote über 0 bis unter 2 %', rates.r3],
                     ['r4', 'Quote 0 % (niemand besetzt)', rates.r4],
+                    ['zero40', 'unter 40 Arbeitsplätze, niemand besetzt', rates.zero40],
+                    ['zero60', '40 bis 59 Arbeitsplätze, niemand besetzt', rates.zero60],
                   ] as const
                 ).map(([k, l, v]) => (
                   <tr>
@@ -434,9 +444,11 @@ export function registerSbQuotaRoutes({ app, deps, page, back }: Ctx) {
             {isAdmin && <button class="btn sm sec">Beträge für {year} speichern</button>}
           </form>
           <p class="small mut" style="margin-bottom:0">
-            Hinterlegt: ab 2024 140 / 245 / 360 / 720 € (§ 160 Abs. 2 SGB IX). Die Beträge werden regelmäßig
-            angepasst – für jedes Jahr mit der Bekanntmachung bzw. IW-Elan abgleichen. Anzeige an die Agentur
-            für Arbeit und Zahlung der Abgabe bis 31.03. des Folgejahres.
+            Hinterlegt: 2024 140 / 245 / 360 / 720 €, ab 2025 155 / 275 / 405 / 815 € (§ 160 Abs. 2 SGB IX).
+            Unter 60 Arbeitsplätzen zählt nicht die Quote, sondern wie viele Plätze besetzt sind: 40–59 Plätze
+            mit mindestens einer Person der erste Satz, darunter der zweite; unter 40 Plätzen der erste. Die
+            Beträge werden regelmäßig angepasst – für jedes Jahr mit der Bekanntmachung bzw. IW-Elan
+            abgleichen. Anzeige an die Agentur für Arbeit und Zahlung der Abgabe bis 31.03. des Folgejahres.
           </p>
         </div>
       </>,
@@ -487,6 +499,8 @@ export function registerSbQuotaRoutes({ app, deps, page, back }: Ctx) {
         r2: cents('r2'),
         r3: cents('r3'),
         r4: cents('r4'),
+        zero40: cents('zero40'),
+        zero60: cents('zero60'),
         countGf: str(b, 'count_gf') === '1',
       },
       c.get('actor'),
@@ -510,7 +524,7 @@ export function registerSbQuotaRoutes({ app, deps, page, back }: Ctx) {
     }
     const pdf = await renderTablePdf({
       title: `Schwerbehinderten-Pflichtplätze ${year}`,
-      subtitle: `Ø Arbeitsplätze ${n2(r.avgPlaces)} · Ø Pflichtplätze ${n2(r.avgRequired)} · Ø besetzt ${n2(r.avgFilled)} · Quote ${pct(r.quota)} · unbesetzt im Jahr ${r.openMonths} · Ausgleichsabgabe ${r.smallEmployer ? 'Kleinbetrieb – selbst prüfen' : euro(BigInt(r.levyCents))} · Stand ${dateDe(todayBerlin())}`,
+      subtitle: `Ø Arbeitsplätze ${n2(r.avgPlaces)} · Ø Pflichtplätze ${n2(r.avgRequired)} · Ø besetzt ${n2(r.avgFilled)} · Quote ${pct(r.quota)} · unbesetzt im Jahr ${r.openMonths} · Ausgleichsabgabe ${euro(BigInt(r.levyCents))}${r.smallEmployer ? ' (Kleinbetrieb)' : ''} · Stand ${dateDe(todayBerlin())}`,
       columns: COLS.map((label, i) => ({
         label,
         width: i ? 70 : 170,
@@ -567,10 +581,7 @@ export function registerSbQuotaRoutes({ app, deps, page, back }: Ctx) {
             { n: r.openMonths, fmt: 'int' },
           ],
           ['Beschäftigungsquote', { n: r.quota, fmt: 'pct' }],
-          [
-            'Ausgleichsabgabe',
-            r.smallEmployer ? 'Kleinbetrieb – selbst prüfen' : { n: r.levyCents / 100, fmt: 'eur' },
-          ],
+          ['Ausgleichsabgabe', { n: r.levyCents / 100, fmt: 'eur' }],
         ],
       },
       {

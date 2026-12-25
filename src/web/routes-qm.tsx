@@ -434,6 +434,7 @@ export function registerQmRoutes({ app, deps, back, page }: Ctx) {
       (s) =>
         (scope === null || scope.includes(s.plan.site_id)) &&
         !s.absence &&
+        !s.holiday &&
         !s.entry &&
         s.exception?.kind !== 'ausfall' &&
         s.plan.start_time <= now,

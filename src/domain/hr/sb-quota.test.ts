@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type SbEmployee, rateTier, requiredPlaces, sbQuota } from './sb-quota.js';
+import { type SbEmployee, rateTier, requiredPlaces, sbQuota, smallEmployerRate } from './sb-quota.js';
 
-const RATES = { year: 2026, r1: 14000, r2: 24500, r3: 36000, r4: 72000 };
+const RATES = { year: 2026, r1: 14000, r2: 24500, r3: 36000, r4: 72000, zero40: 21000, zero60: 41000 };
 const emp = (id: string, o: Partial<SbEmployee> & { h?: number | null } = {}): SbEmployee => ({
   id,
   name: id,
@@ -29,6 +29,39 @@ describe('requiredPlaces', () => {
     expect(rateTier(0.01, true)).toBe(3);
     expect(rateTier(0, false)).toBe(4);
     expect(rateTier(0.05, true)).toBe(0);
+  });
+});
+
+describe('Kleinbetrieb', () => {
+  it('Satz nach besetzten Plätzen statt Quote', () => {
+    expect(smallEmployerRate(48, 1, RATES)).toBe(14000);
+    expect(smallEmployerRate(48, 0.5, RATES)).toBe(24500);
+    expect(smallEmployerRate(48, 0, RATES)).toBe(41000);
+    expect(smallEmployerRate(48, 2, RATES)).toBe(0);
+    expect(smallEmployerRate(30, 0, RATES)).toBe(21000);
+    expect(smallEmployerRate(30, 0.5, RATES)).toBe(14000);
+  });
+  it('48 Arbeitsplätze, 1 besetzt → 12 × Satz 1', () => {
+    const list = Array.from({ length: 48 }, (_, i) =>
+      emp(
+        `k${i}`,
+        i === 0
+          ? {
+              disability: [
+                {
+                  kind: 'schwer',
+                  gdb: 50,
+                  valid_from: '2020-01-01',
+                  valid_to: null,
+                  factor: 1,
+                  under18_ok: false,
+                },
+              ],
+            }
+          : {},
+      ),
+    );
+    expect(sbQuota(2026, list, RATES).levyCents).toBe(12 * 14000);
   });
 });
 

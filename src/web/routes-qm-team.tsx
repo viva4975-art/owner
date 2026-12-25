@@ -487,7 +487,10 @@ export function registerQmTeamRoutes({ app, deps }: Ctx) {
     ]);
     const now = new Date();
     const nowHm = clock(now);
-    const planned = shifts.filter((s) => inScope(s.plan.site_id) && s.exception?.kind !== 'ausfall');
+    const planned = shifts.filter(
+      (s) => inScope(s.plan.site_id) && s.exception?.kind !== 'ausfall' && !(s.holiday && !s.entry),
+    );
+    const freeHoliday = shifts.find((s) => s.holiday)?.holiday;
     const usedEntries = new Set(planned.map((s) => s.entry?.id).filter(Boolean));
     const extra = entries.filter(
       (e) => inScope(e.site_id) && !usedEntries.has(e.id) && e.status !== 'abgelehnt',
@@ -540,7 +543,13 @@ export function registerQmTeamRoutes({ app, deps }: Ctx) {
         )}
         <div class="tm-card">
           <h2>Einsätze heute ({planned.length})</h2>
-          {planned.length === 0 && <div class="mut">Heute keine geplanten Einsätze.</div>}
+          {planned.length === 0 && (
+            <div class="mut">
+              {freeHoliday
+                ? `Feiertag (${freeHoliday}) – alle geplanten Einsätze sind frei.`
+                : 'Heute keine geplanten Einsätze.'}
+            </div>
+          )}
           {planned
             // Wichtiges zuerst: nicht gestempelt → läuft → geplant → abwesend → erledigt (Bedientest 10.10.)
             .sort((a, b) => rank(a) - rank(b) || a.plan.start_time.localeCompare(b.plan.start_time))

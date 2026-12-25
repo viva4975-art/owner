@@ -68,7 +68,26 @@ tbody tr{transition:background-color .12s ease}
 .pb-ev.open{background:#f4f4f6!important;color:#55555a!important;box-shadow:inset 3px 0 0 #c9c9cf,inset 0 0 0 1px #e4e4e8!important}
 .pb-ev.changed{outline:0!important;background:#fff!important;box-shadow:inset 3px 0 0 #c9879d,inset 0 0 0 1px #e9cfd8!important;background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(90,14,39,.04) 6px 12px)!important}
 .pb-ev.absent{background:#fdf1f1!important;color:#8f2a2a!important;box-shadow:inset 3px 0 0 #d64545,inset 0 0 0 1px #f2d2d2!important}
+.pb-ev.free{background:#f4f4f6!important;color:#6e6e73!important;box-shadow:inset 3px 0 0 #dcdce1,inset 0 0 0 1px #ececf0!important}
 .pb-legend .pb-ev:hover{transform:none}
+/* Kalkulation: eine Zeile je Objekt (Audit 25.12.) */
+.cost-sub{display:flex;gap:4px 8px;align-items:center;flex-wrap:nowrap;margin-top:1px;max-width:230px}
+.cost-sub .cs-k{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cost-sub a{white-space:nowrap;flex:none}
+html.glas .cost-sub .cost-flag{display:inline-block;margin:0;white-space:nowrap;flex:none;font-size:11px;padding:0 7px}
+.cost-tbl.no-c6 tr>:nth-child(6):not([colspan]),.cost-tbl.no-c8 tr>:nth-child(8):not([colspan]){display:none}
+.cost-tbl td:first-child{min-width:170px;max-width:246px}
+html.glas main .cost-tbl th{white-space:normal;hyphens:auto;vertical-align:bottom;line-height:1.25}
+html.glas main .cost-tbl td{font-size:12px}
+html.glas main .cost-tbl td,html.glas main .cost-tbl th{padding-left:8px!important;padding-right:8px!important}
+html.glas main .cost-tbl td.r .hh{display:inline}
+html.glas main .cost-tbl td.r .hh-l{display:none}
+.cost-tbl .hh-ist::before{content:"/ ";font-weight:400;color:var(--mut)}
+@media(max-width:760px){html.glas body.nui main .badge:not(table *){white-space:normal!important}main .btn{max-width:100%;white-space:normal}}
+.ts-hint{display:inline-block;margin-left:6px;vertical-align:top}
+.ts-hint>summary{cursor:pointer;color:var(--warn);font-weight:600}
+.icon-lnk{display:inline-flex;padding:4px;border-radius:6px;color:var(--mut)}
+.icon-lnk:hover{color:var(--g-acc);background:var(--tint-2)}
 
 ${AKP_CSS}
 /* Einsatz erstellen: Feld „Dauer“ so hoch wie die Zeitfelder daneben. */

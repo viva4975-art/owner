@@ -93,9 +93,14 @@ describe.skipIf(!available)('Schwerbehinderten-Pflichtplätze', () => {
 
   it('Beträge je Jahr, sonst letztes Jahr', async () => {
     const r = await sbRates(sql, 2026);
-    expect(r).toMatchObject({ r1: 14000, r4: 72000, exact: false });
-    await saveSbRates(sql, 2026, { r1: 15500, r2: 27500, r3: 40500, r4: 81500, countGf: true }, 't');
-    expect(await sbRates(sql, 2026)).toMatchObject({ r1: 15500, exact: true, countGf: true });
-    expect(await sbRates(sql, 2025)).toMatchObject({ r1: 14000, exact: false });
+    expect(r).toMatchObject({ r1: 15500, r4: 81500, zero60: 46500, exact: false });
+    await saveSbRates(
+      sql,
+      2026,
+      { r1: 15600, r2: 27500, r3: 40500, r4: 81500, zero40: 23500, zero60: 46500, countGf: true },
+      't',
+    );
+    expect(await sbRates(sql, 2026)).toMatchObject({ r1: 15600, exact: true, countGf: true });
+    expect(await sbRates(sql, 2024)).toMatchObject({ r1: 14000, exact: true });
   });
 });

@@ -336,7 +336,11 @@ export function stripForbiddenLinks(html: string, role: Role): string {
       if (canOpen(role, path)) return all;
       const attrs = `${pre} ${post}`;
       if (/\bclass="[^"]*\bbtn\b/.test(attrs)) return '';
-      return `<span>${inner}</span>`;
+      // Schilder behalten ihre Gestaltung (sonst kleben mehrere als Text aneinander)
+      const cls = /\bclass="([^"]*\bbadge\b[^"]*)"/.exec(attrs)?.[1];
+      return cls
+        ? `<span class="${cls}" style="margin:0 4px 4px 0">${inner}</span>`
+        : `<span>${inner}</span>`;
     },
   );
 }

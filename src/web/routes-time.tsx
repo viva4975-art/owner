@@ -463,8 +463,8 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
       s.date < todayBerlin() || (s.date === todayBerlin() && s.plan.end_time <= nowHm);
     const planned = new Set(shifts.map((s) => s.entry?.id).filter(Boolean));
     const unplanned = entries.filter((e) => !planned.has(e.id) && e.status !== 'abgelehnt');
-    const missing = shifts.filter((s) => !s.entry && !s.absence && isPast(s)).length;
-    const sollMin = shifts.filter((s) => !s.absence).reduce((a, s) => a + s.minutes, 0);
+    const missing = shifts.filter((s) => !s.entry && !s.absence && !s.holiday && isPast(s)).length;
+    const sollMin = shifts.filter((s) => !s.absence && !s.holiday).reduce((a, s) => a + s.minutes, 0);
     const istMin = entries
       .filter((e) => e.end_at && ['erfasst', 'freigegeben'].includes(e.status))
       .reduce((a, e) => a + netMinutes(e), 0);

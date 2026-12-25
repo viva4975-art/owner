@@ -71,7 +71,7 @@ export function registerWageStatRoutes(ctx: Ctx) {
       <tr>
         <td data-l="Mitarbeiter/in">
           <a href={`/personal/${r.employee_id}`}>{r.name}</a>
-          <div class="small muted">
+          <div class="small mut">
             Nr. {r.personnel_no} · geb. {r.birth ? `${r.birth.slice(0, 2)}/${r.birth.slice(2)}` : '–'} ·
             Eintritt {r.entry.slice(0, 2)}/{r.entry.slice(2)}
           </div>
@@ -91,7 +91,7 @@ export function registerWageStatRoutes(ctx: Ctx) {
             style="width:4.5em"
             title="DEÜV-Personengruppe (wie in der SV-Meldung)"
           />
-          {!r.stored.deuev && <div class="small muted">Vorschlag</div>}
+          {!r.stored.deuev && <div class="small mut">Vorschlag</div>}
         </td>
         <td data-l="Tätigkeitsschlüssel">
           <input
@@ -102,7 +102,7 @@ export function registerWageStatRoutes(ctx: Ctx) {
             style="width:8.5em"
             title="9-stelliger Tätigkeitsschlüssel aus der SV-Meldung (Lexware)"
           />
-          {!r.stored.activity && <div class="small muted">Vorschlag</div>}
+          {!r.stored.activity && <div class="small mut">Vorschlag</div>}
         </td>
         <td data-l="Staatsang.">
           <input
@@ -113,7 +113,7 @@ export function registerWageStatRoutes(ctx: Ctx) {
             style="width:4em"
             title={r.nationality || 'Staatsangehörigkeit'}
           />
-          <div class="small muted">{r.nationality || '–'}</div>
+          <div class="small mut">{r.nationality || '–'}</div>
         </td>
         <td data-l="Std. bezahlt">
           <input name={`std_${r.employee_id}`} value={dec(r.hours_cents)} style={cell} />
@@ -190,14 +190,14 @@ export function registerWageStatRoutes(ctx: Ctx) {
                 ))}
               </select>
             </div>
-            <button>Speichern</button>
+            <button class="btn sm">Speichern</button>
           </form>
         </details>
         <form method="post" action={`${BASE}/csv`} data-noback data-noskip>
           <input type="hidden" name="monat" value={month} />
           <div class="card">
             <h3 style="margin-top:0">Betrieb im {monthLabel(month)}</h3>
-            <p class="small muted" style="margin-top:0">
+            <p class="small mut" style="margin-top:0">
               Wurde die Beschäftigten- bzw. Lohnentwicklung beeinflusst durch …
             </p>
             <div class="actions" style="flex-wrap:wrap;gap:14px">
@@ -216,7 +216,7 @@ export function registerWageStatRoutes(ctx: Ctx) {
             <label for="bem">Bemerkungen (max. 250 Zeichen)</label>
             <input id="bem" name="bemerkung" maxlength={250} style="width:100%" />
           </div>
-          <div class="flash">
+          <div class="flash warn">
             <div>
               {rows.length} Beschäftigte im Monat
               {warn ? ` · bei ${warn} bitte prüfen (gelb)` : ''}. Stunden und Beträge sind aus Stundenliste &
@@ -253,14 +253,14 @@ export function registerWageStatRoutes(ctx: Ctx) {
             </table>
           </div>
           <div class="formfoot">
-            <button name="format" value="idev">
+            <button class="btn" name="format" value="idev">
               CSV für IDEV erstellen
             </button>
-            <button name="format" value="core" class="secondary">
+            <button name="format" value="core" class="btn sec">
               CSV für CORE erstellen
             </button>
           </div>
-          <p class="small muted">
+          <p class="small mut">
             Datei: Semikolon, Dezimalkomma, Zeichensatz ISO-8859-1, ohne Kopfzeile – in IDEV unter
             „Importieren“ mit Trennzeichen Semikolon und Zeichensatz ISO-8859-1. Tätigkeitsschlüssel und
             Personengruppe bitte einmal mit den SV-Meldungen in Lexware abgleichen (Vorschlag: Reinigung

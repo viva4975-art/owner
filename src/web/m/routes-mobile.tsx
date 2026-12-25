@@ -1394,10 +1394,14 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
       hour: '2-digit',
       minute: '2-digit',
     });
-    const todays = shifts.filter((s) => s.date === today && !s.absence);
+    // Feiertag ohne Feiertagsarbeit = frei (Audit 25.12.)
+    const freeToday = shifts.find((s) => s.date === today && s.holiday && !s.entry && !s.absence)?.holiday;
+    const todays = shifts.filter((s) => s.date === today && !s.absence && !(s.holiday && !s.entry));
     const notes = await siteNotes(todays.map((s) => s.plan.site_id));
     const mayConfirm = me.timeMode === 'alle' || me.timeMode === 'bestaetigen';
-    const pastToConfirm = mayConfirm ? shifts.filter((s) => !s.entry && !s.absence && s.date < today) : [];
+    const pastToConfirm = mayConfirm
+      ? shifts.filter((s) => !s.entry && !s.absence && !s.holiday && s.date < today)
+      : [];
     const presetSite = todays.find((s) => !s.entry)?.plan.site_id;
     // nur abgeschlossene Zeiten zählen als erledigt (laufende Stempelung nicht – Bedientest 10.10.)
     const doneToday = todays.filter((s) => s.entry && s.entry.end_at).length;
@@ -1547,7 +1551,9 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
         <div class="prog">
           <i style={`width:${todays.length ? Math.round((doneToday / todays.length) * 100) : 0}%`} />
         </div>
-        {todays.length === 0 && <div class="card mut">{t(lang, 'no_plan')}</div>}
+        {todays.length === 0 && (
+          <div class="card mut">{freeToday ? t(lang, 'holiday_free') : t(lang, 'no_plan')}</div>
+        )}
         {todays.map((s) => (
           <div class={`shift${s.entry ? ' done' : ''}`}>
             <div class="w">
@@ -1881,11 +1887,14 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
                 <b>✓ {t(lang, `st_${s2.entry.status}`)}</b>
               ) : s2.absence ? (
                 <b style="color:#b45309">{t(lang, s2.absence)}</b>
+              ) : s2.holiday ? (
+                <b style="color:#1d5fa8">{t(lang, 'holiday_free')}</b>
               ) : null}
             </div>
             <div class="s">{s2.plan.site_name}</div>
             {!s2.entry &&
               !s2.absence &&
+              !s2.holiday &&
               sel >= addDays(today, -7) &&
               (sel < today || (sel === today && s2.plan.end_time <= nowHm)) && (
                 <ConfirmBox lang={lang} s={s2} />
@@ -1893,7 +1902,8 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
           </div>
         ))}
         {months.map((m) => {
-          const ms = shifts.filter((x) => x.date.startsWith(m));
+          const ms = shifts.filter((x) => x.date.startsWith(m) && !(x.holiday && !x.entry));
+          const free = shifts.filter((x) => x.date.startsWith(m) && x.holiday);
           const me2 = entries.filter(
             (e) => e.work_date.startsWith(m) && e.status !== 'abgelehnt' && e.end_at,
           );
@@ -1938,7 +1948,7 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
                       : '',
                     d === today ? 'today' : '',
                     d === sel ? 'sel' : '',
-                    ds[0]?.holiday ? 'hol' : '',
+                    free.some((x) => x.date === d) ? 'hol' : '',
                   ]
                     .filter(Boolean)
                     .join(' ');

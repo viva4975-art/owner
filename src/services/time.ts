@@ -1078,6 +1078,9 @@ export async function confirmPlanned(
         : undefined;
     if (!plan || plan.weekday !== isoWeekday(p.date) || plan.employee_id !== p.employeeId)
       throw new BusinessError('Kein geplanter Einsatz an diesem Tag', 'no_plan');
+    // Feiertag ohne „auch an Feiertagen arbeiten“ ist frei und bezahlt – nichts zu bestätigen (Audit 25.12.)
+    if (!plan.holiday_work && holidayName(p.date, (await siteRegions(sql)).get(plan.site_id)))
+      throw new BusinessError('An diesem Tag ist Feiertag – frei und bezahlt', 'holiday');
     const [{ id }] = (await tx`select md5(${p.planId} || ':' || ${p.date})::uuid as id`) as unknown as [
       { id: string },
     ];
@@ -1538,13 +1541,13 @@ export async function monthSummary(sql: Sql, month: string) {
     minWage: settings.min_wage_cents,
     rows: emps.map((e) => {
       const soll = shifts
-        .filter((s) => s.plan.employee_id === e.id && !s.absence)
+        .filter((s) => s.plan.employee_id === e.id && !s.absence && !s.holiday)
         .reduce((a, s) => a + s.minutes, 0);
       const mine = entries.filter((t) => t.employee_id === e.id);
       const ist = mine.reduce((a, t) => a + netMinutes(t), 0);
       const warnings = mine.reduce((a, t) => a + warningsFor(t).length, 0);
       const missing = shifts.filter(
-        (s) => s.plan.employee_id === e.id && !s.absence && !s.entry && s.date < todayBerlin(),
+        (s) => s.plan.employee_id === e.id && !s.absence && !s.holiday && !s.entry && s.date < todayBerlin(),
       ).length;
       return {
         ...e,

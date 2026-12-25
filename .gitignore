@@ -11,3 +11,4 @@ var/
 deploy/.env.live
 downloads/
 version.txt
+e2e/*.tmp.mjs

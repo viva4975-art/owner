@@ -1115,8 +1115,9 @@ export function registerOrderRoutes({ app, deps, page, back, shells }: Ctx) {
               </button>
             </div>
             <p class="small mut" style="margin-bottom:0">
-              Erledigt geht nur mit Unterschrift des Kunden. Zuweisen: der Schein erscheint sofort in der App
-              der gewählten Person (Vorarbeiter oder Reinigungskraft), der Kunde unterschreibt dort.
+              Erledigt: auch ohne Unterschrift möglich (z. B. auf Papier unterschrieben). Zuweisen: der Schein
+              erscheint sofort in der App der gewählten Person (Vorarbeiter oder Reinigungskraft), der Kunde
+              unterschreibt dort.
             </p>
           </div>
         </form>

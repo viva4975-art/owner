@@ -25,17 +25,40 @@ export async function sbRates(
   year: number,
 ): Promise<SbRates & { exact: boolean; countGf: boolean; fromYear: number | null }> {
   const [r] = await sql<
-    { year: number; r1: string; r2: string; r3: string; r4: string; count_gf: boolean }[]
-  >`select year, r1_cents::text as r1, r2_cents::text as r2, r3_cents::text as r3, r4_cents::text as r4, count_gf
+    {
+      year: number;
+      r1: string;
+      r2: string;
+      r3: string;
+      r4: string;
+      z40: string;
+      z60: string;
+      count_gf: boolean;
+    }[]
+  >`select year, r1_cents::text as r1, r2_cents::text as r2, r3_cents::text as r3, r4_cents::text as r4,
+           zero40_cents::text as z40, zero60_cents::text as z60, count_gf
       from app.sb_levy_rates where year <= ${year} order by year desc limit 1`;
   if (!r)
-    return { year, r1: 14000, r2: 24500, r3: 36000, r4: 72000, exact: false, countGf: false, fromYear: null };
+    return {
+      year,
+      r1: 14000,
+      r2: 24500,
+      r3: 36000,
+      r4: 72000,
+      zero40: 21000,
+      zero60: 41000,
+      exact: false,
+      countGf: false,
+      fromYear: null,
+    };
   return {
     year,
     r1: Number(r.r1),
     r2: Number(r.r2),
     r3: Number(r.r3),
     r4: Number(r.r4),
+    zero40: Number(r.z40),
+    zero60: Number(r.z60),
     exact: r.year === year,
     fromYear: r.year,
     countGf: r.count_gf,
@@ -45,16 +68,18 @@ export async function sbRates(
 export async function saveSbRates(
   sql: Sql,
   year: number,
-  r: { r1: number; r2: number; r3: number; r4: number; countGf: boolean },
+  r: { r1: number; r2: number; r3: number; r4: number; zero40: number; zero60: number; countGf: boolean },
   actor: string,
 ) {
   if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new BusinessError('Jahr ungültig');
-  for (const v of [r.r1, r.r2, r.r3, r.r4])
+  for (const v of [r.r1, r.r2, r.r3, r.r4, r.zero40, r.zero60])
     if (!Number.isInteger(v) || v < 0 || v > 1_000_000) throw new BusinessError('Betrag ungültig');
-  await sql`insert into app.sb_levy_rates (year, r1_cents, r2_cents, r3_cents, r4_cents, count_gf, updated_by)
-            values (${year}, ${r.r1}, ${r.r2}, ${r.r3}, ${r.r4}, ${r.countGf}, ${actor})
+  await sql`insert into app.sb_levy_rates (year, r1_cents, r2_cents, r3_cents, r4_cents, zero40_cents, zero60_cents,
+                                       count_gf, updated_by)
+            values (${year}, ${r.r1}, ${r.r2}, ${r.r3}, ${r.r4}, ${r.zero40}, ${r.zero60}, ${r.countGf}, ${actor})
             on conflict (year) do update set r1_cents = excluded.r1_cents, r2_cents = excluded.r2_cents,
-              r3_cents = excluded.r3_cents, r4_cents = excluded.r4_cents, count_gf = excluded.count_gf,
+              r3_cents = excluded.r3_cents, r4_cents = excluded.r4_cents,
+              zero40_cents = excluded.zero40_cents, zero60_cents = excluded.zero60_cents, count_gf = excluded.count_gf,
               updated_by = excluded.updated_by, updated_at = now()`;
   await sql`insert into app.audit_log (actor, action, entity, entity_id, details)
             values (${actor}, 'sb_rates', 'company', null, ${sql.json({ year, ...r })})`;

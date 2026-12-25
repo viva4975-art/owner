@@ -65,22 +65,35 @@ const Block: FC<{
   phone?: string | null | undefined;
 }> = ({ s, site, compact, back, phone }) => {
   const open = !s.plan.employee_id;
-  const cls = open ? 'open' : s.absence ? 'absent' : s.entry ? 'done' : s.exception ? 'changed' : 'planned';
+  const free = !!s.holiday && !s.entry;
+  const cls = free
+    ? 'free'
+    : open
+      ? 'open'
+      : s.absence
+        ? 'absent'
+        : s.entry
+          ? 'done'
+          : s.exception
+            ? 'changed'
+            : 'planned';
   const dayHref = `/einsatzplanung/${s.plan.id}/tag/${s.date}?zurueck=${encodeURIComponent(back)}`;
   const href = open ? `/einsatzplanung/${s.plan.id}` : dayHref;
-  const status = open
-    ? 'offen – noch niemand eingeplant'
-    : s.absence
-      ? `${ABSENCE_LABEL[s.absence as AbsenceKind]} – Vertretung nötig`
-      : s.exception
-        ? s.exception.kind === 'vertretung'
-          ? `Vertretung für ${s.exception.original}`
-          : s.exception.kind === 'ausfall'
-            ? 'Ausfall'
-            : 'umgeplant'
-        : s.entry
-          ? 'erledigt (Zeit erfasst)'
-          : 'geplant';
+  const status = free
+    ? `Feiertag (${s.holiday}) – frei, bezahlt`
+    : open
+      ? 'offen – noch niemand eingeplant'
+      : s.absence
+        ? `${ABSENCE_LABEL[s.absence as AbsenceKind]} – Vertretung nötig`
+        : s.exception
+          ? s.exception.kind === 'vertretung'
+            ? `Vertretung für ${s.exception.original}`
+            : s.exception.kind === 'ausfall'
+              ? 'Ausfall'
+              : 'umgeplant'
+          : s.entry
+            ? 'erledigt (Zeit erfasst)'
+            : 'geplant';
   const addr = site
     ? [site.street, [site.postal_code, site.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')
     : '';
@@ -123,7 +136,7 @@ const Block: FC<{
           {s.plan.start_time}
           {compact ? '' : ` → ${s.plan.end_time}`}
         </span>
-        {!compact && <span class="h">{hm(s.minutes)}h</span>}
+        {!compact && <span class="h">{free ? 'frei' : `${hm(s.minutes)}h`}</span>}
       </span>
       <span class="t">{s.plan.site_name}</span>
       {!compact && (site?.city || site?.street) && <span class="m a">{site.street ?? site.city}</span>}
@@ -496,7 +509,11 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
           <div class="pb-bar light">
             <b>Geplante Einsätze</b>
             <span>
-              {hm(shifts.filter((s) => s.plan.employee_id && !s.absence).reduce((a, s) => a + s.minutes, 0))}{' '}
+              {hm(
+                shifts
+                  .filter((s) => s.plan.employee_id && !s.absence && !s.holiday)
+                  .reduce((a, s) => a + s.minutes, 0),
+              )}{' '}
               Std. geplant
             </span>
           </div>
@@ -512,7 +529,9 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
                   ))}
                   {people.map((e) => {
                     const mine = shifts.filter((s) => s.plan.employee_id === e.id);
-                    const total = mine.filter((s) => !s.absence).reduce((a, s) => a + s.minutes, 0);
+                    const total = mine
+                      .filter((s) => !s.absence && !s.holiday)
+                      .reduce((a, s) => a + s.minutes, 0);
                     return (
                       <>
                         <div class="pb-rn">
@@ -589,7 +608,7 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
           <span class="pb-ev done">Zeit erfasst</span>
           <span class="pb-ev changed">Vertretung / umgeplant</span>
           <span class="pb-ev absent">Mitarbeiter abwesend</span>
-          <span class="pb-lh">Feiertage (Bayern) farbig</span>
+          <span class="pb-ev free">Feiertag – frei</span>
           {/* Ahmed 13.12.: Bedienhinweise hinter „?“ statt zwei Textzeilen */}
           <details class="pb-help">
             <summary title="So wird die Planung bedient">? So geht’s</summary>

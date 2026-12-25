@@ -130,7 +130,7 @@ export function registerHrRequiredRoutes({ app, deps, page }: Ctx) {
           <div class="empty">Keine fehlenden Unterlagen für diese Auswahl.</div>
         ) : (
           <div class="tbl">
-            <table class="stack-m">
+            <table class="stack-m" data-nokb>
               <thead>
                 <tr>
                   <th>Objektleitung</th>
@@ -146,7 +146,7 @@ export function registerHrRequiredRoutes({ app, deps, page }: Ctx) {
                   return (
                     <tr style={head ? 'border-top:2px solid var(--line-2)' : ''}>
                       <td data-l="Objektleitung">
-                        {head ? <b>{manager}</b> : <span class="mut small">″</span>}
+                        {head ? <b>{manager}</b> : <span class="only-m mut small">{manager}</span>}
                       </td>
                       <td data-l="Mitarbeiter">
                         <a href={`/personal/${r.employee_id}/dokumente`}>{r.name}</a>{' '}
@@ -174,22 +174,31 @@ export function registerHrRequiredRoutes({ app, deps, page }: Ctx) {
                           </a>
                         ))}
                         {!ol &&
-                          r.missing
-                            .filter((m) => (OPTIONAL_PER_EMPLOYEE as readonly string[]).includes(m))
-                            .map((m) => (
-                              <form
-                                method="post"
-                                action={`/personal/${r.employee_id}/unterlage-noetig`}
-                                style="display:inline"
-                              >
-                                <input type="hidden" name="unterlage" value={m} />
-                                <input type="hidden" name="noetig" value="0" />
-                                <input type="hidden" name="zurueck" value={`/personal/unterlagen?${qs}`} />
-                                <button class="btn sm ghost" title={`${m} für diese Person nicht nötig`}>
-                                  {m} nicht nötig
-                                </button>
-                              </form>
-                            ))}
+                          r.missing.some((m) => (OPTIONAL_PER_EMPLOYEE as readonly string[]).includes(m)) && (
+                            <details class="small" style="display:inline-block">
+                              <summary class="mut">nicht nötig …</summary>
+                              {r.missing
+                                .filter((m) => (OPTIONAL_PER_EMPLOYEE as readonly string[]).includes(m))
+                                .map((m) => (
+                                  <form
+                                    method="post"
+                                    action={`/personal/${r.employee_id}/unterlage-noetig`}
+                                    style="display:inline"
+                                  >
+                                    <input type="hidden" name="unterlage" value={m} />
+                                    <input type="hidden" name="noetig" value="0" />
+                                    <input
+                                      type="hidden"
+                                      name="zurueck"
+                                      value={`/personal/unterlagen?${qs}`}
+                                    />
+                                    <button class="btn sm ghost" title={`${m} für diese Person nicht nötig`}>
+                                      {m} nicht nötig
+                                    </button>
+                                  </form>
+                                ))}
+                            </details>
+                          )}
                       </td>
                     </tr>
                   );
@@ -231,7 +240,7 @@ export function registerHrRequiredRoutes({ app, deps, page }: Ctx) {
                     return (
                       <tr style={head ? 'border-top:2px solid var(--line-2)' : ''}>
                         <td data-l="Objektleitung">
-                          {head ? <b>{manager}</b> : <span class="mut small">″</span>}
+                          {head ? <b>{manager}</b> : <span class="only-m mut small">{manager}</span>}
                         </td>
                         <td data-l="Mitarbeiter">
                           <a href={`/personal/${r.employee_id}/stundenzettel`}>{r.name}</a>{' '}

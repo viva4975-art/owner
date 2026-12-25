@@ -154,8 +154,12 @@ export const OfferTable: FC<{ rows: OfferListRow[]; showCustomer?: boolean; ret?
                 {euro(o.net_cents)}
                 {o.monthly_net_cents > 0n && (
                   <div class="small mut">
-                    davon {euro(o.monthly_net_cents)} mtl. · Jahreswert{' '}
-                    {euro(o.net_cents + 11n * o.monthly_net_cents)}
+                    <div>
+                      {o.monthly_net_cents === o.net_cents
+                        ? 'monatlich'
+                        : `davon ${euro(o.monthly_net_cents)} mtl.`}
+                    </div>
+                    <div>Jahr {euro(o.net_cents + 11n * o.monthly_net_cents)}</div>
                   </div>
                 )}
               </td>

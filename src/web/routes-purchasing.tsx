@@ -4107,6 +4107,7 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
         <ViewChips view={view} href={(v) => viewHref(c.req.url, v, von, bis)} />
         <div class="tbl">
           <table
+            class="cost-tbl"
             data-nosort={view !== 'objekt' ? '' : undefined}
             data-grp-sort={view !== 'objekt' ? '' : undefined}
           >
@@ -4235,19 +4236,23 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
                       <a href={`/objekte/${r.site_id}`}>
                         {r.site_no} · {r.site_name}
                       </a>
-                      <div class="small mut">{r.customer_name}</div>
-                      <a
-                        class="small"
-                        href={`/auswertungen/plankalkulation/detail?objekt=${r.site_id}&von=${von}&bis=${bis}`}
-                      >
-                        ▸ Kosten aufschlüsseln
-                      </a>
-                      {r.revenue === 0n && r.labor + r.subcontractor + r.material > 0n && (
-                        <div class="cost-flag">Kosten ohne Erlös</div>
-                      )}
-                      {r.revenue > 0n && r.minutes === 0 && r.subcontractor === 0n && (
-                        <div class="cost-flag">keine Einsätze geplant</div>
-                      )}
+                      <div class="small mut cost-sub">
+                        <span class="cs-k" title={r.customer_name}>
+                          {r.customer_name}
+                        </span>
+                        <a
+                          href={`/auswertungen/plankalkulation/detail?objekt=${r.site_id}&von=${von}&bis=${bis}`}
+                          title="Kosten aufschlüsseln"
+                        >
+                          Kosten ›
+                        </a>
+                        {r.revenue === 0n && r.labor + r.subcontractor + r.material > 0n && (
+                          <span class="cost-flag">ohne Erlös</span>
+                        )}
+                        {r.revenue > 0n && r.minutes === 0 && r.subcontractor === 0n && (
+                          <span class="cost-flag">keine Einsätze</span>
+                        )}
+                      </div>
                     </td>
                     <td class="r">{eur(r.revenue)}</td>
                     <td class="r">{hm(r.minutes)}</td>
@@ -4768,6 +4773,10 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
     const sum = (f: (r: (typeof rows)[number]) => bigint) => active.reduce((a, r) => a + f(r), 0n);
     const totalRev = sum((r) => r.revenue);
     const generalTotal = general.reduce((a, g) => a + g.total, 0n);
+    // Spalten „Geräte“/„Sonstiges“ nur zeigen, wenn etwas drinsteht
+    const hideEq = [...rows, ...general].every((x) => x.equipment === 0n);
+    const hideOther = [...rows, ...general].every((x) => x.other === 0n);
+    const hidden = (hideEq ? 1 : 0) + (hideOther ? 1 : 0);
     const totalMargin = sum((r) => r.margin);
     const result = totalMargin - generalTotal;
     const pct = (bp: number | null) =>
@@ -4782,16 +4791,20 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
           <a href={r.customer_only ? `/kunden/${r.site_id}` : `/objekte/${r.site_id}`}>
             {r.site_no} · {r.site_name}
           </a>
-          <div class="small mut">{r.customer_name}</div>
-          <a
-            class="small"
-            href={`/auswertungen/nachkalkulation/detail?${r.customer_only ? 'kunde' : 'objekt'}=${r.site_id}&von=${von}&bis=${bis}`}
-          >
-            ▸ Kosten aufschlüsseln
-          </a>
-          {r.revenue === 0n && r.material + r.subcontractor + r.equipment + r.other + r.labor > 0n && (
-            <div class="cost-flag">Kosten ohne Erlös</div>
-          )}
+          <div class="small mut cost-sub">
+            <span class="cs-k" title={r.customer_name}>
+              {r.customer_name}
+            </span>
+            <a
+              href={`/auswertungen/nachkalkulation/detail?${r.customer_only ? 'kunde' : 'objekt'}=${r.site_id}&von=${von}&bis=${bis}`}
+              title="Kosten aufschlüsseln"
+            >
+              Kosten ›
+            </a>
+            {r.revenue === 0n && r.material + r.subcontractor + r.equipment + r.other + r.labor > 0n && (
+              <span class="cost-flag">ohne Erlös</span>
+            )}
+          </div>
         </td>
         <td class="r">
           <a
@@ -4814,7 +4827,7 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
               style="color:var(--warn)"
               title="Vergütung beim Mitarbeiter fehlt – gerechnet mit dem niedrigsten Tariflohn"
             >
-              Lohn angenommen (Tariflohn)
+              Lohn angenommen
             </div>
           )}
         </td>
@@ -4833,13 +4846,6 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
           >
             {euro(r.material)}
           </a>
-          {r.material > 0n && (
-            <div class="small">
-              <a href={`/materialausgabe?objekt=${r.site_id}${von === bis ? `&monat=${von}` : ''}`}>
-                Materialausgaben
-              </a>
-            </div>
-          )}
         </td>
         <td class="r">
           <a
@@ -5033,6 +5039,7 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
         <ViewChips view={view} href={(v) => viewHref(c.req.url, v, von, bis)} />
         <div class="tbl">
           <table
+            class={`cost-tbl${hideEq ? ' no-c6' : ''}${hideOther ? ' no-c8' : ''}`}
             data-nosort={view !== 'objekt' ? '' : undefined}
             data-grp-sort={view !== 'objekt' ? '' : undefined}
           >
@@ -5046,7 +5053,7 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
                       : 'Kostenstelle / Objekt'}
                 </th>
                 <th class="r">Erlös</th>
-                <th class="r">Stunden Plan / Ist</th>
+                <th class="r">Std. Plan / Ist</th>
                 <th class="r">Lohn</th>
                 <th class="r">Material</th>
                 <th class="r">Geräte</th>
@@ -5091,7 +5098,7 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
               )}
               {active.length === 0 && general.length === 0 && (
                 <tr>
-                  <td colspan={11}>
+                  <td colspan={11 - hidden}>
                     <div class="empty">Im Zeitraum gibt es keine Erlöse, Zeiten oder Kosten.</div>
                   </td>
                 </tr>
@@ -5155,7 +5162,7 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
                   })}
               {general.length > 0 && (
                 <tr>
-                  <td colspan={11} class="small mut" style="background:var(--head)">
+                  <td colspan={11 - hidden} class="small mut" style="background:var(--head)">
                     <b>Allgemeine Kostenstellen – separat</b> (Miete, Fahrzeuge, Versicherung …; nicht im
                     Gesamt der Objekte, Material zählt hier nicht – es geht über die Materialausgabe ans
                     Objekt)
@@ -5172,13 +5179,6 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
                         {g.number} · {g.name}
                       </b>
                     </a>
-                    <div class="small">
-                      <a
-                        href={`/auswertungen/nachkalkulation/detail?kostenstelle=${g.cost_center_id}&von=${von}&bis=${bis}`}
-                      >
-                        ▸ Kosten aufschlüsseln
-                      </a>
-                    </div>
                   </td>
                   <td class="r">–</td>
                   <td class="r">–</td>
@@ -5196,7 +5196,7 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
               ))}
               {general.length > 0 && (
                 <tr style="background:var(--tint-2)">
-                  <td colspan={8}>
+                  <td colspan={8 - hidden}>
                     <b>Summe allgemeine Kostenstellen</b>
                     <div class="small mut">
                       zur Info: Deckungsbeitrag Objekte {euro(totalMargin)} − allgemeine Kosten ={' '}

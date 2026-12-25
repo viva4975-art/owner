@@ -540,6 +540,9 @@ export const CLIENT_JS = String.raw`
     }
     sel.addEventListener('change', sync);
     sel._chipSync = sync;
+    // blendet ein Skript die Auswahl ein/aus, gilt das auch für die Knöpfe (Audit 25.12.: „Post“ war ohne Auswahl sichtbar)
+    box.hidden = sel.hidden;
+    if (window.MutationObserver) new MutationObserver(function () { box.hidden = sel.hidden; }).observe(sel, { attributes: true, attributeFilter: ['hidden'] });
     sel.classList.add('chipsel-native');
     sel.tabIndex = -1;
     sel.parentNode.insertBefore(box, sel.nextSibling);
@@ -1221,7 +1224,7 @@ export const CLIENT_JS = String.raw`
   );
   if (document.body.classList.contains('nui')) {
     Array.prototype.forEach.call(document.querySelectorAll('main tr, main .row, main li'), function (tr) {
-      if (tr.closest('.kb') || tr.closest('.ib-list') || tr.closest('form.edit')) return;
+      if (tr.closest('.kb') || tr.closest('[data-nokb]') || tr.closest('.ib-list') || tr.closest('form.edit')) return;
       if (tr.querySelector('input:not([type=hidden]):not([type=checkbox]), select, textarea')) return;
       var cell = null, best = 0;
       Array.prototype.forEach.call(tr.querySelectorAll(':scope > td, :scope > div, :scope > span'), function (td) {

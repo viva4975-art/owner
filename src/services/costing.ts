@@ -628,7 +628,10 @@ export async function siteCosting(
       manager_user_id: s.manager_user_id,
       revenue: rev,
       planned_minutes: shifts
-        .filter((x) => x.plan.site_id === s.id && !x.absence && !leadIds.has(x.plan.employee_id ?? ''))
+        .filter(
+          (x) =>
+            x.plan.site_id === s.id && !x.absence && !x.holiday && !leadIds.has(x.plan.employee_id ?? ''),
+        )
         .reduce((a, x) => a + x.minutes, 0),
       actual_minutes: l?.minutes ?? 0,
       labor: laborCents,

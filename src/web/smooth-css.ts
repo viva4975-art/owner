@@ -84,6 +84,8 @@ html.glas main .cost-tbl td.r .hh{display:inline}
 html.glas main .cost-tbl td.r .hh-l{display:none}
 .cost-tbl .hh-ist::before{content:"/ ";font-weight:400;color:var(--mut)}
 @media(max-width:760px){html.glas body.nui main .badge:not(table *){white-space:normal!important}main .btn{max-width:100%;white-space:normal}}
+.ib-top .ib-list{padding:0!important}
+html.glas .ib-bar .chip.on .n{color:#fff!important}
 .gaps{margin:0 0 16px}
 .gaps h3{display:flex;gap:8px;align-items:center;margin:0 0 4px}
 .gaps>details{border-top:1px solid var(--line)}

@@ -1,5 +1,4 @@
 import { Icon } from './icons.js';
-import { vehiclesWithoutRegistration } from '../services/vehicles.js';
 import {
   applyBranch,
   canSwitchBranch,
@@ -10,16 +9,13 @@ import {
 } from '../services/branches.js';
 import { BranchField } from './branch-field.js';
 import { accountOverview } from '../services/bank-feed.js';
-import { timeAnomalies } from '../services/time-anomalies.js';
 import { monthlyRevenue } from '../services/statistics.js';
 import { plannedShifts } from '../services/time.js';
-import { collectReminders } from '../services/reminders.js';
 import { fullName } from '../services/users.js';
 import { missingDocs } from '../services/hr-required-docs.js';
 import { hoursHistory, plannedDaysPerWeek } from '../services/employee-hours.js';
 import { absentBetween, leaveBalance, listAbsences, plannedAtSites } from '../services/absences.js';
-import { permitWarningsForSites } from '../services/employees.js';
-import { AbsentCard, DashHero, PermitCard, type HeroTile } from './pages-crm.js';
+import { AbsentCard, DashHero, type HeroTile } from './pages-crm.js';
 import { canAccess, canOpen } from './permissions.js';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -63,11 +59,8 @@ import { MonthBox } from './pages-hr.js';
 import { BusinessError } from '../services/errors.js';
 import { parseEuro } from '../domain/money/money.js';
 import { assigneeOptions } from '../services/crm.js';
-import { listInvoices } from '../services/invoices.js';
 import { listBalances, openItemLedger, settleOpenItem } from '../services/payments.js';
-import { upcomingEvents } from '../services/tenders.js';
 import { proposals } from '../services/dunning.js';
-import { listArticles, listDevices, supplierWarnings } from '../services/inventory.js';
 import { SEARCH_TYPES, type SearchType, search } from '../services/search.js';
 import { type AppEnv, type Ctx, UUID, taskViewerOf } from './app.js';
 import { NEW_OPTIONS, PageHead, dateDe, euro, anz } from './layout.js';
@@ -91,15 +84,13 @@ import {
   stageOf,
 } from '../services/hr-stage.js';
 import { uncoveredShifts } from '../services/planning.js';
-import { inboxItems } from './routes-inbox.js';
+import { InboxTop, inboxItems } from './routes-inbox.js';
 import {
   DASH_CARDS,
   type DashCardKey,
   Dashboard,
-  LeaveRequestsBox,
   DashHead,
   normalizeDash,
-  type DashboardTodo,
   SearchResults,
   TaskBox,
   TaskEditForm,
@@ -152,23 +143,16 @@ export function registerModuleRoutes(ctx: Ctx) {
     const sites = c.get('sites') ?? [];
     const today = todayBerlin();
     const inScope = (id: string) => sites.includes(id);
-    const [permits, absent, tasks, odd, leave, shifts, pending, qm] = await Promise.all([
-      permitWarningsForSites(sql, sites, 42),
+    const [absent, shifts, qm, olInbox] = await Promise.all([
       absentBetween(sql, today, addDays(today, 14), sites),
-      listTasks(sql, { status: 'open', withinDays: 14, onlyFor: taskViewerOf(c) }),
-      timeAnomalies(sql, { managerUserId: c.get('user').id }),
-      canAccess('objektleitung', '/urlaub') ? openLeaveRequests(c) : Promise.resolve([]),
       sites.length ? plannedShifts(sql, { from: today, to: today }) : Promise.resolve([]),
-      sites.length
-        ? sql<{ n: number }[]>`select count(*)::int as n from app.time_entries
-            where status = 'beantragt' and site_id = any(${sites}::uuid[])`
-        : Promise.resolve([{ n: 0 }]),
       sites.length
         ? sql<
             {
               id: string;
               site_no: string;
               name: string;
+              street: string | null;
               last_date: string | null;
               last_score: number | null;
               avg30: number | null;
@@ -176,7 +160,7 @@ export function registerModuleRoutes(ctx: Ctx) {
               tickets: number;
             }[]
           >`
-            select s.id, s.site_no, s.name,
+            select s.id, s.site_no, s.name, s.street,
                    (select q.check_date::text from app.quality_checks q where q.site_id = s.id and q.status <> 'entwurf'
                      order by q.check_date desc limit 1) as last_date,
                    (select q.score_percent from app.quality_checks q where q.site_id = s.id and q.status <> 'entwurf'
@@ -187,8 +171,9 @@ export function registerModuleRoutes(ctx: Ctx) {
                      and q.status <> 'entwurf' and q.check_date >= current_date - 30) as n30,
                    (select count(*)::int from app.site_tickets t where t.site_id = s.id and t.status <> 'erledigt') as tickets
               from app.sites s where s.id = any(${sites}::uuid[]) and s.active
-             order by s.name`
+             order by last_date nulls first, s.name`
         : Promise.resolve([]),
+      inboxItems(deps, c),
     ]);
     const nowHm = new Date().toLocaleTimeString('de-DE', {
       timeZone: 'Europe/Berlin',
@@ -253,47 +238,6 @@ export function registerModuleRoutes(ctx: Ctx) {
     const list = [...mine].sort(
       (a, b) => rank[st(a)]! - rank[st(b)]! || a.plan.start_time.localeCompare(b.plan.start_time),
     );
-    const todo: { tone: string; text: string; href: string }[] = [
-      ...(leave.length
-        ? [
-            {
-              tone: 'warn',
-              text: anz(leave.length, 'Urlaubsantrag', 'Urlaubsanträge') + ' genehmigen',
-              href: '/urlaub',
-            },
-          ]
-        : []),
-      ...(pending[0]!.n
-        ? [
-            {
-              tone: 'warn',
-              text: anz(pending[0]!.n, 'Nachtrag', 'Nachträge') + ' freigeben',
-              href: `/zeiterfassung?datum=${today}#nachtraege`,
-            },
-          ]
-        : []),
-      ...(odd.length
-        ? [
-            {
-              tone: 'warn',
-              text: anz(odd.length, 'auffällige Zeit', 'auffällige Zeiten') + ' prüfen',
-              href: '/zeiterfassung/auffaellig',
-            },
-          ]
-        : []),
-      ...(tickets
-        ? [{ tone: 'warn', text: anz(tickets, 'Ticket', 'Tickets') + ' offen', href: '/qualitaet' }]
-        : []),
-      ...qm
-        .filter((q) => !q.last_date || q.last_date < addDays(today, -60))
-        .slice(0, 3)
-        .map((q) => ({
-          tone: 'info',
-          text: `Audit fällig: ${q.name}`,
-          href: `/objekte/${q.id}`,
-        })),
-    ].filter((x) => canOpen('objektleitung', x.href.split('#')[0]!));
-    const overdueT = tasks.filter((t) => t.due_date && t.due_date < today).length;
     const STATE: Record<string, [string, string]> = {
       fehlt: ['err', 'nicht gestempelt'],
       abwesend: ['warn', 'abwesend'],
@@ -301,7 +245,6 @@ export function registerModuleRoutes(ctx: Ctx) {
       geplant: ['', 'geplant'],
       erledigt: ['ok', 'erledigt'],
     };
-    const olInbox = await inboxItems(deps, c);
     return page(
       c,
       'Übersicht',
@@ -326,8 +269,7 @@ export function registerModuleRoutes(ctx: Ctx) {
             Einsätze, Mitarbeitende und Zeiten Ihrer Objekte.
           </div>
         )}
-        {olInbox && <CockpitRow d={{ inbox: olInbox }} />}
-        <LeaveRequestsBox rows={leave} />
+        <InboxTop items={olInbox} />
         <div class="dash-grid">
           <div class="dash-col">
             <section class="card dash-card">
@@ -369,39 +311,6 @@ export function registerModuleRoutes(ctx: Ctx) {
                 </a>
               )}
             </section>
-            <section class="card dash-card">
-              <DashHead
-                title="Meine Aufgaben"
-                count={tasks.length || undefined}
-                href="/aufgaben"
-                more="Alle Aufgaben"
-              />
-              {overdueT > 0 && (
-                <div class="dash-alert">
-                  {overdueT} Aufgabe{overdueT === 1 ? '' : 'n'} überfällig
-                </div>
-              )}
-              {tasks.length === 0 ? (
-                <div class="dash-empty">Keine offenen Aufgaben.</div>
-              ) : (
-                <ul class="dash-list">
-                  {tasks.slice(0, 6).map((t) => (
-                    <li>
-                      <span
-                        class={`dot ${t.due_date && t.due_date < today ? 'err' : t.due_date === today ? 'warn' : ''}`}
-                      />
-                      <div class="dl-main">
-                        <a href={`/aufgaben/${t.id}/bearbeiten`}>{t.title}</a>
-                        {t.entity_label && <div class="dl-sub">{t.entity_label}</div>}
-                      </div>
-                      <span class="dl-r">
-                        {t.due_date ? (t.due_date === today ? 'heute' : dateDe(t.due_date)) : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
             {qm.length > 0 && (
               <section class="card dash-card">
                 <DashHead title="Meine Objekte" count={qm.length} href="/objekte" more="Alle Objekte" />
@@ -411,12 +320,18 @@ export function registerModuleRoutes(ctx: Ctx) {
                       <div class="dl-main">
                         <a href={`/objekte/${q.id}`}>{q.name}</a>
                         <div class="dl-sub">
+                          {[q.site_no, q.street].filter(Boolean).join(' · ')} ·{' '}
                           {q.last_date
                             ? `letztes Audit ${dateDe(q.last_date)}${q.last_score != null ? ` · ${q.last_score} %` : ''}`
                             : 'noch kein Audit'}
                         </div>
                       </div>
-                      <span class="dl-r">{q.tickets ? anz(q.tickets, 'Ticket', 'Tickets') : ''}</span>
+                      <span class="dl-r">
+                        {q.tickets ? `${anz(q.tickets, 'Ticket', 'Tickets')} ` : ''}
+                        {(!q.last_date || q.last_date < addDays(today, -60)) && (
+                          <span class="badge warn">Audit fällig</span>
+                        )}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -425,22 +340,6 @@ export function registerModuleRoutes(ctx: Ctx) {
             )}
           </div>
           <div class="dash-col">
-            {todo.length > 0 && (
-              <section class="card dash-card accent">
-                <DashHead title="Zu erledigen" count={todo.length} />
-                <ul class="dash-list">
-                  {todo.map((x) => (
-                    <li>
-                      <span class={`dot ${x.tone}`} />
-                      <div class="dl-main">
-                        <a href={x.href}>{x.text}</a>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            <PermitCard rows={permits} today={today} link={false} days={42} />
             <AbsentCard absent={absent} today={today} href="/urlaub/kalender" />
           </div>
         </div>
@@ -459,9 +358,7 @@ export function registerModuleRoutes(ctx: Ctx) {
       brSets ? l.filter((x) => x.customer_id && brSets.cust.has(x.customer_id)) : l;
     const byEmp = <T extends { employee_id: string }>(l: T[]) =>
       brSets ? l.filter((x) => brSets.emp.has(x.employee_id)) : l;
-    const [tasks0, drafts0, balances0, unsent, hr0] = await Promise.all([
-      listTasks(sql, { status: 'open', withinDays: 7 }),
-      listInvoices(sql, { status: 'draft' }),
+    const [balances0, unsent, hr0] = await Promise.all([
       listBalances(sql),
       sql<{ invoices: number; corrections: number }[]>`
         select count(*) filter (where kind in ('invoice', 'partial', 'final'))::int as invoices,
@@ -470,59 +367,18 @@ export function registerModuleRoutes(ctx: Ctx) {
            and not exists (select 1 from app.invoice_deliveries d where d.invoice_id = i.id and d.status = 'sent')`,
       hrReminders(sql),
     ]);
-    const [reorder, suppliers, devices, dun, unsentDunnings] = await Promise.all([
-      listArticles(sql, { reorder: true }),
-      supplierWarnings(sql),
-      listDevices(sql),
+    const [dun, unsentDunnings] = await Promise.all([
       proposals(sql),
       sql<{ n: number }[]>`select count(*)::int as n from app.dunnings where status = 'erstellt'
         and ${brSets ? sql`customer_id = any(${[...brSets.cust]}::uuid[])` : sql`true`}`,
     ]);
     // Firmenweites (Lager, Lieferanten, Fahrzeuge) gehört zum Hauptsitz
     const company = !br || br === MAIN_BRANCH_ID;
-    const tenderBr = br
-      ? new Map(
-          (
-            await sql<{ id: string; b: string }[]>`
-            select id, coalesce(branch_id, ${MAIN_BRANCH_ID}::uuid)::text as b from app.tenders`
-          ).map((r) => [r.id, r.b]),
-        )
-      : null;
-    const todo: DashboardTodo = {
-      deadlines: (await upcomingEvents(sql, 14))
-        .filter((e) => !tenderBr || tenderBr.get(e.tender_id) === br)
-        .map((e) => ({
-          id: e.tender_id,
-          title: e.title,
-          kind: e.kind,
-          authority: e.authority,
-          at: e.at,
-          days_left: e.days,
-          required: e.required,
-        })),
-      reorder: company ? reorder : [],
-      followups: { due: [], week: [] },
-      suppliers: company ? suppliers : [],
-      devices: devices.filter(
-        (d) =>
-          d.active &&
-          d.days !== null &&
-          d.days <= 30 &&
-          (!brSets || (d.site_id ? brSets.sites.has(d.site_id) : company)),
-      ),
+    const todo = {
       proposals: dun.proposals.filter((x) => !brSets || brSets.cust.has(x.customer_id)).length,
       unsentDunnings: unsentDunnings[0]!.n,
     };
     const today = todayBerlin();
-    const mStart = `${today.slice(0, 7)}-01`;
-    const pd = new Date(`${mStart}T00:00:00Z`);
-    pd.setUTCMonth(pd.getUTCMonth() - 1);
-    const pStart = pd.toISOString().slice(0, 10);
-    const [rev] = await sql<{ cur: bigint; prev: bigint }[]>`
-      select coalesce(sum(net_cents) filter (where issue_date >= ${mStart}::date), 0)::bigint as cur,
-             coalesce(sum(net_cents) filter (where issue_date >= ${pStart}::date and issue_date < ${mStart}::date
-               and extract(day from issue_date) <= extract(day from ${today}::date)), 0)::bigint as prev
-        from app.invoices where status = 'issued' and issue_date >= ${pStart}::date`;
     const MONTHS = [
       'Januar',
       'Februar',
@@ -537,21 +393,12 @@ export function registerModuleRoutes(ctx: Ctx) {
       'November',
       'Dezember',
     ];
-    const drafts = byCust(drafts0);
-    const tasks = await tasksInBranch(sql, c.get('scope') ?? null, tasks0);
     const inEmp = (id: string) => !brSets || brSets.emp.has(id);
     const hr = {
       birthdays: hr0.birthdays.filter((x) => inEmp(x.id)),
       jubilees: hr0.jubilees.filter((x) => inEmp(x.id)),
-      permits: hr0.permits.filter((x) => inEmp(x.id)),
     };
     const balances = byCust(balances0);
-    const kpi = {
-      monthNet: rev!.cur,
-      prevNet: rev!.prev,
-      monthLabel: MONTHS[Number(today.slice(5, 7)) - 1]!,
-      today,
-    };
     const bank = company && canAccess(role, '/transfer/kontoumsaetze') ? await accountOverview(sql) : null;
     const leaveRequests = byEmp(canAccess(role, '/urlaub') ? await openLeaveRequests(c) : []);
     const missingN = canAccess(role, '/personal/unterlagen')
@@ -561,15 +408,7 @@ export function registerModuleRoutes(ctx: Ctx) {
           ),
         ).length
       : 0;
-    const [absent0, signOverdue] = await Promise.all([
-      absentBetween(sql, todayBerlin(), addDays(todayBerlin(), 14), null),
-      sql<{ id: string; title: string; open: number }[]>`
-        select d.id, d.title, count(*)::int as open from app.sign_documents d
-          join app.sign_requests r on r.document_id = d.id and r.status = 'offen'
-         where d.due_date is not null and d.due_date < ${todayBerlin()} and d.archived_at is null
-           and ${brSets ? sql`r.employee_id = any(${[...brSets.emp]}::uuid[])` : sql`true`}
-         group by d.id, d.title order by d.title`,
-    ]);
+    const absent0 = await absentBetween(sql, todayBerlin(), addDays(todayBerlin(), 14), null);
     const absent = byEmp(absent0);
     let hero: HeroTile[];
     let quick: [string, string][] | undefined;
@@ -620,7 +459,7 @@ export function registerModuleRoutes(ctx: Ctx) {
           ['/neu?typ=aufgabe', '+ Aufgabe'],
         ] as [string, string][]
       ).filter(([h]) => canOpen(role, h));
-      allowed = ['aufgaben', 'abwesend', 'hinweise', 'aufenthalt', 'geburtstage'];
+      allowed = ['abwesend', 'geburtstage'];
     } else {
       // Umsatz nach Leistungszeitraum (wie Auswertungen → Statistiken), eigene + übernommene Rechnungen
       const lm = lastMonth();
@@ -730,7 +569,12 @@ export function registerModuleRoutes(ctx: Ctx) {
                                             and q.status <> 'entwurf' and q.check_date >= current_date - 60)) as audit`,
             ]).then(([u, [x]]) => ({ uncovered: u.length, tickets: x!.tickets, auditDue: x!.audit }))
           : undefined;
-      cockpit = <CockpitRow d={{ inbox, personal, objects }} />;
+      cockpit = (
+        <>
+          <InboxTop items={inbox} />
+          <CockpitRow d={{ personal, objects }} />
+        </>
+      );
     }
     if (br) {
       const bn =
@@ -761,76 +605,16 @@ export function registerModuleRoutes(ctx: Ctx) {
         )}
         absent={absent}
         absentHref={canAccess(role, '/urlaub/kalender') ? '/urlaub/kalender' : undefined}
-        leaveRequests={leaveRequests}
-        signOverdue={signOverdue}
         hero={hero}
         quick={quick}
         allowed={allowed}
-        reminders={
-          !canAccess(role, '/erinnerungen')
-            ? { n: 0, red: 0 }
-            : await collectReminders(sql, undefined, c.get('scope') ?? null).then((l) => ({
-                n: l.length,
-                red: l.filter((r) => r.level === 'rot').length,
-              }))
-        }
-        missingDocs={missingN}
-        noShift={
-          canAccess(role, '/einsatzplanung')
-            ? {
-                n: await countWithoutShift(sql, c.get('sites'), brSets ? [...brSets.emp] : null),
-                href: canAccess(role, '/personal')
-                  ? '/personal?status=aktiv&einsatz=ohne'
-                  : '/einsatzplanung',
-              }
-            : { n: 0, href: '' }
-        }
         bank={bank}
-        appRequests={{
-          fahrzeugschein:
-            canAccess(role, '/fahrzeuge') && company ? (await vehiclesWithoutRegistration(sql)).length : 0,
-          auffaellig: canAccess(role, '/zeiterfassung/auffaellig')
-            ? (await timeAnomalies(sql)).filter((a) => !brSets || brSets.sites.has(a.siteId)).length
-            : 0,
-          zeit: canAccess(role, '/zeiterfassung')
-            ? Number(
-                (
-                  await sql<{ n: number }[]>`
-                    select count(*)::int as n from app.time_entries where status = 'beantragt'
-                       and ${c.get('sites') ? sql`site_id = any(${c.get('sites')!}::uuid[])` : sql`true`}
-                       and ${brSets ? sql`site_id = any(${[...brSets.sites]}::uuid[])` : sql`true`}`
-                )[0]!.n,
-              )
-            : 0,
-          nu: canAccess(role, '/lieferanten')
-            ? Number(
-                (
-                  await sql<{ n: number }[]>`
-                    select count(*)::int as n from app.subcontracts where status = 'entwurf' and requested_by is not null
-                       and ${brSets ? sql`site_id = any(${[...brSets.sites]}::uuid[])` : sql`true`}`
-                )[0]!.n,
-              )
-            : 0,
-          bogen: canAccess(role, '/personal/personalboegen')
-            ? Number(
-                (
-                  await sql<
-                    { n: number }[]
-                  >`select count(*)::int as n from app.personnel_forms where status = 'neu'
-                      and ${brSets ? sql`coalesce(site_id::text, '') = any(${[...brSets.sites, ...(company ? [''] : [])]}::text[])` : sql`true`}`
-                )[0]!.n,
-              )
-            : 0,
-        }}
         user={fullName(c.get('user'))}
-        tasks={tasks}
-        drafts={drafts}
         balances={balances}
         unsent={unsent[0]!}
         hr={hr}
-        month={lastMonth()}
         todo={todo}
-        kpi={kpi}
+        today={today}
       />,
     );
   });

@@ -28,7 +28,7 @@ import {
   setNoGreetings,
 } from '../services/greetings.js';
 import { addDays } from '../domain/time/holidays.js';
-import { collectReminders, getReminderSettings, saveReminderSettings } from '../services/reminders.js';
+import { getReminderSettings, saveReminderSettings } from '../services/reminders.js';
 import { type Ctx, UUID } from './app.js';
 import { str } from './forms.js';
 import { PageHead } from './layout.js';
@@ -37,47 +37,8 @@ import { PageHead } from './layout.js';
 export function registerReminderRoutes({ app, deps, page, back }: Ctx) {
   const { sql } = deps;
 
-  app.get('/erinnerungen', async (c) => {
-    const [list, s] = await Promise.all([
-      collectReminders(sql, undefined, c.get('scope') ?? null),
-      getReminderSettings(sql),
-    ]);
-    const areas = [...new Set(list.map((r) => r.area))];
-    return page(
-      c,
-      'Erinnerungen',
-      'home',
-      <>
-        <PageHead title="Erinnerungen">
-          <a class="btn sec" href="/einstellungen/erinnerungen" style="margin-left:auto">
-            Tägliche E-Mail {s.enabled ? 'an' : 'aus'}
-          </a>
-        </PageHead>
-        <p class="small mut" style="margin-top:0">
-          {list.filter((r) => r.level === 'rot').length} dringend · {list.length} gesamt · Stand{' '}
-          {todayBerlin().split('-').reverse().join('.')}
-        </p>
-        {list.length === 0 && <div class="empty">Keine offenen Fristen – alles erledigt.</div>}
-        {areas.map((a) => (
-          <div class="card">
-            <h3 style="margin-top:0">{a}</h3>
-            <ul class="list" style="margin:0">
-              {list
-                .filter((r) => r.area === a)
-                .map((r) => (
-                  <li style="display:flex;gap:10px;align-items:center">
-                    <span class={`badge ${r.level === 'rot' ? 'err' : 'warn'}`}>
-                      {r.level === 'rot' ? 'dringend' : 'bald'}
-                    </span>
-                    <a href={r.href}>{r.text}</a>
-                  </li>
-                ))}
-            </ul>
-          </div>
-        ))}
-      </>,
-    );
-  });
+  // Erinnerungen stehen im Eingang („Fristen & Hinweise“, Audit 25.12.); die tägliche Mail bleibt
+  app.get('/erinnerungen', (c) => c.redirect('/eingang?art=erinnerung'));
 
   // Systemwächter: Stand aller Prüfungen, „jetzt prüfen“, Hinweis auf den externen Wächter
   app.get('/einstellungen/system', async (c) => {
@@ -556,7 +517,7 @@ export function registerReminderRoutes({ app, deps, page, back }: Ctx) {
           )}
           <div class="actions form-foot">
             <button class="btn">Speichern</button>
-            <a class="btn sec" href="/erinnerungen">
+            <a class="btn sec" href="/eingang?art=erinnerung">
               Erinnerungen ansehen
             </a>
           </div>

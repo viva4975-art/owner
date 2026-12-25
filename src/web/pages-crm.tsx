@@ -5,8 +5,7 @@ import type { CustomerBalance } from '../services/payments.js';
 import type { SearchResult } from '../services/search.js';
 import { Field } from './pages-masterdata.js';
 import { PageHead, anz, dateDe, euro, initials } from './layout.js';
-import { InvoiceTable } from './pages-invoices.js';
-import { ABSENCE_LABEL, type AbsenceRow, type AbsentNow } from '../services/absences.js';
+import { ABSENCE_LABEL, type AbsentNow } from '../services/absences.js';
 import { hourBerlin } from '../domain/invoice/calc.js';
 
 /** „Abwesend“: heute, nächste 7 Tage und 8–14 Tage (Urlaub zwei Wochen vorher sichtbar), mit Art inkl. „krank“. */
@@ -422,44 +421,12 @@ export const TaskEditForm: FC<{
 // Startseite (Aufbau wie Fortytools-Übersicht)
 // ---------------------------------------------------------------------------
 
-export interface DashboardTodo {
-  deadlines: {
-    id: string;
-    title: string;
-    kind: string;
-    authority: string;
-    at: Date;
-    days_left: number;
-    required: boolean;
-  }[];
-  reorder: { id: string; name: string }[];
-  followups: {
-    due: { id: string; company: string; followup_on: string }[];
-    week: { id: string; company: string; followup_on: string }[];
-  };
-  suppliers: { id: string; name: string }[];
-  devices: { id: string; name: string; next_inspection: string | null }[];
-  proposals: number;
-  unsentDunnings: number;
-}
-
 /** Karten der Startseite (Reihenfolge/Spalte/Ausblenden je Benutzer, „Übersicht anpassen“). */
-export type DashCardKey =
-  | 'aufgaben'
-  | 'offeneposten'
-  | 'unversendet'
-  | 'abwesend'
-  | 'hinweise'
-  | 'aufenthalt'
-  | 'bank'
-  | 'geburtstage';
+export type DashCardKey = 'offeneposten' | 'unversendet' | 'abwesend' | 'bank' | 'geburtstage';
 export const DASH_CARDS: Record<DashCardKey, string> = {
-  aufgaben: 'Aufgaben (inkl. Ausschreibungs-Termine)',
   offeneposten: 'Offene Posten',
   unversendet: 'Noch nicht versendet',
   abwesend: 'Abwesend (heute, 7 und 14 Tage)',
-  hinweise: 'Hinweise (Fristen, Unterschriften, Prüfungen)',
-  aufenthalt: 'Ablaufende Aufenthaltstitel & Arbeitserlaubnisse',
   bank: 'Bankkonten (Kontostand, neue Umsätze)',
   geburtstage: 'Geburtstage & Jubiläen',
 };
@@ -471,10 +438,7 @@ export interface DashItem {
 export const DEFAULT_DASH: DashItem[] = [
   // Offene Posten breit links wie Fortytools (Spalten Tage/Offen/Überfällig/Summe brauchen Platz)
   { key: 'offeneposten', col: 1, hidden: false },
-  { key: 'aufgaben', col: 1, hidden: false },
-  // Hinweise (Fristen, Aufenthaltstitel …) oben rechts – vorher weit unten übersehen (Bedientest 10.10.)
-  { key: 'hinweise', col: 2, hidden: false },
-  { key: 'aufenthalt', col: 2, hidden: false },
+  // Aufgaben, Hinweise und Aufenthaltstitel stehen im Eingang (oben auf der Startseite, Audit 25.12.)
   { key: 'unversendet', col: 2, hidden: false },
   { key: 'abwesend', col: 2, hidden: false },
   { key: 'bank', col: 2, hidden: false },
@@ -489,13 +453,6 @@ export function normalizeDash(raw: unknown): DashItem[] {
       out.push({ key: x.key, col: x.col === 2 ? 2 : 1, hidden: !!x.hidden });
   for (const d of DEFAULT_DASH) if (!out.some((o) => o.key === d.key)) out.push(d);
   return out;
-}
-
-export interface DashboardKpi {
-  monthNet: bigint;
-  prevNet: bigint;
-  monthLabel: string;
-  today: string;
 }
 
 const WEEKDAY_DE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -641,52 +598,6 @@ export const DashHero: FC<{
   </div>
 );
 
-/** Ablaufende Aufenthaltstitel/Arbeitserlaubnisse (Büro: alle, Objektleitung: ihre Leute) */
-export const PermitCard: FC<{
-  rows: { id: string; name: string; kind: string; until: string | null; sites?: string[] }[];
-  today: string;
-  link?: boolean;
-  days?: number;
-}> = ({ rows, today, link = true, days = 60 }) => {
-  const left = (d: string) => Math.round((Date.parse(d) - Date.parse(today)) / 86_400_000);
-  return (
-    <section class="card dash-card">
-      <DashHead title="Ablaufende Aufenthaltstitel" count={rows.length || undefined} />
-      {rows.length === 0 ? (
-        <div class="dash-empty">In den nächsten {days} Tagen läuft nichts ab.</div>
-      ) : (
-        <ul class="dash-list">
-          {rows.slice(0, 6).map((p) => {
-            const n = p.until ? left(p.until) : null;
-            return (
-              <li>
-                <span class={`dot ${n === null || n < 0 || n <= 14 ? 'err' : 'warn'}`} />
-                <div class="dl-main">
-                  {link ? <a href={`/personal/${p.id}`}>{p.name}</a> : p.name}
-                  <div class="dl-sub">
-                    {p.kind}
-                    {p.sites && p.sites.length ? ` · ${p.sites.slice(0, 2).join(', ')}` : ''}
-                  </div>
-                </div>
-                <span class="dl-r">
-                  {n === null
-                    ? 'Angabe fehlt'
-                    : n < 0
-                      ? `abgelaufen ${dateDe(p.until!)}`
-                      : n === 0
-                        ? 'heute'
-                        : `in ${n} ${n === 1 ? 'Tag' : 'Tagen'}`}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {rows.length > 6 && <div class="dash-more">+ {rows.length - 6} weitere</div>}
-    </section>
-  );
-};
-
 /** Kopf einer Startseiten-Karte: Titel, Anzahl, Link „alle“ */
 export const DashHead: FC<{ title: string; count?: number | undefined; href?: string; more?: string }> = ({
   title,
@@ -705,32 +616,19 @@ export const DashHead: FC<{ title: string; count?: number | undefined; href?: st
 
 export const Dashboard: FC<{
   user: string;
-  tasks: Task[];
-  drafts: Parameters<typeof InvoiceTable>[0]['rows'];
   balances: CustomerBalance[];
   unsent: { invoices: number; corrections: number };
   hr: {
     birthdays: { id: string; name: string; birth_date: string; age: number }[];
     jubilees: { id: string; name: string; entry_date: string; years: number }[];
-    permits: { id: string; name: string; residence_permit_until: string; kind?: string }[];
   };
-  month: string;
-  todo: DashboardTodo;
-  kpi: DashboardKpi;
+  /** Mahnvorschläge und nicht versendete Mahnungen */
+  todo: { proposals: number; unsentDunnings: number };
+  today: string;
   absent?: AbsentNow[];
-  signOverdue?: { id: string; title: string; open: number }[];
-  /** Anzahl Mitarbeitende mit fehlenden Pflichtunterlagen (null = Rolle sieht es nicht) */
-  missingDocs?: number;
-  /** aktive Mitarbeitende ohne laufenden Einsatz (+ Ziel des Hinweises) */
-  noShift?: { n: number; href: string };
-  reminders?: { n: number; red: number };
   /** Bankkonten mit Kontostand (Bankabruf) und Anzahl neuer Umsätze */
   bank?: { iban: string; name: string; balance_cents: bigint | null; open: number }[] | null;
-  /** Anfragen aus der App der Objektleitung: NU-Aufträge zur Freigabe, neue Personalbögen */
-  appRequests?: { nu: number; bogen: number; zeit?: number; auffaellig?: number; fahrzeugschein?: number };
   absentHref?: string | undefined;
-  /** offene Urlaubs-/Abwesenheitsanträge (oben auf der Übersicht) */
-  leaveRequests?: AbsenceRow[];
   layout?: DashItem[] | undefined;
   /** Kennzahlen im Bordeaux-Kopf (je Rolle) */
   hero?: HeroTile[];
@@ -738,7 +636,7 @@ export const Dashboard: FC<{
   quick?: [string, string][] | undefined;
   /** Karten, die diese Rolle sieht (sonst alle) */
   allowed?: DashCardKey[] | undefined;
-  /** neue Oberfläche: Cockpit-Zeile unter dem Kopf */
+  /** Eingang (wichtigste fünf) und Personal/Objekte unter dem Kopf */
   cockpit?: Child;
 }> = ({
   cockpit,
@@ -752,175 +650,17 @@ export const Dashboard: FC<{
   ],
   allowed,
   user,
-  tasks,
   balances,
   unsent,
   hr,
   todo,
-  kpi,
+  today,
   absent = [],
-  signOverdue = [],
-  missingDocs = 0,
-  noShift = { n: 0, href: '' },
-  reminders = { n: 0, red: 0 },
   bank = null,
-  appRequests = { nu: 0, bogen: 0 },
   absentHref,
-  leaveRequests = [],
 }) => {
   const total = balances.reduce((s, b) => s + b.open_cents, 0n);
   const overdue = balances.filter((b) => b.max_overdue_days > 0);
-  const overdueTasks = tasks.filter((t) => t.due_date && t.due_date < kpi.today).length;
-  const hints: { tone: string; text: Child; href: string }[] = [
-    ...(reminders.n
-      ? [
-          {
-            tone: reminders.red ? 'err' : 'warn',
-            text: (
-              <>
-                <b>{reminders.n}</b> Erinnerungen{reminders.red ? `, davon ${reminders.red} dringend` : ''} –
-                alle Fristen ansehen
-              </>
-            ),
-            href: '/erinnerungen',
-          },
-        ]
-      : []),
-    ...(appRequests.auffaellig
-      ? [
-          {
-            tone: 'warn',
-            text: (
-              <>
-                <b>{appRequests.auffaellig}</b>{' '}
-                {appRequests.auffaellig === 1 ? 'auffällige Zeit' : 'auffällige Zeiten'} (Plan/Ist stark
-                abweichend oder nicht am Objekt gestempelt)
-              </>
-            ),
-            href: '/zeiterfassung/auffaellig',
-          },
-        ]
-      : []),
-    ...(appRequests.zeit
-      ? [
-          {
-            tone: 'warn',
-            text: (
-              <>
-                <b>{appRequests.zeit}</b> {appRequests.zeit === 1 ? 'Nachtrag' : 'Nachträge'} zur Freigabe
-                (Zeiterfassung)
-              </>
-            ),
-            href: `/zeiterfassung?datum=${kpi.today}#nachtraege`,
-          },
-        ]
-      : []),
-    ...(appRequests.nu
-      ? [
-          {
-            tone: 'warn',
-            text: (
-              <>
-                <b>{appRequests.nu}</b>{' '}
-                {appRequests.nu === 1 ? 'Nachunternehmer-Auftrag' : 'Nachunternehmer-Aufträge'} der
-                Objektleitung zur Freigabe
-              </>
-            ),
-            href: '/eingang',
-          },
-        ]
-      : []),
-    ...(appRequests.bogen
-      ? [
-          {
-            tone: 'warn',
-            text: (
-              <>
-                <b>{appRequests.bogen}</b>{' '}
-                {appRequests.bogen === 1 ? 'neuer Personalbogen' : 'neue Personalbögen'} aus der App
-              </>
-            ),
-            href: '/personal/personalboegen',
-          },
-        ]
-      : []),
-    ...(appRequests.fahrzeugschein
-      ? [
-          {
-            tone: 'warn',
-            text: (
-              <>
-                Fahrzeugschein fehlt bei <b>{appRequests.fahrzeugschein}</b>{' '}
-                {appRequests.fahrzeugschein === 1 ? 'Fahrzeug' : 'Fahrzeugen'}
-              </>
-            ),
-            href: '/fahrzeuge',
-          },
-        ]
-      : []),
-    ...(missingDocs
-      ? [
-          {
-            tone: 'err',
-            text: (
-              <>
-                Fehlende Pflichtunterlagen bei <b>{missingDocs}</b> Mitarbeitenden
-              </>
-            ),
-            href: '/personal/unterlagen',
-          },
-        ]
-      : []),
-    ...(noShift.n
-      ? [
-          {
-            tone: 'warn',
-            text: (
-              <>
-                <b>{noShift.n}</b> aktive Mitarbeitende ohne laufenden Einsatz
-              </>
-            ),
-            href: noShift.href,
-          },
-        ]
-      : []),
-    ...signOverdue.map((d) => ({
-      tone: 'err',
-      text: (
-        <>
-          Unterschrift überfällig: <b>{d.title}</b> – {d.open} offen
-        </>
-      ),
-      href: `/personal/dokumente/${d.id}`,
-    })),
-    ...todo.suppliers.map((x) => ({
-      tone: 'warn',
-      text: (
-        <>
-          Nachweise fehlen / laufen ab: <b>{x.name}</b>
-        </>
-      ),
-      href: `/lieferanten/${x.id}`,
-    })),
-    ...todo.devices.map((d) => ({
-      tone: 'info',
-      text: (
-        <>
-          Geräteprüfung <b>{d.name}</b> am {dateDe(d.next_inspection)}
-        </>
-      ),
-      href: `/geraete/${d.id}/bearbeiten`,
-    })),
-    ...todo.reorder.map((a) => ({
-      tone: 'info',
-      text: (
-        <>
-          Nachbestellen: <b>{a.name}</b>
-        </>
-      ),
-      href: `/artikel/${a.id}`,
-    })),
-  ];
   const people = [
     ...hr.birthdays.map((b) => ({
       id: b.id,
@@ -931,101 +671,11 @@ export const Dashboard: FC<{
   ];
   return (
     <div class="dash">
-      <DashHero name={user} today={kpi.today} quick={quick} tiles={hero} customize />
+      <DashHero name={user} today={today} quick={quick} tiles={hero} customize />
       {cockpit}
-
-      <LeaveRequestsBox rows={leaveRequests} />
 
       {(() => {
         const cards: Record<DashCardKey, Child> = {
-          aufgaben: (
-            <section class="card dash-card">
-              <DashHead
-                title="Aufgaben – nächste 7 Tage"
-                count={tasks.length}
-                href="/aufgaben"
-                more="Alle Aufgaben"
-              />
-              {overdueTasks > 0 && (
-                <div class="dash-alert">
-                  {overdueTasks} Aufgabe{overdueTasks === 1 ? '' : 'n'} überfällig
-                </div>
-              )}
-              {tasks.length === 0 ? (
-                <div class="dash-empty">Keine offenen Aufgaben – alles erledigt.</div>
-              ) : (
-                <ul class="dash-list">
-                  {tasks.slice(0, 5).map((t) => (
-                    <li>
-                      <form method="post" action={`/aufgaben/${t.id}/erledigt`} class="dl-check">
-                        <input type="hidden" name="done" value="1" />
-                        <input type="hidden" name="back" value="/" />
-                        <button
-                          class={`chk-btn ${t.due_date && t.due_date < kpi.today ? 'err' : t.due_date === kpi.today ? 'warn' : ''}`}
-                          title="Als erledigt markieren"
-                        >
-                          ✓
-                        </button>
-                      </form>
-                      <div class="dl-main">
-                        <a href={taskHref(t)}>{t.title}</a>
-                        <div class="dl-sub">
-                          {[t.entity_label, t.assignee].filter(Boolean).join(' · ') || 'ohne Zuordnung'}
-                        </div>
-                      </div>
-                      <span class="dl-r">
-                        {t.due_date ? (t.due_date === kpi.today ? 'heute' : dateDe(t.due_date)) : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {todo.deadlines.length > 0 && (
-                <>
-                  <div class="dl-sub" style="margin:10px 0 4px">
-                    Ausschreibungen – Termine (14 Tage)
-                  </div>
-                  <ul class="dash-list">
-                    {todo.deadlines.slice(0, 5).map((o) => (
-                      <li>
-                        <span class={`dot ${o.days_left <= 2 ? 'err' : o.days_left <= 7 ? 'warn' : ''}`} />
-                        <div class="dl-main">
-                          <a href={`/ausschreibungen/${o.id}`}>
-                            {o.kind}
-                            {o.kind === 'Ortsbesichtigung' && o.required ? ' (Pflicht)' : ''}: {o.title}
-                          </a>
-                          <div class="dl-sub">
-                            {o.authority} ·{' '}
-                            {o.at.toLocaleString('de-DE', {
-                              timeZone: 'Europe/Berlin',
-                              weekday: 'short',
-                              day: '2-digit',
-                              month: '2-digit',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}{' '}
-                            Uhr
-                          </div>
-                        </div>
-                        <span class="dl-r">
-                          {o.days_left === 0
-                            ? 'heute'
-                            : o.days_left === 1
-                              ? 'morgen'
-                              : `in ${o.days_left} T.`}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              {tasks.length > 5 && (
-                <a class="dash-more" href="/aufgaben">
-                  + {tasks.length - 5} weitere
-                </a>
-              )}
-            </section>
-          ),
           offeneposten: (
             <section class="card dash-card">
               <DashHead title="Offene Posten" href="/offene-posten" more="Details" />
@@ -1133,38 +783,7 @@ export const Dashboard: FC<{
               </ul>
             </section>
           ),
-          abwesend: <AbsentCard absent={absent} today={kpi.today} href={absentHref} />,
-          hinweise: (
-            <>
-              {hints.length > 0 && (
-                <section class="card dash-card">
-                  <DashHead title="Hinweise" count={hints.length} />
-                  <ul class="dash-list">
-                    {hints.slice(0, 5).map((h) => (
-                      <li>
-                        <span class={`dot ${h.tone}`} />
-                        <div class="dl-main">
-                          <a href={h.href}>{h.text}</a>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                  {hints.length > 5 && <div class="dash-more">+ {hints.length - 5} weitere Hinweise</div>}
-                </section>
-              )}
-            </>
-          ),
-          aufenthalt: (
-            <PermitCard
-              rows={hr.permits.map((p) => ({
-                id: p.id,
-                name: p.name,
-                kind: p.kind ?? 'Aufenthaltstitel',
-                until: p.residence_permit_until,
-              }))}
-              today={kpi.today}
-            />
-          ),
+          abwesend: <AbsentCard absent={absent} today={today} href={absentHref} />,
           bank:
             bank && bank.length ? (
               <section class="card dash-card">
@@ -1255,47 +874,6 @@ export const Mark: FC<{ text: string; q: string }> = ({ text, q }) => {
   const parts = text.split(new RegExp(`(${words.join('|')})`, 'gi'));
   return <>{parts.map((p, i) => (i % 2 === 1 ? <mark>{p}</mark> : p))}</>;
 };
-
-/**
- * Offene Anträge auf Urlaub/Abwesenheit (Ahmed 27.10.: „Urlaubsanträge muss ich in der Übersicht sehen“): oben auf der
- * Startseite (Büro und Objektleitung), mit Genehmigen/Ablehnen direkt hier.
- */
-export const LeaveRequestsBox: FC<{ rows: AbsenceRow[]; href?: string }> = ({ rows, href = '/urlaub' }) =>
-  rows.length === 0 ? null : (
-    <section class="card dash-card accent">
-      <DashHead title="Anträge zum Genehmigen" count={rows.length} href={href} more="Alle offenen Anträge" />
-      <ul class="dash-list">
-        {rows.slice(0, 8).map((a) => (
-          <li>
-            <span class="badge warn">{ABSENCE_LABEL[a.kind]}</span>
-            <div class="dl-main">
-              <a href={`/urlaub/person/${a.employee_id}`}>{a.employee_name}</a>
-              <div class="dl-sub">
-                {dateDe(a.start_date)}
-                {a.end_date !== a.start_date && ` – ${dateDe(a.end_date)}`}
-                {a.half_day && ' (halb)'} · {String(a.days).replace('.', ',')}{' '}
-                {a.days === 1 ? 'Arbeitstag' : 'Arbeitstage'}
-                {a.note ? ` · ${a.note}` : ''}
-              </div>
-            </div>
-            <div class="actions" style="margin:0;flex-wrap:nowrap;gap:6px">
-              <form method="post" action={`/urlaub/${a.id}/status`}>
-                <input type="hidden" name="status" value="genehmigt" />
-                <button class="btn sm">Genehmigen</button>
-              </form>
-              <form method="post" action={`/urlaub/${a.id}/status`}>
-                <input type="hidden" name="status" value="abgelehnt" />
-                <button class="btn sm danger" data-confirm={`Antrag von ${a.employee_name} ablehnen?`}>
-                  Ablehnen
-                </button>
-              </form>
-            </div>
-          </li>
-        ))}
-      </ul>
-      {rows.length > 8 && <div class="dash-more">+ {rows.length - 8} weitere</div>}
-    </section>
-  );
 
 export const SearchResults: FC<{ result: SearchResult; type: string | null }> = ({ result, type }) => {
   const total = result.groups.reduce((n, g) => n + g.hits.length, 0);

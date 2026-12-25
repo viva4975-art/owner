@@ -1,11 +1,15 @@
 import { listOutages, OUTAGE_KIND } from '../services/subcontract-outages.js';
 import type { Context } from 'hono';
-import type { Child } from 'hono/jsx';
-import { rowInBranch, tasksInBranch } from '../services/branches.js';
+import type { Child, FC } from 'hono/jsx';
+import { MAIN_BRANCH_ID, rowInBranch, tasksInBranch } from '../services/branches.js';
+import { billingGaps } from '../services/billing-gaps.js';
+import { listArticles, listDevices } from '../services/inventory.js';
+import { collectReminders } from '../services/reminders.js';
+import { addDays } from '../domain/time/holidays.js';
 import { todayBerlin } from '../domain/invoice/calc.js';
 import { ABSENCE_LABEL, listAbsences, plannedAtSites } from '../services/absences.js';
 import { listTasks, type Task } from '../services/crm.js';
-import { hrReminders, permitWarningsForSites } from '../services/employees.js';
+import { countWithoutShift, hrReminders, permitWarningsForSites } from '../services/employees.js';
 import { missingDocs } from '../services/hr-required-docs.js';
 import { listTickets } from '../services/qm.js';
 import { expiringQualifications } from '../services/qualifications.js';
@@ -13,8 +17,8 @@ import { timeAnomalies } from '../services/time-anomalies.js';
 import type { AppEnv, Ctx } from './app.js';
 import { taskViewerOf } from './app.js';
 import { Icon } from './icons.js';
-import { PageHead, dateDe } from './layout.js';
-import { taskHref } from './pages-crm.js';
+import { PageHead, dateDe, euro } from './layout.js';
+import { DashHead, taskHref } from './pages-crm.js';
 import { canAccess } from './permissions.js';
 
 /*
@@ -24,18 +28,20 @@ import { canAccess } from './permissions.js';
  * vorhandenen Seiten; gespeichert wird dort wie bisher. Objektleitung: nur ihre Objekte bzw. ihre Leute.
  */
 
-export type InboxKind = 'antrag' | 'nachtrag' | 'nu' | 'personal' | 'ticket' | 'aufgabe' | 'erinnerung';
+export type InboxKind =
+  'antrag' | 'rechnung' | 'nachtrag' | 'nu' | 'personal' | 'ticket' | 'aufgabe' | 'erinnerung';
 /** Reihenfolge = Reihenfolge der Gruppen im Eingang (Ahmed 01.12.: zuerst, was entschieden werden muss) */
 export const INBOX_KIND: Record<InboxKind, { label: string; icon: string; tone: string }> = {
   antrag: { label: 'Urlaub & Abwesenheit', icon: 'sun', tone: 'g' },
+  rechnung: { label: 'Nicht abgerechnet', icon: 'euro', tone: 'r' },
   nachtrag: { label: 'Zeiterfassung', icon: 'clock', tone: 'y' },
   nu: { label: 'Nachunternehmer-Ausfall', icon: 'alert', tone: 'r' },
   personal: { label: 'Personal', icon: 'users', tone: 'r' },
   ticket: { label: 'Reklamation / Ticket', icon: 'msg', tone: 'b' },
   aufgabe: { label: 'Aufgabe', icon: 'check2', tone: 'n' },
-  erinnerung: { label: 'Erinnerungen (Fristen)', icon: 'bell', tone: 'n' },
+  erinnerung: { label: 'Fristen & Hinweise', icon: 'bell', tone: 'n' },
 };
-/** Erinnerungen (z. B. Ausschreibungsfristen) stehen im Eingang, zählen aber nicht als offen */
+/** Fristen & Hinweise stehen im Eingang, zählen aber nicht als offen */
 export const countsInInbox = (i: InboxItem) => i.kind !== 'erinnerung';
 
 export interface InboxItem {
@@ -56,7 +62,12 @@ export interface InboxItem {
 
 const iso = (d: Date | string) => (typeof d === 'string' ? d.slice(0, 10) : d.toISOString().slice(0, 10));
 
-export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise<InboxItem[]> {
+export async function inboxItems(
+  deps: Ctx['deps'],
+  c: Context<AppEnv>,
+  /** false = nur, was gezählt wird (Zahl am Menüpunkt – schneller) */
+  withReminders = true,
+): Promise<InboxItem[]> {
   const { sql } = deps;
   const role = c.get('user').role;
   const sites = c.get('sites');
@@ -66,8 +77,8 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
   const quals0 = may('/personal') ? await expiringQualifications(sql) : [];
   // nicht unterschriebene Stundenlisten = Erinnerung (zählt nicht als offen)
   const sheets0 =
-    may('/personal/unterlagen') && (!sites || sites.length)
-      ? (await missingDocs(sql, { siteIds: sites, limited: ol })).filter((r) => r.sheets.length)
+    withReminders && may('/personal/unterlagen') && (!sites || sites.length)
+      ? await missingDocs(sql, { siteIds: sites, limited: ol })
       : [];
   const [leave0, requests0, tickets0, tasks0, forms0, permits0, odd0] = await Promise.all([
     may('/urlaub') ? listAbsences(sql, { status: ['beantragt'] }) : Promise.resolve([]),
@@ -320,7 +331,24 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
       due: q.valid_until,
     });
   }
-  const sheetRows = sheets0.filter((r) => rowInBranch(sc, { employee_id: r.employee_id }));
+  const docs = sheets0.filter((r) => rowInBranch(sc, { employee_id: r.employee_id }));
+  const docRows = docs.filter((r) => r.missing.length);
+  if (docRows.length)
+    items.push({
+      key: 'docs',
+      kind: 'erinnerung',
+      date: today,
+      title: `Pflichtunterlagen fehlen bei ${docRows.length} Mitarbeitenden`,
+      sub: docRows
+        .slice(0, 6)
+        .map((r) => r.name)
+        .join(', ')
+        .concat(docRows.length > 6 ? ` … und ${docRows.length - 6} weitere` : ''),
+      tags: [],
+      href: '/personal/unterlagen',
+      status: 'neu',
+    });
+  const sheetRows = docs.filter((r) => r.sheets.length);
   if (sheetRows.length) {
     const n = sheetRows.length;
     items.push({
@@ -350,11 +378,188 @@ export async function inboxItems(deps: Ctx['deps'], c: Context<AppEnv>): Promise
       status: 'neu',
     });
   }
-  // dringend zuerst: überfällig/heute, dann nach Datum der Meldung (neueste oben)
+  // Vergessene Abrechnungsmonate (Audit 25.12.)
+  if (!ol && may('/rechnungen/entwuerfe'))
+    for (const g of await billingGaps(sql, { today, scope: sc }))
+      items.push({
+        key: `r:${g.month}`,
+        kind: 'rechnung',
+        date: today,
+        title: `${g.label}: ${g.sites} ${g.sites === 1 ? 'Objekt' : 'Objekte'} nicht abgerechnet`,
+        sub: `${euro(g.net)} netto · ${[...new Set(g.rows.map((r) => r.site_name))].slice(0, 4).join(', ')}${g.sites > 4 ? ' …' : ''}`,
+        tags: [{ t: 'dringend', tone: 'err' }],
+        href: '/rechnungen/entwuerfe#vergessen',
+        status: 'neu',
+      });
+  // alle übrigen Fristen und Hinweise (früher eigene Seite „Erinnerungen“ und Karte „Hinweise“)
+  if (withReminders && !ol) items.push(...(await reminderItems(deps, c, today, tasks)));
+  // dringend zuerst (überfällig/heute), dann nach Art (Entscheidungen vor Aufgaben), dann neueste Meldung
   const rank = (i: InboxItem) =>
     i.tags.some((t) => t.tone === 'err') ? 0 : i.tags.some((t) => t.tone === 'warn') ? 1 : 2;
-  return items.sort((a, b) => rank(a) - rank(b) || b.date.localeCompare(a.date));
+  const kinds = Object.keys(INBOX_KIND);
+  return items.sort(
+    (a, b) =>
+      rank(a) - rank(b) || kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || b.date.localeCompare(a.date),
+  );
 }
+
+/** Fristen (tägliche Mail) und Hinweise als Eingang-Zeilen, ohne das, was dort schon als Eintrag steht. */
+async function reminderItems(deps: Ctx['deps'], c: Context<AppEnv>, today: string, tasks: Task[]) {
+  const { sql } = deps;
+  const role = c.get('user').role;
+  const may = (p: string) => canAccess(role, p.split(/[?#]/)[0]!);
+  const sc = c.get('scope') ?? null;
+  const company = !sc || sc.branch === MAIN_BRANCH_ID;
+  const out: InboxItem[] = [];
+  const add = (key: string, title: string, href: string, x: Partial<InboxItem> = {}) =>
+    out.push({ key, kind: 'erinnerung', date: today, title, tags: [], href, status: 'neu', ...x });
+  if (may('/erinnerungen')) {
+    const tenderDue = new Set(
+      tasks.filter((t) => t.entity_type === 'tender').map((t) => `${t.entity_id}|${t.due_date}`),
+    );
+    for (const [i, r] of (await collectReminders(sql, today, sc)).entries()) {
+      // eigene Einträge im Eingang: Aufgaben, Aufenthaltstitel, vergessene Abrechnung
+      if (r.area === 'Aufgaben' || r.area === 'Rechnungen') continue;
+      if (r.area === 'Personal' && /^\/personal\/[0-9a-f-]{36}$/.test(r.href)) continue;
+      const due = r.days === null || r.days < -900 ? null : addDays(today, r.days);
+      const tender = /^\/ausschreibungen\/([0-9a-f-]{36})/.exec(r.href)?.[1];
+      if (tender && tenderDue.has(`${tender}|${due}`)) continue;
+      if (!may(r.href)) continue;
+      add(`e:${i}:${r.href}`, r.text, r.href, {
+        sub: r.area,
+        due,
+        tags: r.level === 'rot' ? [{ t: 'dringend', tone: 'err' }] : [],
+      });
+    }
+  }
+  if (may('/personal') && may('/einsatzplanung')) {
+    const n = await countWithoutShift(sql, c.get('sites'), sc ? [...sc.emp] : null);
+    if (n)
+      add(
+        'noshift',
+        `${n} aktive Mitarbeitende ohne laufenden Einsatz`,
+        '/personal?status=aktiv&einsatz=ohne',
+        {
+          sub: 'Planung',
+        },
+      );
+  }
+  if (may('/personal/dokumente')) {
+    const over = await sql<{ id: string; title: string; open: number }[]>`
+      select d.id, d.title, count(*)::int as open from app.sign_documents d
+        join app.sign_requests r on r.document_id = d.id and r.status = 'offen'
+       where d.due_date is not null and d.due_date < ${today} and d.archived_at is null
+         and ${sc ? sql`r.employee_id = any(${[...sc.emp]}::uuid[])` : sql`true`}
+       group by d.id, d.title order by d.title`;
+    for (const d of over)
+      add(`s:${d.id}`, `Unterschrift überfällig: ${d.title}`, `/personal/dokumente/${d.id}`, {
+        sub: `${d.open} offen`,
+        tags: [{ t: 'überfällig', tone: 'err' }],
+      });
+  }
+  if (may('/geraete'))
+    for (const d of (await listDevices(sql)).filter(
+      (x) =>
+        x.active &&
+        x.days !== null &&
+        x.days <= 30 &&
+        (!sc || (x.site_id ? sc.sites.has(x.site_id) : company)),
+    ))
+      add(`g:${d.id}`, `Geräteprüfung ${d.name} am ${dateDe(d.next_inspection)}`, `/geraete/${d.id}`, {
+        sub: 'Geräte',
+        due: d.next_inspection,
+        tags: d.days! < 0 ? [{ t: 'überfällig', tone: 'err' }] : [],
+      });
+  if (company && may('/artikel')) {
+    const re = await listArticles(sql, { reorder: true });
+    if (re.length)
+      add('reorder', `${re.length} Artikel nachbestellen`, '/artikel', {
+        sub: re
+          .slice(0, 6)
+          .map((a) => a.name)
+          .join(', '),
+      });
+  }
+  return out;
+}
+
+/** Eine Zeile im Eingang (auch auf der Startseite). */
+export const InboxRow: FC<{ i: InboxItem }> = ({ i }) => {
+  const k = INBOX_KIND[i.kind];
+  return (
+    <div class="ib-row">
+      <span class="ib-dot" style={DOT[k.tone]}>
+        <Icon name={k.icon} size={17} />
+      </span>
+      <div class="ib-main">
+        <a class="ib-title" href={i.href}>
+          {i.title}
+        </a>
+        <div class="ib-sub">
+          <span>
+            {[
+              i.sub ?? k.label,
+              i.due && (i.kind === 'aufgabe' || i.kind === 'erinnerung') ? `fällig ${dateDe(i.due)}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+          {i.tags.map((t) => (
+            <span class={`ib-tag ${t.tone ?? ''}`}>{t.t}</span>
+          ))}
+          {i.status === 'in Arbeit' && <span class="ib-tag warn">in Arbeit</span>}
+        </div>
+      </div>
+      {i.who && (
+        <span class="ib-who" title={`zuständig: ${i.who}`}>
+          {i.who}
+        </span>
+      )}
+      <div class="ib-act">
+        {i.actions ?? (
+          <a class="btn sm sec" href={i.href}>
+            Öffnen
+          </a>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/** Startseite: die wichtigsten fünf Einträge aus dem Eingang (Audit 25.12. – eine Stelle für alles Offene). */
+export const InboxTop: FC<{ items: InboxItem[] }> = ({ items }) => {
+  const open = items.filter(countsInInbox);
+  const more = items.length - open.length;
+  const top = [
+    ...open,
+    ...items.filter((i) => !countsInInbox(i) && i.tags.some((t) => t.tone === 'err')),
+    ...items.filter((i) => !countsInInbox(i) && !i.tags.some((t) => t.tone === 'err')),
+  ].slice(0, 5);
+  return (
+    <section class="card dash-card accent ib-top">
+      <DashHead title="Eingang" count={open.length} href="/eingang" more="Alles ansehen" />
+      {top.length === 0 ? (
+        <div class="dash-empty">Nichts offen – alles erledigt.</div>
+      ) : (
+        <div class="ib-list">
+          {top.map((i) => (
+            <InboxRow i={i} />
+          ))}
+        </div>
+      )}
+      {(open.length > 5 || more > 0) && (
+        <div class="dash-more">
+          {[
+            open.length > 5 ? `${open.length - 5} weitere offen` : null,
+            more ? `${more} ${more === 1 ? 'Frist/Hinweis' : 'Fristen & Hinweise'}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+      )}
+    </section>
+  );
+};
 
 /** Anzahl für die Zahl am Menüpunkt (60 s zwischengespeichert je Benutzer) */
 const countCache = new Map<string, { at: number; n: number }>();
@@ -362,7 +567,7 @@ export async function inboxCount(deps: Ctx['deps'], c: Context<AppEnv>): Promise
   const id = `${c.get('user').id}:${c.get('branch') ?? ''}`;
   const hit = countCache.get(id);
   if (hit && Date.now() - hit.at < 60_000) return hit.n;
-  const n = (await inboxItems(deps, c)).filter(countsInInbox).length;
+  const n = (await inboxItems(deps, c, false)).filter(countsInInbox).length;
   countCache.set(id, { at: Date.now(), n });
   return n;
 }
@@ -441,45 +646,9 @@ export function registerInboxRoutes(ctx: Ctx) {
                       <span class="ib-n">{grp.length}</span>
                     </summary>
                     <div class="ib-list">
-                      {grp.map((i) => {
-                        const k = INBOX_KIND[i.kind];
-                        return (
-                          <div class="ib-row">
-                            <span class="ib-dot" style={DOT[k.tone]}>
-                              <Icon name={k.icon} size={17} />
-                            </span>
-                            <div class="ib-main">
-                              <div class="ib-meta">
-                                {dateDe(i.date)} · {k.label}
-                                {i.due && i.kind === 'aufgabe' ? ` · fällig ${dateDe(i.due)}` : ''}
-                              </div>
-                              <a class="ib-title" href={i.href}>
-                                {i.title}
-                              </a>
-                              {(i.sub || i.tags.length > 0) && (
-                                <div class="ib-sub">
-                                  {i.sub && <span>{i.sub}</span>}
-                                  {i.tags.map((t) => (
-                                    <span class={`ib-tag ${t.tone ?? ''}`}>{t.t}</span>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                            {i.who && (
-                              <span class="ib-who" title={`zuständig: ${i.who}`}>
-                                {i.who}
-                              </span>
-                            )}
-                            <span class={`ib-st ${i.status === 'neu' ? 'new' : 'work'}`}>{i.status}</span>
-                            <div class="ib-act">
-                              {i.actions}
-                              <a class="btn sm sec" href={i.href}>
-                                Öffnen
-                              </a>
-                            </div>
-                          </div>
-                        );
-                      })}
+                      {grp.map((i) => (
+                        <InboxRow i={i} />
+                      ))}
                     </div>
                   </details>
                 );
@@ -487,9 +656,16 @@ export function registerInboxRoutes(ctx: Ctx) {
           </div>
         )}
         <p class="small mut" style="margin-top:10px">
-          Ein Ort für alles Offene: Anträge, Nachträge, Tickets, Aufgaben und Personal-Hinweise. Erledigt wird
-          auf der jeweiligen Seite – danach verschwindet der Eintrag hier von selbst. Neue Aufgabe:{' '}
-          <a href={`/neu?typ=aufgabe`}>+ Aufgabe</a>
+          Erledigte Einträge verschwinden von selbst.{' '}
+          {canAccess(c.get('user').role, '/aufgaben') && (
+            <a href="/aufgaben">Alle Aufgaben (auch erledigte)</a>
+          )}
+          {canAccess(c.get('user').role, '/einstellungen/erinnerungen') && (
+            <>
+              {' · '}
+              <a href="/einstellungen/erinnerungen">Fristen täglich per E-Mail</a>
+            </>
+          )}
         </p>
       </>,
     );

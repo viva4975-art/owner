@@ -530,7 +530,10 @@ export async function runMonthly(
       continue;
     }
     const services = await sql<RunService[]>`
-      select * from app.site_services where site_id = ${site.id} order by sort_order, description`;
+      select * from app.site_services ss where site_id = ${site.id}
+         -- bewusst nicht abzurechnen (Entwürfe → „Vergessene Monate“)
+         and not exists (select 1 from app.billing_waivers w where w.service_id = ss.id and w.month = ${month})
+       order by sort_order, description`;
     const closures = (await siteClosureMap(sql, [site.id])).get(site.id) ?? null;
     let any = false;
     for (const sv0 of services) {
@@ -765,7 +768,7 @@ const siteForRun = (s: RunSite) => ({
 });
 
 /** Rechnung `i` ist ausgestellt und durch Storno/Rechnungskorrektur(en) vollständig auf 0 gebracht. */
-const VOIDED_SQL = (sql: Sql) => sql`(i.status = 'issued' and i.kind in ('invoice', 'partial') and
+export const VOIDED_SQL = (sql: Sql) => sql`(i.status = 'issued' and i.kind in ('invoice', 'partial') and
   i.net_cents + coalesce((select sum(c.net_cents) from app.invoices c
      where c.original_invoice_id = i.id and c.status = 'issued' and c.kind in ('cancellation', 'correction')), 0) <= 0)`;
 
@@ -803,7 +806,9 @@ export async function billingPreview(sql: Sql, siteId: string, month: string) {
       from app.site_services ss
       left join app.monthly_run_services r on r.service_id = ss.id and r.month = ${month}
       left join app.invoices i on i.id = r.invoice_id
-     where ss.site_id = ${siteId} order by ss.sort_order, ss.description`;
+     where ss.site_id = ${siteId}
+       and not exists (select 1 from app.billing_waivers w where w.service_id = ss.id and w.month = ${month})
+     order by ss.sort_order, ss.description`;
   const closures = (await siteClosureMap(sql, [siteId])).get(siteId) ?? null;
   return services.flatMap((sv) => {
     const [line] = monthlyRunLines([toRunService({ ...sv, closures })], month, siteForRun(site));

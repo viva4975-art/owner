@@ -1,3 +1,4 @@
+import { sitesWithoutGeo } from '../services/site-geo.js';
 import { MonthOverview, TimesDetails, TimesOverview, monthName } from './pages-site-calendar.js';
 import { SiteOptions } from './site-options.js';
 import {
@@ -1246,6 +1247,7 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
         from app.employees where status = 'aktiv' order by last_name, first_name`;
     const [withGeo] = await sql<{ n: number; all: number }[]>`
       select count(*) filter (where geo_lat is not null)::int as n, count(*)::int as all from app.sites where active`;
+    const noGeo = await sitesWithoutGeo(sql);
     return shell(
       c,
       'einstellungen',
@@ -1257,11 +1259,31 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
             Beim Ein- und Ausstempeln fragt das Handy nach dem Standort. Gespeichert wird nur, ob die Person
             am Objekt war (Entfernung in Metern, Genauigkeit) – keine Koordinaten, kein Bewegungsprofil.
             Stempeln wird nie verweigert (auch ohne Standortfreigabe); „nicht am Objekt“ bzw. „kein Standort“
-            erscheint in der Zeiterfassung zur Klärung. Standort je Objekt: Objekt → QR-Aushang &amp; Standort
-            (Google-Maps-Link) oder in der App vor Ort „Standort hier speichern“. Derzeit {withGeo!.n} von{' '}
-            {withGeo!.all} aktiven Objekten mit Standort – ohne hinterlegten Standort kann nichts geprüft
-            werden.
+            erscheint in der Zeiterfassung zur Klärung. Der Standort je Objekt wird automatisch aus der
+            Adresse ermittelt (OpenStreetMap); genauer geht es von Hand unter Objekt → QR-Aushang &amp;
+            Standort.{' '}
+            <b>
+              {withGeo!.n} von {withGeo!.all} aktiven Objekten haben einen Standort.
+            </b>
           </p>
+          {noGeo.length > 0 && (
+            <details class="small">
+              <summary>{anz(noGeo.length, 'Objekt', 'Objekte')} ohne Standort</summary>
+              <ul style="margin:6px 0 0;padding-left:18px">
+                {noGeo.map((g) => (
+                  <li>
+                    <a href={`/objekte/${g.id}/qr`}>
+                      {g.site_no} · {g.name}
+                    </a>{' '}
+                    <span class="mut">
+                      {g.address || 'keine Adresse'}
+                      {g.tried ? ' – Adresse nicht gefunden' : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <p class="small" style="color:var(--warn)">
             <b>Datenschutz:</b> Mitarbeitende vorher schriftlich informieren (Art. 13 DSGVO, Zweck: Nachweis
             der Anwesenheit am Einsatzort); gibt es einen Betriebsrat, ist er zu beteiligen (§ 87 Abs. 1 Nr. 6
@@ -1791,12 +1813,13 @@ h1{font-size:34px;margin:10px 0 4px}.n{color:#666;font-size:16px}
                   geo_lat: string | null;
                   geo_lng: string | null;
                   geo_radius_m: number;
+                  geo_source: string | null;
                 };
                 return (
                   <form method="post" action={`/objekte/${s.id}/standort`} data-no-autosave>
                     <p class="small" style="margin-top:0">
                       {g.geo_lat
-                        ? `Hinterlegt: ${g.geo_lat}, ${g.geo_lng} (Umkreis ${g.geo_radius_m} m).`
+                        ? `Hinterlegt${g.geo_source === 'adresse' ? ' (automatisch aus der Adresse)' : ''}: ${g.geo_lat}, ${g.geo_lng} (Umkreis ${g.geo_radius_m} m).`
                         : 'Noch kein Standort hinterlegt.'}{' '}
                       Wird beim Ein- und Ausstempeln zur Prüfung „am Objekt“ genutzt.
                     </p>
@@ -1842,6 +1865,7 @@ h1{font-size:34px;margin:10px 0 4px}.n{color:#666;font-size:16px}
 
   app.post(`/objekte/:id{${UUID}}/standort`, async (c) => {
     const id = c.req.param('id');
+    assertSite(c, id);
     const b = await c.req.parseBody();
     const raw = typeof b.geo === 'string' ? b.geo.trim() : '';
     const radius = Math.round(Number(b.radius ?? 250));
@@ -1852,7 +1876,7 @@ h1{font-size:34px;margin:10px 0 4px}.n{color:#666;font-size:16px}
         'Koordinaten nicht erkannt – Google-Maps-Link (mit @48.1…,11.5…) oder „48.137, 11.575“',
       );
     await sql`update app.sites set geo_lat = ${pos?.lat ?? null}, geo_lng = ${pos?.lng ?? null}, geo_radius_m = ${radius},
-                     updated_at = now() where id = ${id}`;
+                     geo_source = ${pos ? 'hand' : 'aus'}, updated_at = now() where id = ${id}`;
     await sql`insert into app.audit_log (actor, action, entity, entity_id, details)
               values (${c.get('actor')}, 'site_geo', 'site', ${id}, ${sql.json({ lat: pos?.lat ?? null, lng: pos?.lng ?? null, radius })})`;
     return back(c, `/objekte/${id}/qr`, { ok: pos ? 'Standort gespeichert.' : 'Standort entfernt.' });

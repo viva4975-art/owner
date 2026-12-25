@@ -1,3 +1,4 @@
+import { billingGaps } from './billing-gaps.js';
 import { duplicateInvoiceContent, duplicateInvoiceNumbers } from './number-ranges.js';
 import type { Sql } from '../db/client.js';
 import { type BranchScope, MAIN_BRANCH_ID, tasksInBranch } from './branches.js';
@@ -31,6 +32,7 @@ export type ReminderArea =
   | 'Ausschreibungen'
   | 'Eigen-Compliance'
   | 'Aufgaben'
+  | 'Rechnungen'
   | 'Rechnungseingang'
   | 'Zeiterfassung'
   | 'Leistungen'
@@ -209,6 +211,15 @@ export async function collectReminders(
       level: lw.some((w) => w.rest < 0) ? 'rot' : 'gelb',
       text: `Urlaub: ${lw.length - 7} weitere Mitarbeitende ohne Resturlaub`,
       href: `/auswertungen/urlaub#warnungen`,
+      days: null,
+    });
+  // Vergessene Abrechnungsmonate (vorbei, ohne Rechnung und ohne Entwurf)
+  for (const g of await billingGaps(sql, { today, scope: sc }))
+    out.push({
+      area: 'Rechnungen',
+      level: 'rot',
+      text: `${g.label}: ${g.sites} ${g.sites === 1 ? 'Objekt' : 'Objekte'} noch nicht abgerechnet (${(Number(g.net) / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })} netto)`,
+      href: '/rechnungen/entwuerfe#vergessen',
       days: null,
     });
   // Einsätze von gestern ohne erfasste Zeit (nicht abwesend, kein Ausfall)

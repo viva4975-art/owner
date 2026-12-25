@@ -1,3 +1,4 @@
+import { locateSites } from './services/site-geo.js';
 import { sendGreetings } from './services/greetings.js';
 import { ensureMwServices } from './services/garage-mw.js';
 import { ensureMwSchedule2026 } from './services/garage-mw-schedule.js';
@@ -66,6 +67,22 @@ const endedServices = () =>
     .catch((e) => console.error('Leistungen nach Ende:', e));
 setTimeout(endedServices, 30_000).unref();
 setInterval(endedServices, 60 * 60 * 1000).unref();
+
+// Standort je Objekt aus der Adresse (für „am Objekt“ beim Stempeln), höchstens eine Anfrage je Sekunde
+let geoBusy = false;
+const siteGeo = () => {
+  if (geoBusy || env.APP_ENV === 'dev') return;
+  geoBusy = true;
+  locateSites(sql)
+    .then(
+      (r) =>
+        r.found + r.missing && console.log(`Standorte: ${r.found} gefunden, ${r.missing} nicht gefunden`),
+    )
+    .catch((e) => console.error('Standorte:', e))
+    .finally(() => (geoBusy = false));
+};
+setTimeout(siteGeo, 150_000).unref();
+setInterval(siteGeo, 60 * 60 * 1000).unref();
 
 // Austritt in Sicht, Arbeitskleidung/Schlüssel noch nicht zurück → Aufgabe (stündlich)
 const exitReturns = () => syncExitReturnTasks(sql).catch((e) => console.error('Austritt-Rückgabe:', e));

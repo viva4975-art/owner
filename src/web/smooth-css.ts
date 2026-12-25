@@ -84,6 +84,16 @@ html.glas main .cost-tbl td.r .hh{display:inline}
 html.glas main .cost-tbl td.r .hh-l{display:none}
 .cost-tbl .hh-ist::before{content:"/ ";font-weight:400;color:var(--mut)}
 @media(max-width:760px){html.glas body.nui main .badge:not(table *){white-space:normal!important}main .btn{max-width:100%;white-space:normal}}
+.gaps{margin:0 0 16px}
+.gaps h3{display:flex;gap:8px;align-items:center;margin:0 0 4px}
+.gaps>details{border-top:1px solid var(--line)}
+.gaps>details>summary{display:flex;gap:14px;align-items:center;padding:9px 2px;cursor:pointer}
+.gaps>details>summary .r{margin-left:auto;font-variant-numeric:tabular-nums}
+.gaps-act{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;padding:10px 0 12px}
+.gaps-no[open]{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gaps-no>summary{cursor:pointer;padding:6px 0;color:var(--mut)}
+.gaps-no input{min-width:260px}
+.gaps-wr{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:4px 0}
 .ts-hint{display:inline-block;margin-left:6px;vertical-align:top}
 .ts-hint>summary{cursor:pointer;color:var(--warn);font-weight:600}
 .icon-lnk{display:inline-flex;padding:4px;border-radius:6px;color:var(--mut)}

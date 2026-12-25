@@ -1,3 +1,5 @@
+import { billGaps, billingGaps, listWaivers, unwaiveGap, waiveGaps } from '../services/billing-gaps.js';
+import { BillingGapsBox } from './billing-gaps-box.js';
 import { createDesign2Target } from '../pdf/invoice-design2.js';
 import { formatDateDe } from '../domain/invoice/calc.js';
 import { getSeller } from '../services/masterdata.js';
@@ -485,6 +487,10 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
     const openRows = [...(await listOpenExecutions(sql)), ...(await pendingOnceServices(sql))];
     const openOrders = await billableOrders(sql);
     const openCount = openRows.length + openOrders.length;
+    const [gaps, waivers] = await Promise.all([
+      billingGaps(sql, { scope: c.get('scope') ?? null }),
+      listWaivers(sql),
+    ]);
     const monthly = c.get('scope')
       ? [
           ...allDrafts
@@ -522,6 +528,7 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
           <span class="mut">Nächste Nr.: {range ? `${range.prefix}${range.next_value}` : '–'}</span>
         </PageHead>
         <style dangerouslySetInnerHTML={{ __html: DRAFTS_CSS }} />
+        <BillingGapsBox months={gaps} waivers={waivers} back="/rechnungen/entwuerfe" open />
         <div class="dr-grid">
           <div>
             <form method="get" action="/rechnungen/entwuerfe" class="actions" style="margin:0 0 8px">
@@ -623,6 +630,37 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
         </div>
       </>,
     );
+  });
+
+  // Vergessene Abrechnungsmonate: Entwürfe erstellen / bewusst nicht abrechnen / Vermerk zurücknehmen
+  app.post('/rechnungen/vergessen', async (c) => {
+    const b = await c.req.parseBody({ all: true });
+    const target = /^\/(rechnungen\/entwuerfe|objekte\/[0-9a-f-]{36}\/leistungen)$/.test(str(b, 'back') ?? '')
+      ? str(b, 'back')!
+      : '/rechnungen/entwuerfe';
+    const keys = arr(b, 'gap');
+    const act = str(b, 'aktion');
+    if (act === 'zurueck') {
+      await unwaiveGap(sql, keys[0] ?? '', c.get('actor'));
+      return back(c, target, { ok: 'Vermerk zurückgenommen' });
+    }
+    if (act === 'verzicht') {
+      const n = await waiveGaps(sql, keys, str(b, 'grund') ?? '', c.get('actor'));
+      return back(c, target, { ok: `${n} × als „nicht abrechnen“ vermerkt` });
+    }
+    const r = await billGaps(sql, keys, c.get('actor'));
+    return back(c, target, {
+      ...(r.created.length
+        ? {
+            ok: `${r.created.length} ${r.created.length === 1 ? 'Entwurf' : 'Entwürfe'} erstellt – bitte prüfen und fertigstellen`,
+          }
+        : {}),
+      ...(r.failed.length
+        ? { err: r.failed.join('\n') }
+        : r.created.length
+          ? {}
+          : { ok: 'Nichts mehr offen' }),
+    });
   });
 
   // Entwürfe aus vorgemerkten Ausführungen (Auswahl je Kunde/Objekt oder alle)

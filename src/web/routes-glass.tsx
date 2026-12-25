@@ -1,3 +1,4 @@
+import { applyGlassMatch, glassCustomerForSite, glassMatch } from '../services/glass-match.js';
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -49,7 +50,7 @@ import {
 import type { AppEnv } from './app.js';
 import { type Ctx, UUID } from './app.js';
 import { arr, str } from './forms.js';
-import { dateDe } from './layout.js';
+import { PageHead, anz, dateDe } from './layout.js';
 import { SiteOptions } from './site-options.js';
 
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -454,6 +455,11 @@ export function registerGlassRoutes({ app, deps, page, back }: Ctx) {
                       </div>
                     </div>
                     <div class="lc-foot gp-acts">
+                      {a.unbilled && (
+                        <a class="btn sm sec" href={`/objekte/${a.site_id}/leistungen#verrichten`}>
+                          Noch nicht abgerechnet ›
+                        </a>
+                      )}
                       {!a.done && (
                         <form
                           method="post"
@@ -1373,11 +1379,13 @@ ${grid}<div class="lg">Rosa = Sonn-/Feiertag · Grau = Samstag · blauer Rand = 
           <div>
             <div class="eyebrow">Vor Ort</div>
             <h1>Glasreinigung – Kunden</h1>
-            <div class="sub">Kunden und ihre Objekte für die Glasreinigungs-Planung.</div>
+            <div class="sub">
+              Ansprechpartner je Kunde für die Glasreinigung. Neue Kunden unter Kunden &amp; Aufträge anlegen.
+            </div>
           </div>
           <div class="acts">
-            <a class="btn" href={`/glasreinigung/kunden/${randomUUID()}`}>
-              + Neuer Kunde
+            <a class="btn sec" href="/glasreinigung/abgleich">
+              Mit Stammdaten verbinden
             </a>
           </div>
         </div>
@@ -1687,6 +1695,15 @@ ${grid}<div class="lg">Rosa = Sonn-/Feiertag · Grau = Samstag · blauer Rand = 
             {objs.length} von {allObjs.length}
           </span>
         </form>
+        {unlinked > 0 && (
+          <div class="due-banner warn">
+            <span class="ico">!</span>
+            <span>
+              {unlinked} Glas-Objekte sind noch nicht mit unseren Objekten verbunden.{' '}
+              <a href="/glasreinigung/abgleich">Jetzt verbinden</a>
+            </span>
+          </div>
+        )}
         {objs.length === 0 && <div class="empty">Keine Objekte passen zu dieser Auswahl.</div>}
         {missing > 0 && (
           <div class="due-banner warn">
@@ -1789,6 +1806,156 @@ ${grid}<div class="lg">Rosa = Sonn-/Feiertag · Grau = Samstag · blauer Rand = 
     );
   });
 
+  // ---------------------------------------------------- Abgleich mit den Stammdaten (nichts wird gelöscht)
+  app.get('/glasreinigung/abgleich', async (c) => {
+    const m = await glassMatch(sql);
+    const addr = (a: { street: string; postal_code: string; city: string } | null) =>
+      a ? `${a.street}, ${a.postal_code} ${a.city}` : null;
+    const done = !m.customers.length && !m.objects.length;
+    return page(
+      c,
+      'Glasreinigung – mit Stammdaten verbinden',
+      'disposition',
+      <div class="portal">
+        <PageHead
+          title="Mit Stammdaten verbinden"
+          crumbs={[
+            ['Glasreinigung', '/glasreinigung'],
+            ['Objekte', '/glasreinigung/objekte'],
+          ]}
+        />
+        <p class="mut" style="max-width:760px">
+          Verbindet die Glas-Kunden und -Objekte mit unseren normalen Kunden und Objekten. Termine,
+          Bestätigungen, Teilbereiche und Turnus bleiben unverändert – es wird nichts gelöscht.
+        </p>
+        {done ? (
+          <div class="empty">Alles verbunden.</div>
+        ) : (
+          <form method="post" action="/glasreinigung/abgleich" data-nochips>
+            {m.customers.length > 0 && (
+              <section class="card">
+                <h3>Kunden ({m.customers.length})</h3>
+                <table data-nosort>
+                  <thead>
+                    <tr>
+                      <th>Glas-Kunde</th>
+                      <th>gehört zu</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {m.customers.map(({ k, suggestion, address }) => (
+                      <tr>
+                        <td>
+                          <a href={`/glasreinigung/kunden/${k.id}`}>{k.name}</a>
+                          <div class="small mut">
+                            {anz(k.objects, 'Objekt', 'Objekte')}
+                            {address ? ` · ${addr(address)}` : ''}
+                          </div>
+                        </td>
+                        <td>
+                          <select name={`k_${k.id}`} aria-label={`Kunde zu ${k.name}`}>
+                            <option value="">noch nicht verbinden</option>
+                            {address && (
+                              <option value="neu" selected={!suggestion}>
+                                + neuen Kunden „{k.name}“ anlegen
+                              </option>
+                            )}
+                            {m.allCustomers.map((x) => (
+                              <option value={x.id} selected={suggestion?.id === x.id}>
+                                {x.customer_no} · {x.name}
+                              </option>
+                            ))}
+                          </select>
+                          {!suggestion && !address && (
+                            <div class="small" style="color:var(--warn)">
+                              Adresse unvollständig – zum Anlegen beim Glas-Kunden „Straße, PLZ Ort“ eintragen
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+            {m.objects.length > 0 && (
+              <section class="card">
+                <h3>Objekte ({m.objects.length})</h3>
+                <table data-nosort>
+                  <thead>
+                    <tr>
+                      <th>Glas-Objekt</th>
+                      <th>gehört zu</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {m.objects.map(({ o, suggestion, options, address }) => (
+                      <tr>
+                        <td>
+                          <a href={`/glasreinigung/objekte/${o.id}`}>{o.name}</a>
+                          <div class="small mut">
+                            {[o.customer_name, o.address].filter(Boolean).join(' · ')}
+                          </div>
+                        </td>
+                        <td>
+                          <select name={`o_${o.id}`} data-nosearch aria-label={`Objekt zu ${o.name}`}>
+                            <option value="">noch nicht verbinden</option>
+                            {suggestion && (
+                              <option value={suggestion.id} selected>
+                                {suggestion.site_no} · {suggestion.name} (gleiche Adresse)
+                              </option>
+                            )}
+                            {address && (
+                              <option value="neu" selected={!suggestion}>
+                                + als neues Objekt anlegen
+                              </option>
+                            )}
+                            {options
+                              .filter((x) => x.id !== suggestion?.id)
+                              .map((x) => (
+                                <option value={x.id}>
+                                  {x.site_no} · {x.name}
+                                  {x.street ? ` – ${x.street}` : ''}
+                                </option>
+                              ))}
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+            <div class="formfoot">
+              <button
+                class="btn"
+                data-confirm="Auswahl übernehmen? Neue Kunden und Objekte werden in den Stammdaten angelegt, Termine bleiben unverändert."
+              >
+                Übernehmen
+              </button>
+              <span class="small mut">Bitte die Vorschläge kurz durchsehen.</span>
+            </div>
+          </form>
+        )}
+      </div>,
+    );
+  });
+
+  app.post('/glasreinigung/abgleich', async (c) => {
+    const b = await c.req.parseBody({ all: true });
+    const pick = (pre: string) =>
+      Object.fromEntries(
+        Object.entries(b)
+          .filter(([k, v]) => k.startsWith(pre) && typeof v === 'string' && v)
+          .map(([k, v]) => [k.slice(pre.length), v as string]),
+      );
+    const r = await applyGlassMatch(sql, { customers: pick('k_'), objects: pick('o_') }, c.get('actor'));
+    return back(c, '/glasreinigung/abgleich', {
+      ok: `Verbunden: ${r.linkedCustomers + r.newCustomers} Kunden (${r.newCustomers} neu), ${r.linkedSites + r.newSites} Objekte (${r.newSites} neu)`,
+      ...(r.errors.length ? { err: `Nicht übernommen:\n${r.errors.join('\n')}` } : {}),
+    });
+  });
+
   app.post('/glasreinigung/teams', async (c) => {
     const b = await c.req.parseBody({ all: true });
     await saveTeamNames(sql, str(b, 'a') ?? '', str(b, 'b') ?? '');
@@ -1831,18 +1998,7 @@ ${grid}<div class="lg">Rosa = Sonn-/Feiertag · Grau = Samstag · blauer Rand = 
           <input type="hidden" name="version" value={String(o?.version ?? '')} />
           <div class="grid">
             <div>
-              <label for="kunde">Kunde *</label>
-              <select id="kunde" name="kunde" required>
-                <option value="">— Kunde wählen —</option>
-                {customers.map((k) => (
-                  <option value={k.id} selected={o?.customer_id === k.id || c.req.query('kunde') === k.id}>
-                    {k.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label for="site">Objekt in der App (Kostenstelle)</label>
+              <label for="site">Objekt aus den Stammdaten</label>
               <select id="site" name="site">
                 <option value="">— nicht verknüpft —</option>
                 <SiteOptions sites={siteOpts} selected={selSite} />
@@ -1852,6 +2008,23 @@ ${grid}<div class="lg">Rosa = Sonn-/Feiertag · Grau = Samstag · blauer Rand = 
                   Vorschlag (gleiche Adresse): {sug.site_no} · {sug.name} – mit „Speichern“ übernehmen.
                 </div>
               )}
+              {!o && (
+                <div class="small mut">
+                  Kunde, Name und Adresse werden übernommen. Fehlt das Objekt:{' '}
+                  <a href="/objekte/neu">neu anlegen</a>
+                </div>
+              )}
+            </div>
+            <div id="gk-f">
+              <label for="kunde">Kunde{o ? ' *' : ''}</label>
+              <select id="kunde" name="kunde" required={!!o}>
+                <option value="">— Kunde wählen —</option>
+                {customers.map((k) => (
+                  <option value={k.id} selected={o?.customer_id === k.id || c.req.query('kunde') === k.id}>
+                    {k.name}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label for="name">Objektname *</label>
@@ -1905,6 +2078,28 @@ ${grid}<div class="lg">Rosa = Sonn-/Feiertag · Grau = Samstag · blauer Rand = 
               </select>
             </div>
           </div>
+          {!o && (
+            <script
+              dangerouslySetInnerHTML={{
+                __html: `(function(){var D=${JSON.stringify(
+                  Object.fromEntries(
+                    siteOpts.map((x) => [
+                      x.id,
+                      [
+                        x.name,
+                        [x.street, [x.postal_code, x.city].filter(Boolean).join(' ')]
+                          .filter(Boolean)
+                          .join(', '),
+                      ],
+                    ]),
+                  ),
+                ).replace(
+                  /</g,
+                  '\\u003c',
+                )},s=document.getElementById('site'),n=document.getElementById('name'),a=document.getElementById('adr'),k=document.getElementById('gk-f'),last=['',''];function f(){var d=D[s.value];k.hidden=!!d;if(!d)return;if(!n.value||n.value===last[0])n.value=d[0];if(!a.value||a.value===last[1])a.value=d[1];last=d}s.addEventListener('change',f);f()})()`,
+              }}
+            />
+          )}
           <label style="margin-top:12px">Wunsch-Monate pro Termin</label>
           <div class="gp-wish">
             {Array.from({ length: 4 }, (_, i) => (
@@ -2076,8 +2271,10 @@ ${grid}<div class="lg">Rosa = Sonn-/Feiertag · Grau = Samstag · blauer Rand = 
       .filter((p) => p.name);
     const hours = num(str(b, 'stunden'));
     if (str(b, 'stunden') && hours == null) throw new BusinessError('Gesamtarbeitsstunden ungültig');
+    // neues Objekt aus den Stammdaten: Glas-Kunde ergibt sich aus dem Kunden des Objekts
+    const site = str(b, 'site');
     await saveObject(sql, id, {
-      customer_id: str(b, 'kunde'),
+      customer_id: str(b, 'kunde') ?? (site ? await glassCustomerForSite(sql, site) : null),
       name: str(b, 'name') ?? '',
       address: str(b, 'adresse'),
       district: str(b, 'bezirk'),
@@ -2101,7 +2298,7 @@ ${grid}<div class="lg">Rosa = Sonn-/Feiertag · Grau = Samstag · blauer Rand = 
       default_staff: str(b, 'mitarbeiter'),
       wishes: str(b, 'wuensche'),
       note: str(b, 'notiz'),
-      site_id: str(b, 'site'),
+      site_id: site,
       expectedVersion: num(str(b, 'version')),
     });
     return back(c, '/glasreinigung/objekte', { ok: 'Objekt gespeichert.' });

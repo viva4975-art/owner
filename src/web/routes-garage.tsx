@@ -344,8 +344,18 @@ export function registerGarageRoutes({ app, deps, page, back }: Ctx) {
   app.get(`/tiefgarage/objekt/:id{${UUID}}`, async (c) => {
     const id = c.req.param('id');
     const o = await getTgObject(sql, id);
-    const sites = await sql<{ id: string; site_no: string; name: string; customer_name: string }[]>`
-      select s.id, s.site_no, s.name, s.street, s.city, c.name as customer_name from app.sites s join app.customers c on c.id = s.customer_id where s.active order by length(s.site_no), s.site_no`;
+    const sites = await sql<
+      {
+        id: string;
+        site_no: string;
+        name: string;
+        street: string | null;
+        postal_code: string | null;
+        city: string | null;
+        customer_name: string;
+      }[]
+    >`
+      select s.id, s.site_no, s.name, s.street, s.postal_code, s.city, c.name as customer_name from app.sites s join app.customers c on c.id = s.customer_id where s.active order by length(s.site_no), s.site_no`;
     const f = (k: keyof TgObject, label: string, extra: Record<string, string> = {}) => (
       <div>
         <label for={k}>{label}</label>
@@ -368,6 +378,14 @@ export function registerGarageRoutes({ app, deps, page, back }: Ctx) {
         <form method="post" action={`/tiefgarage/objekt/${id}`} class="card" style="max-width:900px">
           <input type="hidden" name="version" value={String(o?.version ?? '')} />
           <div class="grid">
+            <div>
+              <label for="site">Objekt aus den Stammdaten</label>
+              <select id="site" name="site_id">
+                <option value="">— nicht verknüpft —</option>
+                <SiteOptions sites={sites} selected={o?.site_id} />
+              </select>
+              {!o && <div class="small mut">Name, Adresse und Objektnummer werden übernommen.</div>}
+            </div>
             <div>
               <label for="customer">Kunde</label>
               <select id="customer" name="customer" data-nosearch>
@@ -395,13 +413,6 @@ export function registerGarageRoutes({ app, deps, page, back }: Ctx) {
             {f('tob_mobile', 'TOB Handy')}
             {f('object_no', 'Objektnummer')}
             <div>
-              <label for="site">Objekt für Arbeitsschein (Kostenstelle)</label>
-              <select id="site" name="site_id">
-                <option value="">— nicht verknüpft —</option>
-                <SiteOptions sites={sites} selected={o?.site_id} />
-              </select>
-            </div>
-            <div>
               <label for="active">Aktiv</label>
               <select id="active" name="active" data-nosearch>
                 <option value="1">ja</option>
@@ -420,6 +431,23 @@ export function registerGarageRoutes({ app, deps, page, back }: Ctx) {
               </select>
             </div>
           </div>
+          {!o && (
+            <script
+              dangerouslySetInnerHTML={{
+                __html: `(function(){var D=${JSON.stringify(
+                  Object.fromEntries(
+                    sites.map((x) => [
+                      x.id,
+                      [x.name, x.street, x.postal_code, x.city, x.site_no, x.customer_name],
+                    ]),
+                  ),
+                ).replace(
+                  /</g,
+                  '\\u003c',
+                )},s=document.getElementById('site'),F=s.form,last=[];s.addEventListener('change',function(){var d=D[s.value];if(!d)return;['name','address','postal_code','city','object_no'].forEach(function(n,i){var e=F.elements[n];if(e&&(!e.value||e.value===last[i]))e.value=d[i]||''});var c=F.elements.customer;for(var i=0;i<c.options.length;i++)if((d[5]||'').toLowerCase().indexOf(c.options[i].value.toLowerCase().split(' ').slice(0,2).join(' '))===0)c.selectedIndex=i;last=d})})()`,
+              }}
+            />
+          )}
           <div class="formfoot">
             <button class="btn">{o ? 'Speichern' : 'Anlegen'}</button>
             <a class="btn sec" href="/tiefgarage">

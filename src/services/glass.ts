@@ -156,6 +156,9 @@ export interface Appointment {
   needs_lift: boolean;
   needs_other: string | null;
   site_no: string | null;
+  site_id: string | null;
+  /** erledigt, am verknüpften Objekt aber weder vorgemerkt noch berechnet */
+  unbilled: boolean;
   part: string | null;
   days: Day[];
   first_day: string;
@@ -212,7 +215,16 @@ export async function getObject(sql: Sql, id: string) {
 
 // Zusatzfelder je Termin: Hausmeister, Ansprechpartner des Kunden, Besonderheiten, Kostenstelle
 const APPT_EXTRA = `o.caretaker_name, o.caretaker_phone, o.caretaker_email, coalesce(c.contacts, '[]'::jsonb) as customer_contacts,
-  o.customer_id, o.wishes, o.needs_police_cert, o.needs_lift, o.needs_other, s.site_no`;
+  o.customer_id, o.wishes, o.needs_police_cert, o.needs_lift, o.needs_other, s.site_no, o.site_id,
+  (o.site_id is not null and a.done and a.first_day >= '2026-10-08' and not exists (
+     select 1 from app.service_executions x join app.site_services v on v.id = x.service_id
+      where x.site_id = o.site_id and v.description ilike '%glas%'
+        and x.date_from <= a.last_day + 14 and x.date_to >= a.first_day - 14)
+   and not exists (
+     select 1 from app.invoice_lines il join app.invoices i on i.id = il.invoice_id
+      where i.site_id = o.site_id and i.kind in ('invoice', 'partial', 'final') and (il.description || ' ' || coalesce(il.detail, '')) ilike '%glas%'
+        and coalesce(il.period_start, i.period_start) <= a.last_day + 14
+        and coalesce(il.period_end, i.period_end, il.period_start, i.period_start) >= a.first_day - 14)) as unbilled`;
 const apptExtra = (sql: Sql) => sql.unsafe(APPT_EXTRA);
 
 export async function listAppointments(sql: Sql, f: { from?: string; to?: string; objectId?: string } = {}) {

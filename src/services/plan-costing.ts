@@ -2,6 +2,7 @@ import type { Sql } from '../db/client.js';
 import { siteClosureMap } from './site-closures.js';
 import {
   employerCost,
+  ratesFor,
   isManagingDirector,
   type PayBand,
   type PlanCostRates,
@@ -388,6 +389,7 @@ export async function planCosting(
   const empAcc = new Map<string, PlanEmployeeRow>();
   for (const m of months) {
     const { start, end } = monthBounds(m);
+    const mr = ratesFor(rates, m);
     const byEmp = new Map<string, { site: string; minutes: number; gross: bigint; holiday: bigint }[]>();
     for (const sh of await laborFromPayroll(sql, start, end, {
       salaryOnly: true,
@@ -411,7 +413,7 @@ export async function planCosting(
         : employerCost(
             gross,
             e.employment_type === 'minijob' ? 'minijob' : e.employment_type ? 'sv' : null,
-            rates,
+            mr,
           );
       // Arbeitgeberkosten nach Lohnanteil je Objekt; Anteil „ohne Objekt“ fällt weg (wie in der Nachkalkulation)
       const shown = parts.filter((p) => p.site && siteMap.has(p.site));
@@ -467,8 +469,8 @@ export async function planCosting(
       ea.gross += gross;
       ea.employer += costCents;
       if (!ea.bands.includes(band)) ea.bands.push(band);
-      if (e.employment_type === 'minijob' && gross > rates.minijob_limit_cents) ea.minijob_over = true;
-      if (!gf && e.employment_type && e.employment_type !== 'minijob' && gross <= rates.minijob_limit_cents)
+      if (e.employment_type === 'minijob' && gross > mr.minijob_limit_cents) ea.minijob_over = true;
+      if (!gf && e.employment_type && e.employment_type !== 'minijob' && gross <= mr.minijob_limit_cents)
         ea.low_plan = true;
       empAcc.set(empId, ea);
     }

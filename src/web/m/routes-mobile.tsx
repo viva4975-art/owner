@@ -2597,10 +2597,20 @@ f.addEventListener('change',u);f.addEventListener('input',u);})();`,
             required
             placeholder={t(lang, 'problem_ph')}
           />
-          <label for="pfoto" style="margin-top:10px">
-            {t(lang, 'problem_photo')}
-          </label>
-          <input id="pfoto" type="file" name="foto" accept="image/*" multiple />
+          {/* das echte Feld liegt unsichtbar über der Fläche (sonst englischer „Choose Files“-Knopf) */}
+          <div style="position:relative;margin-top:12px;border:1.5px dashed #cfcfd6;border-radius:12px;padding:14px;text-align:center;font-weight:600">
+            <span id="pfoto-n">+ {t(lang, 'problem_photo')}</span>
+            <input
+              id="pfoto"
+              type="file"
+              name="foto"
+              accept="image/*"
+              multiple
+              aria-label={t(lang, 'problem_photo')}
+              style="position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0"
+              onchange="var n=this.files.length,s=document.getElementById('pfoto-n');s.dataset.t=s.dataset.t||s.textContent;s.textContent=n?'✓ '+n+' · '+s.dataset.t.slice(2):s.dataset.t"
+            />
+          </div>
           <div style="height:12px" />
           <button class="big go">{t(lang, 'problem_send')}</button>
         </form>

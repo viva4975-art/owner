@@ -37,7 +37,7 @@ import {
   ViewChips,
 } from './costing-groups.js';
 import { getPlanCostRates, planCosting, savePlanCostRates } from '../services/plan-costing.js';
-import { PAY_BAND_LABEL } from '../domain/hr/employer-cost.js';
+import { PAY_BAND_LABEL, ratesFor } from '../domain/hr/employer-cost.js';
 import {
   buildExtf,
   collectBookings,
@@ -3567,7 +3567,7 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
     );
     return datevPage(
       c,
-      <div class="cols">
+      <div>
         <div>
           <form method="get" action="/datev" class="card">
             <h3>Zeitraum</h3>
@@ -3613,75 +3613,79 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
             </p>
           </form>
         </div>
-        <form method="post" action="/datev/einstellungen" class="card">
-          <h3>Einstellungen</h3>
-          <div class="grid">
-            <Inp n="datev_consultant_no" l="Beraternummer" />
-            <Inp n="datev_client_no" l="Mandantennummer" />
-            <div>
-              <label for="chart">Kontenrahmen</label>
-              <select id="chart" name="chart">
-                <option selected={s.chart === 'SKR03'}>SKR03</option>
-                <option selected={s.chart === 'SKR04'}>SKR04</option>
-              </select>
+        <details class="card" id="einstellungen">
+          <summary>
+            <h3 style="display:inline">Einstellungen (DATEV-Konten, Ziel-Deckungsbeitrag)</h3>
+          </summary>
+          <form method="post" action="/datev/einstellungen" style="margin-top:12px">
+            <div class="grid">
+              <Inp n="datev_consultant_no" l="Beraternummer" />
+              <Inp n="datev_client_no" l="Mandantennummer" />
+              <div>
+                <label for="chart">Kontenrahmen</label>
+                <select id="chart" name="chart">
+                  <option selected={s.chart === 'SKR03'}>SKR03</option>
+                  <option selected={s.chart === 'SKR04'}>SKR04</option>
+                </select>
+              </div>
+              <Inp n="fiscal_year_start" l="WJ-Beginn (MM-TT)" />
+              <Inp n="account_length" l="Sachkontenlänge" />
+              <Inp n="revenue_19" l="Erlöse 19 %" />
+              <Inp n="revenue_7" l="Erlöse 7 %" />
+              <Inp n="bank_account" l="Bank" />
+              <Inp n="expense_material" l="Material" />
+              <Inp n="expense_subcontractor" l="Fremdleistungen" />
+              <Inp n="expense_other" l="Sonstige Kosten" />
+              <Inp n="rc_tax_key" l="BU-Schlüssel § 13b" />
             </div>
-            <Inp n="fiscal_year_start" l="WJ-Beginn (MM-TT)" />
-            <Inp n="account_length" l="Sachkontenlänge" />
-            <Inp n="revenue_19" l="Erlöse 19 %" />
-            <Inp n="revenue_7" l="Erlöse 7 %" />
-            <Inp n="bank_account" l="Bank" />
-            <Inp n="expense_material" l="Material" />
-            <Inp n="expense_subcontractor" l="Fremdleistungen" />
-            <Inp n="expense_other" l="Sonstige Kosten" />
-            <Inp n="rc_tax_key" l="BU-Schlüssel § 13b" />
-          </div>
-          <h3 style="margin-top:16px">Nachkalkulation</h3>
-          <p class="small mut">
-            Lohnzuschläge gelten nur noch, wenn keine Sätze unter Plan-Kalkulation → „So wird gerechnet“
-            hinterlegt sind. Nach- und Plan-Kalkulation rechnen Arbeitgeberkosten gleich (nach Lohnhöhe).
-          </p>
-          <div class="grid">
-            <div>
-              <label for="overhead_minijob">Lohnzuschlag Minijob %</label>
-              <input
-                id="overhead_minijob"
-                name="overhead_minijob"
-                value={String(s.overhead_minijob_bp / 100).replace('.', ',')}
-              />
+            <h3 style="margin-top:16px">Nachkalkulation</h3>
+            <p class="small mut">
+              Lohnzuschläge gelten nur noch, wenn keine Sätze unter Plan-Kalkulation → „So wird gerechnet“
+              hinterlegt sind. Nach- und Plan-Kalkulation rechnen Arbeitgeberkosten gleich (nach Lohnhöhe).
+            </p>
+            <div class="grid">
+              <div>
+                <label for="overhead_minijob">Lohnzuschlag Minijob %</label>
+                <input
+                  id="overhead_minijob"
+                  name="overhead_minijob"
+                  value={String(s.overhead_minijob_bp / 100).replace('.', ',')}
+                />
+              </div>
+              <div>
+                <label for="overhead_parttime">Lohnzuschlag Teilzeit bis 30 Std./Woche %</label>
+                <input
+                  id="overhead_parttime"
+                  name="overhead_parttime"
+                  value={String(s.overhead_parttime_bp / 100).replace('.', ',')}
+                />
+              </div>
+              <div>
+                <label for="overhead_fulltime">Lohnzuschlag über 30 Std./Woche %</label>
+                <input
+                  id="overhead_fulltime"
+                  name="overhead_fulltime"
+                  value={String(s.overhead_fulltime_bp / 100).replace('.', ',')}
+                />
+                <p class="small mut">
+                  Zuschlag auf den Stundenlohn für AG-Anteile, Urlaub, Krankheit, Feiertage. Minijob =
+                  Beschäftigungsart Minijob; ohne Wochenstunden zählt Vollzeit als über 30 Std.
+                </p>
+              </div>
+              <div>
+                <label for="target_margin">Ziel-Deckungsbeitrag %</label>
+                <input
+                  id="target_margin"
+                  name="target_margin"
+                  value={String(s.target_margin_bp / 100).replace('.', ',')}
+                />
+              </div>
             </div>
-            <div>
-              <label for="overhead_parttime">Lohnzuschlag Teilzeit bis 30 Std./Woche %</label>
-              <input
-                id="overhead_parttime"
-                name="overhead_parttime"
-                value={String(s.overhead_parttime_bp / 100).replace('.', ',')}
-              />
+            <div class="formfoot">
+              <button class="btn">Speichern</button>
             </div>
-            <div>
-              <label for="overhead_fulltime">Lohnzuschlag über 30 Std./Woche %</label>
-              <input
-                id="overhead_fulltime"
-                name="overhead_fulltime"
-                value={String(s.overhead_fulltime_bp / 100).replace('.', ',')}
-              />
-              <p class="small mut">
-                Zuschlag auf den Stundenlohn für AG-Anteile, Urlaub, Krankheit, Feiertage. Minijob =
-                Beschäftigungsart Minijob; ohne Wochenstunden zählt Vollzeit als über 30 Std.
-              </p>
-            </div>
-            <div>
-              <label for="target_margin">Ziel-Deckungsbeitrag %</label>
-              <input
-                id="target_margin"
-                name="target_margin"
-                value={String(s.target_margin_bp / 100).replace('.', ',')}
-              />
-            </div>
-          </div>
-          <div class="formfoot">
-            <button class="btn">Speichern</button>
-          </div>
-        </form>
+          </form>
+        </details>
       </div>,
     );
   });
@@ -3948,6 +3952,8 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
       getAccountingSettings(sql),
     ]);
     const { rows: all0, employees, rates, months } = plan;
+    // Minijobgrenze des letzten gezeigten Monats (603 € bis 2026, 633 € ab 01.2027)
+    const mjLimit = ratesFor(rates, bis).minijob_limit_cents;
     const all = inBranchScope(c, all0);
     const rows = all.filter(
       (r) =>
@@ -4314,13 +4320,12 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
                       )}
                       {e.low_plan && (
                         <div class="small" style="color:var(--warn)">
-                          geplantes Entgelt unter {eur(rates.minijob_limit_cents)} – Einsätze vollständig
-                          geplant?
+                          geplantes Entgelt unter {eur(mjLimit)} – Einsätze vollständig geplant?
                         </div>
                       )}
                       {e.minijob_over && (
                         <div class="small" style="color:var(--err)">
-                          Minijob: geplantes Entgelt über {eur(rates.minijob_limit_cents)} im Monat
+                          Minijob: geplantes Entgelt über {eur(mjLimit)} im Monat
                         </div>
                       )}
                     </td>
@@ -4356,14 +4361,14 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
               Objekt.
             </li>
             <li>
-              <b>Arbeitgeberkosten je Person und Monat</b> nach dem geplanten Entgelt: bis{' '}
-              {eur(rates.minijob_limit_cents)} bzw. Beschäftigungsart Minijob = Minijob (
-              {pct(rates.minijob_flat_bp)} Pauschalen); bis {eur(rates.midijob_upper_cents)} = Midijob
-              (Übergangsbereich, AG-Satz sinkt von 28 % auf {pct(rates.sv_employer_bp)}); darüber regulär (
-              {pct(rates.sv_employer_bp)}). Midijob und regulär zusätzlich Umlagen {pct(rates.levies_bp)};
-              alle zusätzlich Unfallversicherung {pct(rates.accident_bp)}. Teilzeit/Vollzeit wird nie als
-              Minijob gerechnet, auch wenn weniger geplant ist. Geschäftsführer (Tag „Geschäftsführer“): nur
-              Gehalt bzw. Lohn, ohne Arbeitgeberkosten.
+              <b>Arbeitgeberkosten je Person und Monat</b> nach dem geplanten Entgelt: bis {eur(mjLimit)} bzw.
+              Beschäftigungsart Minijob = Minijob ({pct(rates.minijob_flat_bp)} Pauschalen); bis{' '}
+              {eur(rates.midijob_upper_cents)} = Midijob (Übergangsbereich, AG-Satz sinkt von 28 % auf{' '}
+              {pct(rates.sv_employer_bp)}); darüber regulär ({pct(rates.sv_employer_bp)}). Midijob und regulär
+              zusätzlich Umlagen {pct(rates.levies_bp)}; alle zusätzlich Unfallversicherung{' '}
+              {pct(rates.accident_bp)}. Teilzeit/Vollzeit wird nie als Minijob gerechnet, auch wenn weniger
+              geplant ist. Geschäftsführer (Tag „Geschäftsführer“): nur Gehalt bzw. Lohn, ohne
+              Arbeitgeberkosten.
             </li>
             <li>
               <b>Nachunternehmer:</b> laut erteilter Bestellung jeden Monat (Pauschale, je Tag, je m², Anteil
@@ -4990,7 +4995,7 @@ cat.addEventListener('change',mode);mode();window.addEventListener('pageshow',fu
             regulär; Geschäftsführer ohne) – genau wie in der Plan-Kalkulation · Nachunternehmer =
             Eingangsrechnungen (auch mit Kostenart „Sonstiges“, wenn sie an einer NU-Bestellung hängen), für
             Monate ohne Rechnung zu einer Bestellung der Betrag laut Bestellung · Ziel {pct(targetBp)} ·{' '}
-            <a href="/datev">Werte ändern</a>
+            <a href="/datev#einstellungen">Werte ändern</a>
           </details>
         </form>
         <PdfExport

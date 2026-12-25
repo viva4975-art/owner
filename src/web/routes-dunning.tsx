@@ -29,10 +29,9 @@ export function registerDunningRoutes({ app, deps, page, back }: Ctx) {
   const shell = async (c: Context<AppEnv>, active: string, title: string, body: Child) => {
     const [{ proposals: p }, list] = await Promise.all([proposals(sql), listDunnings(sql)]);
     const tabs: Tab[] = [
-      { key: 'vorschlag', label: 'Mahnvorschläge', href: '/mahnungen', count: p.length },
-      { key: 'stapel', label: 'Stapelverarbeitung', href: '/mahnungen/stapel' },
+      { key: 'stapel', label: 'Zu mahnen', href: '/mahnungen', count: p.length },
       { key: 'liste', label: 'Erstellte Mahnungen', href: '/mahnungen/liste', count: list.length },
-      { key: 'einstellungen', label: 'Mahnstufen & Texte', href: '/mahnungen/einstellungen' },
+      { key: 'einstellungen', label: 'Mahnstufen', href: '/mahnungen/einstellungen' },
     ];
     return page(
       c,
@@ -52,113 +51,24 @@ export function registerDunningRoutes({ app, deps, page, back }: Ctx) {
     );
   };
 
+  // Eine Liste (Audit 25.12.): alle überfälligen Rechnungen, Mahnbares vorausgewählt, ein Lauf
+  app.get('/mahnungen/stapel', (c) => c.redirect('/mahnungen'));
   app.get('/mahnungen', async (c) => {
-    const [{ proposals: list, blocked }, settings] = await Promise.all([proposals(sql), getSettings(sql)]);
-    const title = (l: number) => settings.find((s) => s.level === l)?.title ?? `Stufe ${l}`;
-    return shell(
-      c,
-      'vorschlag',
-      'Mahnvorschläge',
-      <>
-        <p class="mut" style="margin-top:0">
-          Überfällige offene Posten nach Mahnstufen (
-          {settings.map((s) => `${s.title} ab ${s.min_days_overdue} Tagen`).join(', ')}). Zwischen zwei
-          Mahnungen zur selben Rechnung liegen mindestens {MIN_GAP_DAYS} Tage. Kunden mit Mahnsperre
-          erscheinen nicht.
-        </p>
-        {list.length === 0 && <div class="empty">Keine Mahnvorschläge – alles im grünen Bereich.</div>}
-        {list.map((p) => (
-          <form method="post" action="/mahnungen" class="card">
-            <input type="hidden" name="id" value={randomUUID()} />
-            <input type="hidden" name="customer_id" value={p.customer_id} />
-            <div class="actions" style="margin-top:0">
-              <h3 style="margin:0">
-                <a href={`/kunden/${p.customer_id}`}>{p.customer_name}</a>{' '}
-                <span class="mut small">{p.customer_no}</span>
-              </h3>
-              <span class={`badge ${LEVEL_CLASS[p.level]}`}>{title(p.level)}</span>
-              <span style="margin-left:auto" class="sum">
-                {euro(p.open_cents)}
-              </span>
-            </div>
-            <div class="tbl">
-              <table>
-                <thead>
-                  <tr>
-                    <th style="width:36px"></th>
-                    <th>Rechnung</th>
-                    <th>fällig am</th>
-                    <th class="r">Tage überfällig</th>
-                    <th>Bisher</th>
-                    <th class="r">offen</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {p.items.map((i) => (
-                    <tr>
-                      <td>
-                        <input
-                          type="checkbox"
-                          name="invoice"
-                          value={i.invoice_id}
-                          checked
-                          aria-label={`Rechnung ${i.number} mahnen`}
-                        />
-                      </td>
-                      <td>
-                        <a href={`/rechnungen/${i.invoice_id}`}>{i.number}</a>
-                        <div class="small mut">vom {dateDe(i.issue_date)}</div>
-                      </td>
-                      <td>{dateDe(i.due_date)}</td>
-                      <td class="r">{i.overdue_days}</td>
-                      <td class="small">
-                        {i.last_level ? `${title(i.last_level)} am ${dateDe(i.last_dunning_date)}` : '–'}
-                      </td>
-                      <td class="r">{euro(i.open_cents)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div class="actions" style="margin-bottom:0;justify-content:flex-end">
-              <a class="btn sec" href={`/kunden/${p.customer_id}/offene-posten`}>
-                Offene Posten
-              </a>
-              <button class="btn">
-                <Icon name="file" /> {title(p.level)} erstellen
-              </button>
-            </div>
-          </form>
-        ))}
-        {blocked.length > 0 && (
-          <div class="card">
-            <h3>Mahnsperre gesetzt</h3>
-            {blocked.map((b) => (
-              <div class="small">
-                <a href={`/kunden/${b.customer_id}/bearbeiten`}>{b.customer_name}</a> – {euro(b.open_cents)}{' '}
-                überfällig
-              </div>
-            ))}
-          </div>
-        )}
-      </>,
-    );
-  });
-
-  // Stapelverarbeitung wie Fortytools: alle überfälligen Rechnungen, Auswahl je Kunde/Rechnung, ein Lauf
-  app.get('/mahnungen/stapel', async (c) => {
-    const [customers, settings] = await Promise.all([batchCandidates(sql), getSettings(sql)]);
+    const [cands, settings] = await Promise.all([batchCandidates(sql), getSettings(sql)]);
+    // Kunden mit mahnbaren Rechnungen zuerst
+    const due = (cu: (typeof cands)[number]) => (cu.items.some((i) => i.eligible) ? 0 : 1);
+    const customers = [...cands].sort((a, b) => due(a) - due(b));
     const title = (l: number) => settings.find((s) => s.level === l)?.title ?? `Stufe ${l}`;
     const eligibleCount = customers.reduce((a, cu) => a + cu.items.filter((i) => i.eligible).length, 0);
     return shell(
       c,
       'stapel',
-      'Mahnwesen – Stapelverarbeitung',
+      'Mahnwesen',
       <>
         <p class="mut" style="margin-top:0">
-          Alle überfälligen Rechnungen je Kunde. Vorausgewählt ist, was die nächste Mahnstufe erreicht hat;
-          grau = noch nicht mahnbar (Grund steht daneben). Je ausgewähltem Kunden entsteht eine Mahnung mit
-          allen markierten Rechnungen.
+          Angekreuzt ist, was gemahnt werden kann; grau = noch nicht (Grund steht daneben). Je Kunde entsteht
+          eine Mahnung. {settings.map((x) => `${x.title} ab ${x.min_days_overdue} Tagen`).join(' · ')},
+          mindestens {MIN_GAP_DAYS} Tage Abstand.
         </p>
         {customers.length === 0 && <div class="empty">Keine überfälligen Rechnungen.</div>}
         {customers.length > 0 && (

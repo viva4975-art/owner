@@ -75,34 +75,39 @@ export function surchargeMinutes(
   const bt = breakTo ? breakTo.getTime() : 0;
   const o1 = offsetMin(s);
   const sameOffset = o1 === offsetMin(e);
-  const dayCache = new Map<string, { high: boolean; holiday: boolean; sunday: boolean }>();
   const sundayRate = regular ? rates.sundayRegular : rates.sunday;
+  // Je Tag steht der höchste Zuschlag fest (einmal ohne, einmal mit Nacht) – je Minute nur noch nachsehen.
+  type Best = { day: SurchargeKind | null; night: SurchargeKind | null };
+  const days = new Map<number, Best>();
+  const bestOf = (dayNo: number): Best => {
+    const date = new Date(dayNo * 86_400_000).toISOString().slice(0, 10);
+    const cands: [SurchargeKind, number][] = [];
+    const high = isHighHoliday(date);
+    if (high) cands.push(['feiertag_hoch', regular ? sundayRate : rates.highHoliday]);
+    else if (holidayName(date, region)) cands.push(['feiertag', regular ? sundayRate : rates.holiday]);
+    if (isoWeekday(date) === 7) cands.push(['sonntag', sundayRate]);
+    // höchster Zuschlag gewinnt, bei Gleichstand der erste; Satz 0 = Zuschlag gilt hier nicht (z. B. Feiertag ohne
+    // Einsatz „auch an Sonn- und Feiertagen“)
+    const pick = (list: [SurchargeKind, number][]) => {
+      let best: [SurchargeKind, number] | null = null;
+      for (const c of list) if (c[1] > 0 && (!best || c[1] > best[1])) best = c;
+      return best ? best[0] : null;
+    };
+    return { day: pick(cands), night: pick([...cands, ['nacht', rates.night]]) };
+  };
+  const overnight = rates.nightFrom > rates.nightTo;
   for (let t = s; t < e; t += 60000) {
     if (breakFrom && t >= bf && t < bt) continue;
-    const local = new Date(t + (sameOffset ? o1 : offsetMin(t)) * 60000);
-    const date = local.toISOString().slice(0, 10);
-    const minOfDay = local.getUTCHours() * 60 + local.getUTCMinutes();
-    let d = dayCache.get(date);
-    if (!d) {
-      const high = isHighHoliday(date);
-      d = { high, holiday: !high && !!holidayName(date, region), sunday: isoWeekday(date) === 7 };
-      dayCache.set(date, d);
-    }
-    const night =
-      rates.nightFrom > rates.nightTo
-        ? minOfDay >= rates.nightFrom || minOfDay < rates.nightTo
-        : minOfDay >= rates.nightFrom && minOfDay < rates.nightTo;
-    // höchster Zuschlag gewinnt
-    const cands: [SurchargeKind, number][] = [];
-    if (d.high) cands.push(['feiertag_hoch', regular ? sundayRate : rates.highHoliday]);
-    if (d.holiday) cands.push(['feiertag', regular ? sundayRate : rates.holiday]);
-    if (d.sunday) cands.push(['sonntag', sundayRate]);
-    if (night) cands.push(['nacht', rates.night]);
-    // Satz 0 = Zuschlag gilt hier nicht (z. B. Feiertag ohne Einsatz „auch an Sonn- und Feiertagen“)
-    const live = cands.filter((c) => c[1] > 0);
-    if (!live.length) continue;
-    live.sort((a, b) => b[1] - a[1]);
-    out[live[0]![0]]++;
+    const min = Math.floor(t / 60000) + (sameOffset ? o1 : offsetMin(t));
+    const dayNo = Math.floor(min / 1440);
+    const minOfDay = min - dayNo * 1440;
+    let d = days.get(dayNo);
+    if (!d) days.set(dayNo, (d = bestOf(dayNo)));
+    const night = overnight
+      ? minOfDay >= rates.nightFrom || minOfDay < rates.nightTo
+      : minOfDay >= rates.nightFrom && minOfDay < rates.nightTo;
+    const k = night ? d.night : d.day;
+    if (k) out[k]++;
   }
   return out;
 }

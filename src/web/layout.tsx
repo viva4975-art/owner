@@ -1,3 +1,4 @@
+import { here } from './here.js';
 import { NUI_CSS } from './nui-css.js';
 import { SMOOTH_CSS } from './smooth-css.js';
 import { PEEK_CSS, PEEK_JS } from './peek-assets.js';
@@ -5,6 +6,7 @@ import type { Child, FC } from 'hono/jsx';
 import { GLASS_CSS, GLASS_HEAD_JS } from './glass-css.js';
 import { formatEuro, type Cents } from '../domain/money/money.js';
 import { formatDateDe } from '../domain/invoice/calc.js';
+import { asset } from './assets.js';
 import { CLIENT_JS } from './client.js';
 import { APPMODE_JS, PDF_JS, SCOPE_JS } from './push-ui.js';
 import type { Role } from '../services/users.js';
@@ -1529,15 +1531,18 @@ export const dateDe = (d: string | null | undefined) => (d ? formatDateDe(d) : '
  * auf der Seite. `also` = weitere Adressen, auf denen der Reiter als aktiv gilt. Reiter erscheinen nur auf genau diesen
  * Adressen (nicht auf Detailseiten) und nur, wenn die Rolle sie öffnen darf.
  */
-export const SECTION_TABS: { label: string; href: string; also?: string[] }[][] = [
+export interface SectionTab {
+  label: string;
+  href: string;
+  also?: string[];
+  /** Seite zeichnet die Reiter selbst (z. B. mit Zählern) */
+  own?: boolean;
+}
+export const SECTION_TABS: SectionTab[][] = [
   [
-    {
-      label: 'Zeiterfassung',
-      href: '/zeiterfassung',
-      also: ['/zeiterfassung/mitarbeiter', '/zeiterfassung/liste'],
-    },
-    { label: 'Auffällige Zeiten', href: '/zeiterfassung/auffaellig' },
-    { label: 'Plan/Ist je Monat', href: '/zeiterfassung/monat' },
+    { label: 'Heute', href: '/zeiterfassung', also: ['/zeiterfassung/auffaellig'] },
+    { label: 'Je Mitarbeiter', href: '/zeiterfassung/mitarbeiter' },
+    { label: 'Alle Zeiten', href: '/zeiterfassung/liste' },
     { label: 'Stundenliste & Lohnarten', href: '/zeiterfassung/stundenzettel' },
     { label: 'Arbeitszeitkonto', href: '/zeiterfassung/arbeitszeitkonto' },
   ],
@@ -1559,7 +1564,6 @@ export const SECTION_TABS: { label: string; href: string; also?: string[] }[][] 
     { label: 'DATEV-Export', href: '/datev' },
     { label: 'Lohnabrechnungen einlesen', href: '/personal/lohnabrechnungen' },
     { label: 'Verdiensterhebung (Statistik)', href: '/personal/lohnabrechnungen/verdiensterhebung' },
-    { label: 'Mitarbeiter-Export Lexware (CSV)', href: '/personal/export.csv' },
   ],
   // Abrechnung: Reiter zeichnet die Seite selbst (mit Zählern); hier nur für die Markierung im Menü
   [
@@ -1573,8 +1577,16 @@ export const SECTION_TABS: { label: string; href: string; also?: string[] }[][] 
     { label: 'Eigen-Compliance', href: '/eigen-compliance' },
     { label: 'Niederlassungen', href: '/niederlassungen' },
     { label: 'App installieren (QR-Aushang)', href: '/app-aushang' },
-    { label: 'Import Fortytools', href: '/transfer/import' },
-    { label: 'Import alte App', href: '/transfer/altdaten' },
+  ],
+  // Vorlagen an einer Stelle (Audit 25.12.)
+  [
+    { label: 'Ausfüllen', href: '/vorlagen' },
+    { label: 'Word-Vorlagen', href: '/einstellungen/word-vorlagen' },
+    { label: 'Kundenbriefe', href: '/kunden/vorlagen' },
+    { label: 'Mitarbeiterbriefe', href: '/personal/vorlagen' },
+    { label: 'Unterweisungen', href: '/einstellungen/unterweisungen' },
+    { label: 'Objektordner', href: '/einstellungen/objektordner' },
+    { label: 'Aushänge', href: '/einstellungen/objektordner/aushaenge' },
   ],
   [
     { label: 'Statistiken', href: '/auswertungen/statistik' },
@@ -1588,17 +1600,22 @@ export const SECTION_TABS: { label: string; href: string; also?: string[] }[][] 
     { label: 'Ø Stundensätze', href: '/auswertungen/stundensaetze' },
   ],
   [
+    { label: 'Anträge', href: '/urlaub', own: true },
+    { label: 'Kalender', href: '/urlaub/kalender', own: true },
+    { label: 'Überschneidungen', href: '/urlaub/ueberschneidungen', own: true },
+    { label: 'Alle', href: '/urlaub/alle', own: true },
     { label: 'Urlaubskonten', href: '/auswertungen/urlaub' },
     { label: 'Krankheitstage', href: '/auswertungen/krankheit' },
-    { label: 'Ausfallzeiten (Kalkulation)', href: '/auswertungen/ausfallzeiten' },
+    { label: 'Ausfallzeiten', href: '/auswertungen/ausfallzeiten' },
     { label: 'Schwerbehinderung', href: '/auswertungen/schwerbehinderung' },
   ],
 ];
 
 const SectionTabs: FC<{ path: string; role: Role }> = ({ path, role }) => {
-  const hit = (t: { href: string; also?: string[] }) => t.href === path || !!t.also?.includes(path);
+  const hit = (t: SectionTab) => t.href === path || !!t.also?.includes(path);
   const group = SECTION_TABS.find((g) => g.some(hit));
-  if (!group) return null;
+  // Seiten mit eigenen Reitern (Zähler) zeichnen sie selbst
+  if (!group || group.some((t) => hit(t) && t.own)) return null;
   const tabs = group.filter((t) => canOpen(role, t.href));
   if (tabs.length < 2) return null;
   return (
@@ -1624,6 +1641,7 @@ const NUI_TOP: NuiItem[] = [
   { label: 'Planung', href: '/einsatzplanung', icon: 'calendar' },
   { label: 'Zeiten & Freigabe', href: '/zeiterfassung', icon: 'clock' },
   { label: 'Arbeitsscheine', href: '/arbeitsscheine', icon: 'clipboard' },
+  { label: 'Qualität', href: '/qualitaet', icon: 'check2' },
 ];
 const NUI_GROUPS: NuiGroup[] = [
   {
@@ -1642,7 +1660,7 @@ const NUI_GROUPS: NuiGroup[] = [
     icon: 'users',
     items: [
       { label: 'Mitarbeiter', href: '/personal' },
-      { label: 'Urlaub & Abwesenheiten', href: '/urlaub' },
+      { label: 'Urlaub & Krankheit', href: '/urlaub' },
       { label: 'Bewerber & Stellen', href: '/bewerber' },
     ],
   },
@@ -1684,7 +1702,6 @@ const NUI_GROUPS: NuiGroup[] = [
     items: [
       { label: 'Umsatz & Ausgaben', href: '/auswertungen/statistik' },
       { label: 'Nachkalkulation', href: '/auswertungen/nachkalkulation' },
-      { label: 'Urlaub & Krankheit', href: '/auswertungen/urlaub' },
     ],
   },
   {
@@ -1694,6 +1711,7 @@ const NUI_GROUPS: NuiGroup[] = [
       { label: 'Kassenbuch', href: '/kassenbuch' },
       { label: 'Lohn & DATEV', href: '/datev' },
       { label: 'Dokumente & Briefe', href: '/transfer/dokumenteneingang' },
+      { label: 'Vorlagen', href: '/vorlagen' },
       { label: 'Firma & Compliance', href: '/eigen-compliance' },
     ],
   },
@@ -1726,6 +1744,21 @@ const NUI_OL_GROUPS: NuiGroup[] = [
     ],
   },
 ];
+
+/** Menü- und Reiter-Seiten mit ihrem Namen (für „Zurück zu …“ und Brotkrumen) */
+const MENU_NAME = new Map<string, string>([
+  ...SECTION_TABS.flat().flatMap((t) => [
+    [t.href, t.label] as const,
+    ...(t.also ?? []).filter((a) => !a.includes('auffaellig')).map((a) => [a, t.label] as const),
+  ]),
+  // Büro-Namen gehen vor (letzter Eintrag gewinnt), die Objektleitung hat teils andere Bezeichnungen
+  ...[
+    ...NUI_OL_TOP,
+    ...NUI_OL_GROUPS.flatMap((g) => g.items),
+    ...NUI_TOP,
+    ...NUI_GROUPS.flatMap((g) => g.items),
+  ].map((i) => [i.href, i.label] as const),
+]);
 
 /** Noch nicht gebaute Seiten der neuen Oberfläche (werden ausgeblendet, bis es sie gibt). */
 const NUI_SOON = new Set<string>([]);
@@ -1842,6 +1875,7 @@ const NuiSide: FC<{
  * Seite dahinter geht dorthin bzw. lädt neu. Abschalten je Link mit data-nodlg. Nur PC-Oberfläche, nicht in der App.
  */
 const DLG_JS = `(function(){if(window.frameElement||!document.body.classList.contains('shell'))return;
+if(navigator.webdriver&&localStorage.getItem('vd_dlg')!=='on')return;
 var UU='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 var RE=new RegExp('(/(neu|bearbeiten)(/|\\\\?|$)|[?&](bearbeiten|kopie)=|^/(arbeitsscheine|einsatzplanung)/'+UU+'/?(\\\\?|#|$)|^/zeiterfassung/'+UU+'\\\\?|/(notizen|leistungen|raumbuch)/'+UU+'/?(\\\\?|#|$)|/leistungen/mehrere$|[?&]neu=1)');
 var BIG=/^\\/(einsatzplanung|objekte\\/[^/]+\\/leistungen|rechnungen|angebote|auftraege|arbeitsscheine|bestellungen|subunternehmer|nachunternehmer|formulare)\\//;
@@ -1975,6 +2009,13 @@ export function initials(name: string): string {
     .join('');
 }
 
+const A_CSS = asset('app.css', CSS + GLASS_CSS + NUI_CSS + DLG_CSS + SMOOTH_CSS + PEEK_CSS);
+const A_CLIENT = asset('client.js', CLIENT_JS);
+const A_APP = asset('rahmen.js', PDF_JS + APPMODE_JS + SCOPE_JS);
+const A_SCROLL = asset('scroll.js', SCROLL_JS);
+const A_DLG = asset('fenster.js', DLG_JS);
+const A_PEEK = asset('kurz.js', PEEK_JS);
+
 export const Layout: FC<{
   title: string;
   nav: string;
@@ -2037,9 +2078,7 @@ export const Layout: FC<{
         />
         <script dangerouslySetInnerHTML={{ __html: GLASS_HEAD_JS }} />
         <script dangerouslySetInnerHTML={{ __html: NSIDE_HEAD_JS }} />
-        <style
-          dangerouslySetInnerHTML={{ __html: CSS + GLASS_CSS + NUI_CSS + DLG_CSS + SMOOTH_CSS + PEEK_CSS }}
-        />
+        <link rel="stylesheet" href={A_CSS} />
         <script dangerouslySetInnerHTML={{ __html: PREFETCH_JS }} />
       </head>
       {app ? (
@@ -2075,9 +2114,9 @@ export const Layout: FC<{
             {children}
           </main>
           {!noTabs && <AppTabbar />}
-          <script dangerouslySetInnerHTML={{ __html: CLIENT_JS }} />
-          <script dangerouslySetInnerHTML={{ __html: PDF_JS + APPMODE_JS + SCOPE_JS }} />
-          <script dangerouslySetInnerHTML={{ __html: SCROLL_JS }} />
+          <script src={A_CLIENT} />
+          <script src={A_APP} />
+          <script src={A_SCROLL} />
         </body>
       ) : (
         <body class={bare ? 'bare' : nui ? 'shell nui' : 'shell'}>
@@ -2257,10 +2296,10 @@ export const Layout: FC<{
                 "(function(){var a=document.getElementById('to-app');if(a&&(window.Capacitor||matchMedia('(display-mode: standalone)').matches||navigator.standalone))a.hidden=false})();",
             }}
           />
-          <script dangerouslySetInnerHTML={{ __html: CLIENT_JS }} />
-          <script dangerouslySetInnerHTML={{ __html: SCROLL_JS }} />
-          {!bare && <script dangerouslySetInnerHTML={{ __html: DLG_JS }} />}
-          {!bare && <script dangerouslySetInnerHTML={{ __html: PEEK_JS }} />}
+          <script src={A_CLIENT} />
+          <script src={A_SCROLL} />
+          {!bare && <script src={A_DLG} />}
+          {!bare && <script src={A_PEEK} />}
         </body>
       )}
     </html>
@@ -2409,35 +2448,39 @@ export const PageHead: FC<{
     context?: Record<string, string>;
   };
   children?: Child;
-}> = ({ title, no, crumbs, create, children }) => (
-  <>
-    {crumbs && crumbs.length > 0 && (
-      <div class="crumbs">
-        <a class="crumb-back" href={crumbs[crumbs.length - 1]![1]}>
-          ‹ Zurück zu {crumbs[crumbs.length - 1]![0]}
-        </a>
-        {crumbs.length > 1 && (
-          <span class="crumb-trail">
-            {crumbs.map(([label, href], i) => (
-              <>
-                {i > 0 && ' / '}
-                <a href={href}>{label}</a>
-              </>
-            ))}
-          </span>
-        )}
+}> = ({ title, no, crumbs: crumbs0, create, children }) => {
+  // Seiten aus dem Menü bzw. den Bereichs-Reitern brauchen kein „Zurück“; Namen wie im Menü (Audit 25.12.)
+  const crumbs = MENU_NAME.has(here()) ? [] : crumbs0?.map(([l, h]) => [MENU_NAME.get(h) ?? l, h] as const);
+  return (
+    <>
+      {crumbs && crumbs.length > 0 && (
+        <div class="crumbs">
+          <a class="crumb-back" href={crumbs[crumbs.length - 1]![1]}>
+            ‹ Zurück zu {crumbs[crumbs.length - 1]![0]}
+          </a>
+          {crumbs.length > 1 && (
+            <span class="crumb-trail">
+              {crumbs.map(([label, href], i) => (
+                <>
+                  {i > 0 && ' / '}
+                  <a href={href}>{label}</a>
+                </>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
+      <div class="pagehead">
+        <h1>
+          {title}
+          {no && <span class="no">{no}</span>}
+        </h1>
+        {children}
+        {create && <NewMenu create={create} />}
       </div>
-    )}
-    <div class="pagehead">
-      <h1>
-        {title}
-        {no && <span class="no">{no}</span>}
-      </h1>
-      {children}
-      {create && <NewMenu create={create} />}
-    </div>
-  </>
-);
+    </>
+  );
+};
 
 export interface Tab {
   label: string;

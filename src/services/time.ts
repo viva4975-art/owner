@@ -929,8 +929,13 @@ export async function plannedShifts(
            e.last_name || ', ' || e.first_name as substitute_name, e.personnel_no as substitute_no
       from app.shift_exceptions x left join app.employees e on e.id = x.substitute_employee_id
      where x.shift_plan_id in ${sql(plans.map((p) => p.id))} and x.work_date between ${f.from} and ${f.to}`;
-  const exOf = (planId: string, d: string) =>
-    exceptions.find((x) => x.shift_plan_id === planId && x.work_date === d);
+  // Nachschlagen über Schlüssel statt Suche je Einsatz und Tag (ein Monat hat mehrere tausend Einsätze)
+  const exByKey = new Map<string, ShiftException>();
+  for (const x of exceptions) {
+    const k = `${x.shift_plan_id}|${x.work_date}`;
+    if (!exByKey.has(k)) exByKey.set(k, x);
+  }
+  const exOf = (planId: string, d: string) => exByKey.get(`${planId}|${d}`);
   // Schließzeiten am Objekt (Ahmed 30.10.): Einsätze entfallen an diesen Tagen (kein Soll, nicht in der App)
   const closedAt = await siteClosureMap(
     sql,
@@ -946,6 +951,12 @@ export async function plannedShifts(
     select employee_id, kind::text, start_date, end_date from app.absences
      where status = 'genehmigt' and start_date <= ${f.to} and end_date >= ${f.from}
        and employee_id in ${sql(people)}`;
+  const absOf = new Map<string, (typeof absences)[number][]>();
+  for (const a of absences) {
+    const l = absOf.get(a.employee_id);
+    if (l) l.push(a);
+    else absOf.set(a.employee_id, [a]);
+  }
   const entries = await listEntries(sql, {
     from: f.from,
     to: f.to,
@@ -980,9 +991,9 @@ export async function plannedShifts(
       if (f.employeeId && p.employee_id !== f.employeeId) continue;
       const [sh, sm] = p.start_time.split(':').map(Number) as [number, number];
       const [eh, em] = p.end_time.split(':').map(Number) as [number, number];
-      const abs = absences.find(
-        (a) => a.employee_id === p.employee_id && a.start_date <= d && a.end_date >= d,
-      );
+      const abs = p.employee_id
+        ? absOf.get(p.employee_id)?.find((a) => a.start_date <= d && a.end_date >= d)
+        : undefined;
       out.push({
         plan: p,
         date: d,
@@ -1011,8 +1022,21 @@ export async function plannedShifts(
   // Mitarbeiters am selben Objekt und Tag (jede Zeit höchstens einem Einsatz).
   const valid = entries.filter((e) => e.status !== 'abgelehnt');
   const used = new Set<string>();
+  const byPlan = new Map<string, TimeEntryRow>();
+  const free = new Map<string, TimeEntryRow[]>();
+  for (const x of valid) {
+    if (x.shift_plan_id) {
+      const k = `${x.shift_plan_id}|${x.work_date}`;
+      if (!byPlan.has(k)) byPlan.set(k, x);
+    } else {
+      const k = `${x.employee_id}|${x.site_id}|${x.work_date}`;
+      const l = free.get(k);
+      if (l) l.push(x);
+      else free.set(k, [x]);
+    }
+  }
   for (const s of out) {
-    const e = valid.find((x) => x.shift_plan_id === s.plan.id && x.work_date === s.date);
+    const e = byPlan.get(`${s.plan.id}|${s.date}`);
     if (e) {
       s.entry = e;
       used.add(e.id);
@@ -1020,14 +1044,7 @@ export async function plannedShifts(
   }
   for (const s of out) {
     if (s.entry) continue;
-    const e = valid.find(
-      (x) =>
-        !used.has(x.id) &&
-        !x.shift_plan_id &&
-        x.employee_id === s.plan.employee_id &&
-        x.site_id === s.plan.site_id &&
-        x.work_date === s.date,
-    );
+    const e = free.get(`${s.plan.employee_id}|${s.plan.site_id}|${s.date}`)?.find((x) => !used.has(x.id));
     if (e) {
       s.entry = e;
       used.add(e.id);

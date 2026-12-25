@@ -21,6 +21,17 @@ export interface PlanCostRates {
   material_bp: number;
 }
 
+/** Minijob-Verdienstgrenze je Monat (Mindestlohn × 130 ÷ 3, aufgerundet): 2026 = 603 €, ab 01.01.2027 = 633 €. */
+export function minijobLimit(date: string): bigint {
+  return date >= '2027' ? 63300n : 60300n;
+}
+
+/** Sätze für einen Monat: Steigt die gesetzliche Minijobgrenze, gilt sie ab diesem Monat auch ohne neue Eingabe. */
+export function ratesFor(r: PlanCostRates, month: string): PlanCostRates {
+  const l = minijobLimit(month);
+  return l > r.minijob_limit_cents ? { ...r, minijob_limit_cents: l } : r;
+}
+
 export type PayBand = 'minijob' | 'midijob' | 'regulaer' | 'gf';
 
 export const PAY_BAND_LABEL: Record<PayBand, string> = {

@@ -2,6 +2,7 @@
 // Schlüssel je Objekt, Angebote am Objekt. Legt Testdaten an → nur gegen lokale Instanz.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { back, forward } from './hilfe.mjs';
 
 const B = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3000';
 if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(B)) throw new Error('E2E nur gegen lokale Instanz');
@@ -101,9 +102,10 @@ check('Revierplan zählt als vorhanden', (await p.locator('#kat-Revierplan .tag.
 console.log('3. Schlüssel je Objekt');
 await p.goto(`${B}/objekte/${SITE}/schluessel`);
 check('Eigene Seite (kein Umleiten)', p.url().endsWith('/schluessel') && p.url().includes('/objekte/'));
-await p.fill('#key_no', `S-E2E-${tag}`);
-await p.fill('#description', 'Haupteingang');
-await p.click('button:has-text("Schlüssel speichern")');
+await p.goto(`${B}/schluessel/neu?objekt=${SITE}`);
+await p.locator('input[name=key_mark]').first().fill(`S-E2E-${tag}`);
+await p.locator('input[name=description]').first().fill('Haupteingang');
+await p.click('#key-save');
 await p.waitForLoadState();
 check('zurück auf der Objektseite', p.url().includes(`/objekte/${SITE}/schluessel`), p.url());
 const krow = p.locator('tr', { hasText: `S-E2E-${tag}` });
@@ -144,7 +146,7 @@ await p.click('button:has-text("neue Räume übernehmen")');
 await p.waitForLoadState();
 check('2 Räume importiert', (await flash(p)).includes('2 neu'), await flash(p));
 check('Räume im Raumbuch', (await body(p)).includes(`I${tag}1`));
-await p.goBack();
+await back(p);
 await p.reload();
 await p.click('button:has-text("neue Räume übernehmen")').catch(() => {});
 await p.waitForLoadState();
@@ -196,9 +198,7 @@ check(
 await p.click('a:has-text("Details")');
 await p.waitForLoadState();
 check('Details-Ansicht', p.url().includes('ansicht=details') && (await body(p)).includes('Beginn'));
-await p.fill('#von', '2026-09-01');
-await p.fill('#bis', '2026-09-30');
-await p.click('button:has-text("Zeitraum")');
+await p.goto(`${B}/objekte/${SITE}/zeiten?von=2026-09-01&bis=2026-09-30`);
 await p.waitForLoadState();
 check('freier Zeitraum', (await body(p)).includes('01.09.2026 – 30.09.2026'));
 await p.goto(`${B}/objekte/${SITE}/zeiten?monat=2026-09`);
@@ -215,9 +215,9 @@ check(
   (await p.locator('tr', { hasText: 'September 2026' }).innerText()).includes('✓ bestätigt'),
 );
 
-await p.goBack();
-await p.goBack();
-await p.goForward();
+await back(p);
+await back(p);
+await forward(p);
 check('Zurück/Vor ohne Fehler', !(await body(p)).includes('Fehler 500'));
 
 console.log(`\n${ok} bestanden, ${fail} fehlgeschlagen`);

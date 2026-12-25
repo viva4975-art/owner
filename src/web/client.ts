@@ -321,13 +321,18 @@ export const CLIENT_JS = String.raw`
         var i = 0;
         Array.prototype.forEach.call(tr.children, function (td) {
           var h = heads[i] || ''; i += td.colSpan || 1;
-          if (h && i > 1 && !td.hasAttribute('data-l') && !td.hasAttribute('data-label')) td.setAttribute('data-l', h);
+          if (h && i > 1 && td.colSpan < 2 && !td.hasAttribute('data-l') && !td.hasAttribute('data-label')) td.setAttribute('data-l', h);
         });
       });
       box.classList.add('stack-m');
     });
   })();
 
+  // Reiter am Handy: den aktiven Reiter in den sichtbaren Bereich holen
+  Array.prototype.forEach.call(document.querySelectorAll('main .tabs'), function (t) {
+    var on = t.querySelector('a.on, a[aria-current]');
+    if (on && t.scrollWidth > t.clientWidth + 4) t.scrollLeft = Math.max(0, on.offsetLeft - t.offsetLeft - 24);
+  });
   // ---- Zu breite Tabellen bekommen eine eigene Scroll-Hülle (sonst zoomt das Handy die ganze Seite heraus) ----
   (function () {
     function scrolls(el) {
@@ -1231,7 +1236,7 @@ export const CLIENT_JS = String.raw`
         var n = td.querySelectorAll('a.btn, button.btn').length;
         if (n > best) { best = n; cell = td; }
       });
-      if (!cell || best < 3) return;
+      if (!cell || best < 3 || cell.hasAttribute('data-nokb') || cell.querySelector('[data-nokb]')) return;
       var d = document.createElement('details'); d.className = 'kb';
       d.innerHTML = '<summary aria-label="Aktionen" title="Aktionen">⋮</summary><div class="kb-pop"></div>';
       var pop = d.querySelector('.kb-pop');

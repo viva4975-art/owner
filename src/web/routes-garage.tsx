@@ -104,7 +104,6 @@ export function registerGarageRoutes({ app, deps, page, back }: Ctx) {
       <div class="portal">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Vor Ort</div>
             <h1>Tiefgaragenreinigung</h1>
             <div class="sub">Planung, Termine und Aushänge – Münchner Wohnen und Dawonia.</div>
           </div>

@@ -2,6 +2,7 @@
 // Start: npm run dev (anderes Terminal), dann npm run e2e
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { back, forward } from './hilfe.mjs';
 
 const B = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3000';
 if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(B)) throw new Error('E2E nur gegen lokale Instanz');
@@ -55,7 +56,7 @@ await a.locator('#lines tbody tr').nth(1).locator('[name=price]').fill('80,00');
 await a.waitForTimeout(400);
 await a.click('nav.menu a.item:has-text("Übersicht"), nav.nmenu a:has-text("Übersicht")');
 await a.waitForURL(B + '/');
-await a.goBack();
+await back(a);
 await a.waitForLoadState();
 check('URL wieder der Editor', a.url() === editorUrl, a.url());
 check(
@@ -72,7 +73,7 @@ check(
   (await a.locator('#t-net').innerText()).includes('190,25'),
   await a.locator('#t-net').innerText(),
 );
-await a.goForward();
+await forward(a);
 await a.waitForURL(B + '/');
 check('Vor-Taste funktioniert', a.url() === B + '/');
 
@@ -105,8 +106,8 @@ check('Name nach Fehler noch da', (await a.inputValue('#name')) === 'Testkunde F
 await a.fill('#postal_code', '81375');
 await a.click('button:has-text("Speichern")');
 await a.waitForLoadState();
-check('nach Korrektur gespeichert', (await flash(a)).includes('Kunde gespeichert'), await flash(a));
-const newCustomerUrl = a.url();
+check('nach Korrektur gespeichert', (await flash(a)).includes('Kunde angelegt'), await flash(a));
+const newCustomerUrl = a.url().replace(/\?.*/, '');
 
 // ---------- 4. Zwei Tabs: gleicher Kunde, kein stilles Überschreiben ----------
 console.log('4. Zwei Tabs bearbeiten denselben Kunden');

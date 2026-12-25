@@ -1,3 +1,4 @@
+import { ABSENCE_LABEL } from '../services/absences.js';
 import { sitesWithoutGeo } from '../services/site-geo.js';
 import { MonthOverview, TimesDetails, TimesOverview, monthName } from './pages-site-calendar.js';
 import { SiteOptions } from './site-options.js';
@@ -33,7 +34,6 @@ import {
   hm,
   listEntries,
   listShiftPlans,
-  monthSummary,
   netMinutes,
   officeSave,
   officeRemove,
@@ -50,7 +50,7 @@ import { type AppEnv, type Ctx, UUID, assertSite, inScope } from './app.js';
 import { centsToInput } from './forms.js';
 import { canAccess } from './permissions.js';
 import { Icon } from './icons.js';
-import { PageHead, anz, dateDe, euro } from './layout.js';
+import { PageHead, anz, dateDe } from './layout.js';
 import { AbsentCard } from './pages-crm.js';
 import { EmployeeCalendarView } from './pages-employee-calendar.js';
 import { employeeCalendarData } from './employee-calendar-data.js';
@@ -274,32 +274,8 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
 
   // ------------------------------------------------------------------ Tagesübersicht
 
-  // Ansicht wählen (ein Tag / Zeitraum) und offene Nachträge – oben auf beiden Zeiterfassungs-Seiten (Ahmed 07.10.)
-  // Ansicht als eine Auswahl statt einer eigenen Leiste (Ahmed 13.12.: weniger Leisten übereinander)
-  const ModeSelect: FC<{ mode: 'person' | 'tag' | 'liste'; day: string; inline?: boolean }> = ({
-    mode,
-    day,
-    inline,
-  }) => (
-    <select
-      aria-label="Ansicht"
-      class="ze-mode"
-      data-nochips
-      onchange="location.href=this.value"
-      style={`width:auto;min-width:170px;margin:${inline ? '0' : '0 0 12px'}`}
-    >
-      <option value="/zeiterfassung/mitarbeiter" selected={mode === 'person'}>
-        Je Mitarbeiter
-      </option>
-      <option value={`/zeiterfassung?datum=${day}`} selected={mode === 'tag'}>
-        Ein Tag
-      </option>
-      <option value="/zeiterfassung/liste" selected={mode === 'liste'}>
-        Zeitraum / alle Zeiten
-      </option>
-    </select>
-  );
-  const viewHead = async (c: Context<AppEnv>, mode: 'person' | 'tag' | 'liste', day: string) => {
+  // Offene Nachträge – oben auf den Zeiterfassungs-Seiten (die Ansichten sind Reiter, Audit 25.12.)
+  const viewHead = async (c: Context<AppEnv>) => {
     const [requests, running] = (
       await Promise.all([
         listEntries(sql, { status: ['beantragt'] }),
@@ -309,11 +285,6 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
     const stale = running.filter((e) => e.gross_minutes > 12 * 60);
     return (
       <>
-        {mode !== 'person' && (
-          <form class="ze-pick" onsubmit="return false" style="margin:0 0 12px">
-            <ModeSelect mode={mode} day={day} inline />
-          </form>
-        )}
         {(requests.length > 0 || stale.length > 0) && (
           <details class="card" id="nachtraege" open>
             <summary>
@@ -343,14 +314,13 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
     const sel = list.find((e) => e.id === wanted);
     if (sel && q.mitarbeiter === sel.id)
       setCookie(c, 'vd_ze_ma', sel.id, { path: '/', maxAge: 180 * 86400, sameSite: 'Lax' });
-    const head = await viewHead(c, 'person', todayBerlin());
+    const head = await viewHead(c);
     const picker = (selected?: string) => (
       <form
         method="get"
         action="/zeiterfassung/mitarbeiter"
         style="margin:0;display:flex;gap:8px;flex-wrap:wrap"
       >
-        <ModeSelect mode="person" day={todayBerlin()} inline />
         {q.ansicht && <input type="hidden" name="ansicht" value={q.ansicht} />}
         {q.datum && <input type="hidden" name="datum" value={q.datum} />}
         <select
@@ -437,8 +407,8 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
   });
 
   app.get('/zeiterfassung', async (c) => {
-    // Einstieg wie Fortytools: Zeiterfassung je Mitarbeiter; Tagesübersicht über „Ein Tag“ (?datum=)
-    if (!c.req.query('datum')) {
+    // Einstieg = Heute (Audit 25.12.): wer fehlt, was ist freizugeben. Alte Links je Mitarbeiter weiterleiten.
+    if (c.req.query('mitarbeiter')) {
       const qs = new URL(c.req.url).search;
       return c.redirect(`/zeiterfassung/mitarbeiter${qs}`);
     }
@@ -470,21 +440,25 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
       .filter((e) => e.end_at && ['erfasst', 'freigegeben'].includes(e.status))
       .reduce((a, e) => a + netMinutes(e), 0);
     const hol = holidayName(day);
+    // Fehlendes zuerst, dann laufend/geplant, Erledigtes und Abwesende zuletzt
+    const rank = (s: (typeof shifts)[number]) =>
+      s.absence || (s.holiday && !s.entry) ? 4 : s.entry ? (s.entry.end_at ? 3 : 1) : isPast(s) ? 0 : 2;
+    shifts.sort((a, b) => rank(a) - rank(b) || a.plan.start_time.localeCompare(b.plan.start_time));
+    // freie Feiertage zusammenfassen statt alle Einsätze einzeln
+    const rows = shifts.filter((s) => !(s.holiday && !s.entry && !s.absence));
+    const freeShifts = shifts.length - rows.length;
+    const mayConfirm = ['admin', 'personal', 'objektleitung'].includes(c.get('user').role);
+    const isToday = day === todayBerlin();
     const absent = (await absentBetween(sql, day, addDays(day, 14), scope)).filter(
       (a) => !c.get('scope') || c.get('scope')!.emp.has(a.employee_id),
     );
-    const head = await viewHead(c, 'tag', day);
+    const head = await viewHead(c);
     return shell(
       c,
       'tag',
       'Zeiterfassung',
       <>
         {head}
-        <AbsentCard
-          absent={absent}
-          today={day}
-          href={canAccess(c.get('user').role, '/urlaub/kalender') ? '/urlaub/kalender' : undefined}
-        />
         <form method="get" action="/zeiterfassung" class="actions" style="margin-top:0">
           <a class="btn sec" href={`/zeiterfassung?datum=${addDays(day, -1)}`}>
             ←
@@ -494,8 +468,14 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
             →
           </a>
           <b>
+            {isToday ? 'Heute, ' : ''}
             {weekdayDe(day)} {dateDe(day)}
           </b>
+          {!isToday && (
+            <a class="btn sec sm" href="/zeiterfassung">
+              Heute
+            </a>
+          )}
           {hol && <span class="badge warn">Feiertag: {hol}</span>}
         </form>
         <div class="kpis">
@@ -541,7 +521,15 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
                   </td>
                 </tr>
               )}
-              {shifts.map((s) => (
+              {freeShifts > 0 && (
+                <tr>
+                  <td colspan={7} class="mut">
+                    {anz(freeShifts, 'geplanter Einsatz', 'geplante Einsätze')} am Feiertag – frei und
+                    bezahlt, es fehlt keine Zeit.
+                  </td>
+                </tr>
+              )}
+              {rows.map((s) => (
                 <tr style={s.absence ? 'opacity:.6' : ''}>
                   <td>
                     <a href={`/objekte/${s.plan.site_id}/einsaetze`}>{s.plan.site_name}</a>
@@ -565,11 +553,13 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
                   <td class="r">{s.entry?.end_at ? hm(netMinutes(s.entry)) : ''}</td>
                   <td>
                     {s.absence ? (
-                      <span class="badge">
-                        {s.absence === 'urlaub' ? 'Urlaub' : s.absence === 'krank' ? 'krank' : 'abwesend'}
+                      <span class={`badge kind ab-${s.absence}`}>
+                        {ABSENCE_LABEL[s.absence as keyof typeof ABSENCE_LABEL]}
                       </span>
                     ) : s.entry ? (
                       <StatusPill e={s.entry} />
+                    ) : s.holiday ? (
+                      <span class="badge">Feiertag</span>
                     ) : isPast(s) ? (
                       <span class="badge err">fehlt</span>
                     ) : (
@@ -582,13 +572,31 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
                         Öffnen
                       </a>
                     ) : (
-                      !s.absence && (
-                        <a
-                          class="btn sm sec"
-                          href={`/zeiterfassung/${randomUUID()}?mitarbeiter=${s.plan.employee_id}&objekt=${s.plan.site_id}&datum=${s.date}&von=${s.plan.start_time}&bis=${s.plan.end_time}&pause=${s.plan.break_minutes}`}
-                        >
-                          Erfassen
-                        </a>
+                      !s.absence &&
+                      !s.holiday && (
+                        <>
+                          {isPast(s) && mayConfirm && (
+                            <form method="post" action="/zeiterfassung/plan-als-ist" class="inline-form">
+                              <input type="hidden" name="mitarbeiter" value={s.plan.employee_id} />
+                              <input type="hidden" name="von" value={s.date} />
+                              <input type="hidden" name="bis" value={s.date} />
+                              <input type="hidden" name="zurueck" value={`/zeiterfassung?datum=${day}`} />
+                              <button
+                                class="btn sm sec"
+                                data-confirm={`Hat ${s.plan.employee_name} am ${dateDe(s.date)} wie geplant gearbeitet? Dann werden die Plan-Zeiten eingetragen (§ 17 MiLoG: nur, wenn es stimmt).`}
+                                title="Plan-Zeiten dieses Tages als gearbeitet eintragen"
+                              >
+                                Wie geplant
+                              </button>
+                            </form>
+                          )}{' '}
+                          <a
+                            class="btn sm sec"
+                            href={`/zeiterfassung/${randomUUID()}?mitarbeiter=${s.plan.employee_id}&objekt=${s.plan.site_id}&datum=${s.date}&von=${s.plan.start_time}&bis=${s.plan.end_time}&pause=${s.plan.break_minutes}`}
+                          >
+                            Erfassen
+                          </a>
+                        </>
                       )
                     )}
                   </td>
@@ -621,6 +629,11 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
             </tbody>
           </table>
         </div>
+        <AbsentCard
+          absent={absent}
+          today={day}
+          href={canAccess(c.get('user').role, '/urlaub/kalender') ? '/urlaub/kalender' : undefined}
+        />
       </>,
     );
   });
@@ -784,7 +797,7 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
           : true,
     );
     const sites = allSites.filter((s) => !c.get('sites') || c.get('sites')!.includes(s.id));
-    const head = await viewHead(c, 'liste', to);
+    const head = await viewHead(c);
     const admin = ['admin', 'personal'].includes(c.get('user').role);
     const deletions = admin ? await listDeletions(sql, 50) : [];
     const self = c.req.url.replace(/^https?:\/\/[^/]+/, '');
@@ -1154,83 +1167,10 @@ export function registerTimeRoutes({ app, deps, page, back, shells }: Ctx) {
     return back(c, back2, { ok: 'Zeit entfernt – zählt nicht mehr, steht im Protokoll.' });
   });
 
-  // ------------------------------------------------------------------ Monat Soll/Ist
-
-  app.get('/zeiterfassung/monat', async (c) => {
-    const month = isMonth(c.req.query('monat')) ? c.req.query('monat')! : todayBerlin().slice(0, 7);
-    const s = await monthSummary(sql, month);
-    return shell(
-      c,
-      'monat',
-      'Monat Plan/Ist',
-      <>
-        <form method="get" action="/zeiterfassung/monat" class="actions" style="margin-top:0">
-          <input
-            type="month"
-            name="monat"
-            value={month}
-            style="max-width:200px"
-            onchange="this.form.submit()"
-          />
-          <span class="mut small">
-            Plan aus dem Einsatzplan (ohne Urlaub/Krank), Ist aus erfassten und freigegebenen Zeiten.
-            Mindestlohn-Prüfung gegen {euro(s.minWage)}/Std. (
-            <a href="/zeiterfassung/einstellungen">ändern</a>).
-          </span>
-        </form>
-        <div class="tbl">
-          <table>
-            <thead>
-              <tr>
-                <th>Mitarbeiter</th>
-                <th class="r">Plan</th>
-                <th class="r">Ist</th>
-                <th class="r">Differenz</th>
-                <th class="r">fehlende Zeiten</th>
-                <th class="r">Hinweise</th>
-                <th>Stundenlohn</th>
-              </tr>
-            </thead>
-            <tbody>
-              {s.rows.map((r) => (
-                <tr>
-                  <td>
-                    <a href={`/personal/${r.id}/zeiten`}>{r.name}</a>{' '}
-                    <span class="mut small">{r.personnel_no}</span>
-                  </td>
-                  <td class="r">{hm(r.soll)}</td>
-                  <td class="r">{hm(r.ist)}</td>
-                  <td
-                    class="r"
-                    style={
-                      r.ist - r.soll < -60
-                        ? 'color:var(--err)'
-                        : r.ist - r.soll > 60
-                          ? 'color:var(--warn)'
-                          : ''
-                    }
-                  >
-                    {r.ist - r.soll > 0 ? '+' : ''}
-                    {hm(r.ist - r.soll)}
-                  </td>
-                  <td class="r">{r.missing ? <span class="badge err">{r.missing}</span> : '–'}</td>
-                  <td class="r">{r.warnings ? <span class="badge warn">{r.warnings}</span> : '–'}</td>
-                  <td>
-                    {r.hourly_wage_cents !== null ? euro(r.hourly_wage_cents) : '–'}
-                    {r.belowMinWage && (
-                      <>
-                        {' '}
-                        <span class="badge err">unter Mindestlohn</span>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </>,
-    );
+  // „Plan/Ist je Monat“ steht in der Stundenliste (eine Tabelle, gleiche Zahlen – Audit 25.12.)
+  app.get('/zeiterfassung/monat', (c) => {
+    const m = c.req.query('monat');
+    return c.redirect(`/zeiterfassung/stundenzettel${isMonth(m) ? `?monat=${m}` : ''}`);
   });
 
   // Prüfbericht Zoll entfernt (Ahmed 07.10.) – die Stundenliste je Mitarbeiter enthält Beginn, Ende, Dauer (§ 17 MiLoG)

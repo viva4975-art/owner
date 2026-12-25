@@ -47,8 +47,7 @@ const upload = async (art, name, buffer) => {
   if (!(await p.locator('#einzeln').evaluate((d) => d.open))) await p.locator('#einzeln summary').click();
   await p.selectOption('#art', art);
   await p.setInputFiles('#datei', { name, mimeType: 'text/csv', buffer });
-  await p.click('form[action="/transfer/import"] button');
-  await p.waitForLoadState();
+  await Promise.all([p.waitForURL(/vorschau/), p.click('form[action="/transfer/import"] button.btn')]);
 };
 
 console.log('1. Kunden prüfen');

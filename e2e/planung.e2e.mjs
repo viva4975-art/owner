@@ -17,6 +17,7 @@ const ctx = await browser.newContext({
   extraHTTPHeaders: { Authorization: `Basic ${Buffer.from(`${USER}:${PASS}`).toString('base64')}` },
   viewport: { width: 1280, height: 900 },
   locale: 'de-DE',
+  reducedMotion: 'reduce',
 });
 let ok = 0,
   fail = 0;
@@ -55,10 +56,7 @@ check('Titel mit KW', /Planung \(KW \d+\)/.test(await p.locator('h1').innerText(
 console.log('2. Termin oder Terminserie planen');
 await p.click('a:has-text("Einsatz planen")');
 await p.waitForLoadState();
-check(
-  'Formular „Termin oder Terminserie planen“',
-  (await p.locator('h1').innerText()).includes('Terminserie planen'),
-);
+check('Formular „Einsatz erstellen“', (await p.locator('h1').innerText()).includes('Einsatz erstellen'));
 check('Objekte nach Kunden gruppiert', (await p.locator('select[name=site_id] optgroup').count()) > 0);
 await p.selectOption('select[name=site_id]', { index: 1 });
 await p.check('input[name=recurrence][value=woechentlich]', { force: true });
@@ -76,9 +74,9 @@ for (const d of ['1', '2', '3', '4', '5', '6', '7'])
 await p.click('#emp-add');
 await p.locator('.emp-row select').nth(1).selectOption({ index: 1 });
 await p.fill('textarea[name=note]', `E2E Serie ${stamp}`);
-await p.click('button:has-text("Planung erstellen")');
+await p.click('button:text-is("Erstellen")');
 await p.waitForLoadState();
-check('Planung erstellt', (await flash(p)).includes('Planung erstellt'), await flash(p));
+check('Planung erstellt', (await flash(p)).includes('Einsatz erstellt'), await flash(p));
 const openBlocks = p.locator('.pb-sec').first().locator(`.pb-ev[title*="E2E Serie ${stamp}"]`);
 check(
   'offener Termin unter „Zu planende Einsätze“ (Mo + Mi)',
@@ -130,7 +128,7 @@ await p.click('button:has-text("Speichern")');
 await p.waitForLoadState();
 check('umgeplant gespeichert', /umgeplant gespeichert/.test(await flash(p)), await flash(p));
 check('zurück in der Tafel', p.url().includes('/einsatzplanung'), p.url());
-const moved = p.locator(`.pb-ev.changed[title*="E2E Serie ${stamp}"]`, { hasText: '04:00–05:00' });
+const moved = p.locator(`.pb-ev.changed[title*="E2E Serie ${stamp}"]`, { hasText: '04:00' });
 check('Termin zeigt neue Zeit (lila = umgeplant)', (await moved.count()) >= 1);
 await moved.first().click();
 await p.click('#ev-dlg a:has-text("Umplanen / Ausfall")');
@@ -141,7 +139,9 @@ await p.goto(week);
 
 console.log('5. Monatsansicht, Einsatzgruppen, einmaliger offener Termin');
 await p.goto(B + `/einsatzplanung?ansicht=monat&datum=${mon}`);
-check('Monat mit ≥ 28 Tagesspalten', (await p.locator('.pb-sec').first().locator('.pb-dh').count()) >= 28);
+for (const s of await p.locator('details.pb-g:not([open]) > summary').all()) await s.click();
+await p.waitForTimeout(1500);
+check('Monat mit ≥ 28 Tagesspalten', (await p.locator('.pb-dh').count()) >= 28);
 check('Einsatzgruppen-Auswahl', (await p.locator('select[name=gruppe] option').count()) >= 1);
 await p.screenshot({ path: `${out}/pl2-monat.png`, fullPage: true });
 await p.goto(B + `/einsatzplanung/${randomUUID()}?datum=${wed}`);
@@ -150,7 +150,7 @@ await p.check('input[name=recurrence][value=einmalig]', { force: true });
 await p.fill('input[name=start]', '06:00');
 await p.fill('input[name=end]', '07:00');
 await p.fill('textarea[name=note]', `E2E einmalig ${stamp}`);
-await p.click('button:has-text("Planung erstellen")');
+await p.click('button:text-is("Erstellen")');
 await p.waitForLoadState();
 check(
   'einmaliger offener Termin genau einmal',

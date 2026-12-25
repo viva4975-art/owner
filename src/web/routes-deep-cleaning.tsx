@@ -178,7 +178,6 @@ export function registerDeepCleaningRoutes({ app, deps, page, back }: Ctx) {
       <div class="portal">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Vor Ort</div>
             <h1>Planung Grundreinigung</h1>
             <div class="sub">Jahresplanung je Objekt inklusive Vergabe an Subunternehmer.</div>
           </div>

@@ -121,7 +121,7 @@ describe.skipIf(!available)('Word-Vorlagen (Datenbank)', () => {
       't',
     );
     const out = strFromU8(unzipSync(await readFile(filePath(cfg, file as FileRow)))['word/document.xml']!);
-    expect(out).toContain('Gilt ab 01.11.2026, neu 30 Std., München, den 20.10.2026');
+    expect(out).toContain('Gilt ab 01.11.2026, neu 30 Std., Gilching, den 20.10.2026');
     expect(out).toContain('19.10.2026');
     expect(out).not.toContain('fldChar');
     expect(out).not.toContain('13.08.2026');

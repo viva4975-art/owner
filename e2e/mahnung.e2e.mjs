@@ -2,6 +2,7 @@
 // Mahnungen erstellen und versenden → Liste; zweites Absenden legt nichts doppelt an. Nur lokal.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { back } from './hilfe.mjs';
 
 const B = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3000';
 if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(B)) throw new Error('E2E nur gegen lokale Instanz');
@@ -33,7 +34,7 @@ const p = await ctx.newPage();
 p.on('dialog', (d) => d.accept());
 
 console.log('1. Stapelseite');
-await p.goto(B + '/mahnungen/stapel');
+await p.goto(B + '/mahnungen');
 const rows = p.locator('input[name^=inv_]');
 const n = await rows.count();
 check('Seite lädt mit Tabelle oder Leerhinweis', n > 0 || (await p.locator('.empty').count()) === 1);
@@ -61,10 +62,10 @@ if (m === 0) {
   await p.click('button:has-text("Mahnungen erstellen")');
   await p.waitForLoadState();
   const f = await flash(p);
-  check('Mahnung erstellt und versendet', /1 Mahnung\(en\) erstellt und versendet/.test(f), f);
+  check('Mahnung erstellt und versendet', /1 Mahnung erstellt und versendet/.test(f), f);
   check('weiter zur Liste', p.url().includes('/mahnungen/liste'));
-  await p.goBack();
-  await p.goto(B + '/mahnungen/stapel');
+  await back(p);
+  await p.goto(B + '/mahnungen');
   check(
     'gemahnte Rechnung jetzt gesperrt (Mindestabstand)',
     (await p.locator('body').innerText()).includes('zuletzt gemahnt'),

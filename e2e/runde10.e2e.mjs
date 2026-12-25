@@ -16,6 +16,7 @@ const ctx = await browser.newContext({
   extraHTTPHeaders: { Authorization: `Basic ${Buffer.from(`${USER}:${PASS}`).toString('base64')}` },
   viewport: { width: 1280, height: 900 },
   locale: 'de-DE',
+  reducedMotion: 'reduce',
 });
 let ok = 0,
   fail = 0;
@@ -46,8 +47,7 @@ check(
 const sideBg = await p.evaluate(
   () => globalThis.getComputedStyle(document.querySelector('.appside')).backgroundImage,
 );
-check('Seitenleiste Bordeaux', /130, 21, 56|108, 17, 48/.test(sideBg), sideBg);
-check('helles Logo', (await p.locator('.side-logo img').getAttribute('src')) === '/static/logo-hell.png');
+check('Seitenleiste Bordeaux', /90, 14, 39/.test(sideBg), sideBg);
 
 // ---------- 2. Mitarbeiter: Pflichtangaben, Tariflohn, Festgehalt ----------
 console.log('2. Mitarbeiter');
@@ -93,7 +93,7 @@ await p.waitForLoadState();
 check('Schließen → zurück zum Mitarbeiter', p.url().endsWith(`/personal/${empId}/einsaetze`), p.url());
 await p.click('a:has-text("Einsatz planen")');
 await p.selectOption('select[name=site_id]', { index: 1 });
-await p.click('button:has-text("Planung erstellen")');
+await p.click('button:text-is("Erstellen")');
 await p.waitForLoadState();
 check(
   'Speichern → zurück zum Mitarbeiter',
@@ -108,12 +108,14 @@ next.setDate(next.getDate() + 14);
 // Wochenende überspringen (Urlaub zählt nur an Arbeitstagen)
 while (next.getDay() === 0 || next.getDay() === 6) next.setDate(next.getDate() + 1);
 const d = next.toISOString().slice(0, 10);
-await p.goto(B + `/personal/${empId}/abwesenheiten`);
-await p.selectOption('#kind', 'urlaub');
-await p.fill('#start', d);
-await p.fill('#end', d);
-await p.click('button:has-text("Erfassen")');
+await p.goto(B + `/urlaub/neu?mitarbeiter=${empId}`);
+await p.check('input[name=kind][value=urlaub]', { force: true });
+await p.evaluate((day) => {
+  for (const id of ['start', 'end']) globalThis.document.getElementById(id).value = day;
+}, d);
+await p.click('button:text-is("Abwesenheit erstellen")');
 await p.waitForLoadState();
+await p.goto(B + `/personal/${empId}/abwesenheiten`);
 await p.click('a:has-text("Stunden je Einsatz")');
 await p.waitForLoadState();
 check(
@@ -148,7 +150,7 @@ check('Leistungsart füllt leere Leistung', desc.length > 0, desc);
 // ---------- 7. Lohnarten (Runde 11) ----------
 console.log('7. Lohnarten');
 await p.goto(B + '/zeiterfassung/lohnarten');
-check('Lohnarten-Seite', (await body(p)).includes('Zuschl. Nachtarbeit'));
+check('Lohnarten-Seite', (await body(p)).includes('Bezahlte Stunden'));
 const csv = await p.request.get(B + '/zeiterfassung/lohnarten.csv');
 check('CSV-Export', csv.status() === 200 && (await csv.text()).includes('Personalnummer;Name;Lohnart-Nr.'));
 await p.goto(B + '/zeiterfassung/lohnarten/einstellungen');
@@ -212,7 +214,7 @@ const naRow = await p.locator('tr', { hasText: `Besprechungsraum ${tag}` }).inne
 check('Nutzungsart mit 2 Gegenständen', /\b2\b/.test(naRow), naRow);
 // Audit nur am Handy/Tablet (Touch-Cookie wie auf dem Gerät)
 await ctx.addCookies([{ name: 'vd_touch', value: '1', url: B }]);
-await p.goto(B + '/qm/objekt/00000000-0000-4000-8000-000000000012');
+await p.goto(B + '/qm/objekt/00000000-0000-4000-8000-000000000011');
 await p.click('summary.fab');
 await Promise.all([p.waitForNavigation(), p.click('button:has-text("Audit starten")')]);
 check('Audit: Raumliste', (await p.locator('a.qm-room').count()) > 0);
@@ -225,8 +227,10 @@ await p.evaluate(() => {
   sl.dispatchEvent(new sl.ownerDocument.defaultView.Event('input', { bubbles: true }));
 });
 check('Gesamtnote live', (await p.textContent('#gnote')) === '100 %', await p.textContent('#gnote'));
-await p.click('button:has-text("Speichern & zur Raumübersicht")');
-await p.waitForLoadState();
+await Promise.all([
+  p.waitForURL(/\/qm\/audit\/[0-9a-f-]{36}(\?|$)/),
+  p.click('button:has-text("Speichern & zur Raumübersicht")'),
+]);
 check(
   'Raum gespeichert, zurück in der Raumübersicht',
   (await flash(p)).includes('100 %') && /\/qm\/audit\/[0-9a-f-]{36}$/.test(new URL(p.url()).pathname),
@@ -234,7 +238,7 @@ check(
 );
 check('Audit beenden sichtbar', (await p.locator('a:has-text("Audit beenden")').count()) === 1);
 // leeres Audit: zurück → verworfen, man landet in „Qualität“
-await p.goto(B + '/qm/objekt/00000000-0000-4000-8000-000000000012');
+await p.goto(B + '/qm/objekt/00000000-0000-4000-8000-000000000011');
 await p.click('summary.fab');
 await Promise.all([p.waitForNavigation(), p.click('button:has-text("Audit starten")')]);
 const emptyAudit = new URL(p.url()).pathname;

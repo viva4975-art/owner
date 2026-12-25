@@ -63,13 +63,6 @@ import { ABSENCE_COLORS, ABSENCE_KINDS, absenceCss, rgb01 } from '../domain/time
 
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isMonth = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v);
-const ABS_CLASS: Record<AbsenceKind, string> = {
-  urlaub: 'info',
-  krank: 'err',
-  kind_krank: 'err',
-  unbezahlt: '',
-  sonstiges: '',
-};
 const UK_CSS = `
 .uk tr.uk-site td{font-size:11px;font-weight:600;text-align:center;color:#5b5b63;background:#fafafa}
 .uk tr.uk-site td.uk-name{text-align:left}
@@ -700,7 +693,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
                 </td>
               )}
               <td data-l="Art">
-                <span class={`badge ${ABS_CLASS[a.kind]}`}>{ABSENCE_LABEL[a.kind]}</span>
+                <span class={`badge kind ab-${a.kind}`}>{ABSENCE_LABEL[a.kind]}</span>
               </td>
               <td data-l="Zeitraum" style="white-space:nowrap">
                 {dateDe(a.start_date)}
@@ -732,8 +725,8 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
               </td>
               <td class="small">{a.note ?? ''}</td>
               {decide && (
-                <td>
-                  <div class="actions" style="margin:0;flex-wrap:wrap">
+                <td data-nokb={a.status === 'beantragt' ? '' : undefined}>
+                  <div class="actions" style="margin:0;flex-wrap:nowrap;justify-content:flex-end">
                     {a.status === 'beantragt' && (
                       <>
                         <form method="post" action={`/urlaub/${a.id}/status`}>
@@ -742,7 +735,9 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
                         </form>
                         <form method="post" action={`/urlaub/${a.id}/status`}>
                           <input type="hidden" name="status" value="abgelehnt" />
-                          <button class="btn sm danger">Ablehnen</button>
+                          <button class="btn sm sec" data-confirm={`Antrag von ${a.employee_name} ablehnen?`}>
+                            Ablehnen
+                          </button>
                         </form>
                       </>
                     )}
@@ -806,7 +801,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
       siteIds: c.get('sites') ?? null,
     });
     const tabs: Tab[] = [
-      { key: 'offen', label: 'Offene Anträge', href: '/urlaub', count: open.length },
+      { key: 'offen', label: 'Anträge', href: '/urlaub', count: open.length },
       { key: 'kalender', label: 'Kalender', href: '/urlaub/kalender' },
       {
         key: 'ueberschneidungen',
@@ -815,6 +810,17 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
         count: ov.length,
       },
       { key: 'alle', label: 'Alle', href: '/urlaub/alle' },
+      // Konten und Auswertungen an derselben Stelle (Audit 25.12.)
+      ...(
+        [
+          ['Urlaubskonten', '/auswertungen/urlaub'],
+          ['Krankheitstage', '/auswertungen/krankheit'],
+          ['Ausfallzeiten', '/auswertungen/ausfallzeiten'],
+          ['Schwerbehinderung', '/auswertungen/schwerbehinderung'],
+        ] as const
+      )
+        .filter(([, h]) => canAccess(c.get('user').role, h))
+        .map(([label, href]) => ({ key: href, label, href })),
     ];
     return page(
       c,
@@ -1946,7 +1952,13 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
             </div>
           </div>
           {pv && (
-            <div class={`card leave-exit${pv.rest < 0 ? ' neg' : ''}`}>
+            <details
+              class={`card leave-exit${pv.rest < 0 && pv.fixed ? ' neg' : ''}`}
+              open={pv.fixed || !!c.req.query('austritt')}
+            >
+              <summary>
+                <b>{pv.fixed ? 'Urlaub bis zum Austritt' : 'Was wäre bei einem Austritt? (Vorschau)'}</b>
+              </summary>
               <div
                 class="row"
                 style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"
@@ -2043,14 +2055,12 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
                   </table>
                 </details>
               )}
-            </div>
+            </details>
           )}
-          <div class="cols">
-            <AbsenceTable rows={list} showEmployee={false} />
-            <div id="erfassen">
-              <NewAbsenceBtn employeeId={e.id} back={`/personal/${e.id}/abwesenheiten`} />
-            </div>
+          <div class="actions" id="erfassen" style="margin:0 0 10px">
+            <NewAbsenceBtn employeeId={e.id} back={`/personal/${e.id}/abwesenheiten`} />
           </div>
+          <AbsenceTable rows={list} showEmployee={false} />
           {(canExtra || payouts.length > 0) && (
             <details class="card" id="abgeltung" open={payouts.length > 0 || !!pv?.fixed}>
               <summary>

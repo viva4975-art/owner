@@ -1,5 +1,10 @@
 import type { Sql } from '../db/client.js';
-import { employerCost, isManagingDirector, type PlanCostRates } from '../domain/hr/employer-cost.js';
+import {
+  employerCost,
+  isManagingDirector,
+  ratesFor,
+  type PlanCostRates,
+} from '../domain/hr/employer-cost.js';
 import { surchargeCents } from '../domain/time/surcharges.js';
 import { addDays } from '../domain/time/holidays.js';
 import { getAccountingSettings } from './datev.js';
@@ -198,7 +203,7 @@ async function computeLabor(sql: Sql, from: string, to: string, salaryOnly = fal
       let cost: bigint;
       if (rates) {
         const kind = e?.employment_type === 'minijob' ? 'minijob' : e?.employment_type ? 'sv' : null;
-        cost = gross + (gf ? 0n : employerCost(gross, kind, rates).costCents);
+        cost = gross + (gf ? 0n : employerCost(gross, kind, ratesFor(rates, month)).costCents);
       } else cost = (gross * BigInt(10000 + overheadOf(r.employee_id)) * 2n + 10000n) / 20000n;
       const bp = gross > 0n ? Number(((cost - gross) * 10000n) / gross) : 0;
       // Feiertagslohn (Budget: eigene Spalte „Feiertag“)

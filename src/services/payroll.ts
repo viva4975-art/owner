@@ -1,3 +1,4 @@
+import { memo } from './memo.js';
 import { halfDayMinutes } from '../domain/time/soll.js';
 import { isManagingDirector } from '../domain/hr/employer-cost.js';
 import type { Sql } from '../db/client.js';
@@ -184,23 +185,32 @@ export interface PayrollRow {
   siteMinutes: Record<string, number>;
 }
 
+const berlinParts = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Europe/Berlin',
+  hour12: false,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const berlinCache = new Map<string, number>();
+
 /** Ortszeit Berlin (JJJJ-MM-TT, HH:MM) → Zeitpunkt; Sommer-/Winterzeit über Intl ermittelt. */
 function berlinAt(date: string, hhmm: string): Date {
-  const guess = new Date(`${date}T${hhmm}:00Z`);
+  const key = `${date}T${hhmm}`;
+  const hit = berlinCache.get(key);
+  if (hit !== undefined) return new Date(hit);
+  const guess = new Date(`${key}:00Z`);
   const off = (d: Date) => {
-    const p = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Europe/Berlin',
-      hour12: false,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).formatToParts(d);
+    const p = berlinParts.formatToParts(d);
     const g = (t: string) => Number(p.find((x) => x.type === t)!.value);
     return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour') % 24, g('minute')) - d.getTime();
   };
-  return new Date(guess.getTime() - off(new Date(guess.getTime() - off(guess))));
+  const at = guess.getTime() - off(new Date(guess.getTime() - off(guess)));
+  if (berlinCache.size > 20_000) berlinCache.clear();
+  berlinCache.set(key, at);
+  return new Date(at);
 }
 
 const zero = (): Record<HourType, number> =>
@@ -249,7 +259,15 @@ export function unpaidDeduction(
  * im laufenden Monat automatisch gestern, Ahmed 27.10.): erfasste Zeiten bis einschließlich Stichtag, danach die geplanten Einsätze bis Monatsende (ohne Abwesenheit,
  * Ausfall, Feiertag). Abwesenheiten zählen für den ganzen Monat. Mehrarbeit nur aus erfassten Zeiten.
  */
-export async function payrollMonth(
+export const payrollMonth = (
+  sql: Sql,
+  month: string,
+  employeeId?: string,
+  opts: { cutoff?: string | null; fillPlan?: boolean } = {},
+): Promise<PayrollRow[]> =>
+  memo('payrollMonth', [month, employeeId, opts], () => payrollMonthNow(sql, month, employeeId, opts));
+
+async function payrollMonthNow(
   sql: Sql,
   month: string,
   employeeId?: string,

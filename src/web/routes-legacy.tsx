@@ -23,7 +23,6 @@ export function registerLegacyRoutes(ctx: Ctx) {
       <div class="portal">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Transfer</div>
             <h1>Import aus der alten App</h1>
             <div class="sub">
               Backup-ZIP hochladen, prüfen, Bereiche übernehmen – doppelt übernehmen legt nichts doppelt an.

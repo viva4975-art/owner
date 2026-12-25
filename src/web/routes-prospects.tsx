@@ -176,7 +176,6 @@ export function registerProspectRoutes({ app, deps, page, back }: Ctx) {
     const shown = list.slice((pg - 1) * PAGE, pg * PAGE);
     const won = n('gewonnen');
     const lost = n('verloren');
-    const nope = n('kein_interesse');
     const active = n('erstkontakt') + n('interesse_stark') + n('interesse_leicht');
     const conv = won + lost ? Math.round((won / (won + lost)) * 100) : 0;
     const link = (o: { filter?: string; seite?: number }) => {
@@ -188,24 +187,6 @@ export function registerProspectRoutes({ app, deps, page, back }: Ctx) {
       const s = p.toString();
       return `/akquise${s ? `?${s}` : ''}`;
     };
-    const tile = (key: string, num: number, lbl: string, tone = '') => (
-      <a
-        class={`stat-card${tone ? ` tone-${tone}` : ''}${f === key ? ' on' : ''}`}
-        href={link({ filter: f === key ? '' : key })}
-      >
-        <div class="stat-num">{num}</div>
-        <div class="stat-lbl">{lbl}</div>
-      </a>
-    );
-    const stage = (s: ProspectStatus, last = false) => (
-      <div class="ak-stage-w">
-        <a class={`ak-stage ${PROSPECT_STATUS[s].tone}`} href={link({ filter: s })}>
-          <b>{n(s)}</b>
-          <span>{PROSPECT_STATUS[s].label}</span>
-        </a>
-        {!last && <span class="ak-arrow">↓</span>}
-      </div>
-    );
     return page(
       c,
       'Akquise',
@@ -213,7 +194,6 @@ export function registerProspectRoutes({ app, deps, page, back }: Ctx) {
       <div class="portal">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Vertrieb</div>
             <h1>Akquise</h1>
             <div class="sub">
               {all.length} Einträge in der Pipeline · {overdue + todayN} fällig heute oder überfällig
@@ -230,12 +210,6 @@ export function registerProspectRoutes({ app, deps, page, back }: Ctx) {
               + Neue Akquise
             </a>
           </div>
-        </div>
-        <div class="stat-grid">
-          {tile('', all.length, 'In Pipeline')}
-          {tile('due', overdue + todayN, 'Heute / überfällig', 'err')}
-          {tile('ohne', noAct, 'Ohne Aktivität', 'warn')}
-          {tile('gewonnen', won, 'Gewonnen', 'ok')}
         </div>
         <form class="toolbar" method="get" action="/akquise">
           {f && <input type="hidden" name="filter" value={f} />}
@@ -285,7 +259,7 @@ export function registerProspectRoutes({ app, deps, page, back }: Ctx) {
         )}
         <div class="ak-funnel">
           <div class="ak-funnel-h">
-            <span>Pipeline · Funnel</span>
+            <span>Pipeline</span>
             <span>
               Aktive Leads: <b>{active}</b> ·{' '}
               <span class="kb-pos">
@@ -294,22 +268,6 @@ export function registerProspectRoutes({ app, deps, page, back }: Ctx) {
               · Conversion: <b>{conv}%</b> <span class="mut">(gewonnen/entschieden)</span>
             </span>
           </div>
-          <div class="ak-stages">
-            {stage('erstkontakt')}
-            {stage('interesse_leicht')}
-            {stage('interesse_stark')}
-            {stage('gewonnen', true)}
-          </div>
-          {lost + nope > 0 && (
-            <div class="ak-funnel-f">
-              <span class="kb-neg">
-                Verloren: <b>{lost}</b>
-              </span>
-              <span>
-                Kein Interesse: <b>{nope}</b>
-              </span>
-            </div>
-          )}
         </div>
         <div class="pills" style="margin:14px 0">
           <a class={`pill${!f ? ' on' : ''}`} href={link({})}>

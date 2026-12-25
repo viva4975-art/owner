@@ -86,7 +86,7 @@ export function registerPayslipRoutes(ctx: Ctx) {
       'Lohnabrechnungen',
       'transfer',
       <>
-        <PageHead title="Lohnabrechnungen einlesen" crumbs={[['Transfer', '/transfer/kontoumsaetze']]} />
+        <PageHead title="Lohnabrechnungen einlesen" crumbs={[['Lohn & DATEV', '/datev']]} />
         <form method="post" action="/personal/lohnabrechnungen" enctype="multipart/form-data" class="card">
           <input type="hidden" name="id" value={randomUUID()} />
           <div class="grid">

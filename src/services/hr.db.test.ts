@@ -150,7 +150,7 @@ describe.skipIf(!available)('Personal wie Fortytools', () => {
     expect(r.ist).toBe(0);
   });
 
-  it('Resturlaub: Übertrag aus dem Vorjahr, Verbrauch im 1. Quartal, Rest verfällt nach dem 31.03.', async () => {
+  it('Resturlaub verfällt zum 31.12.: kein Übertrag ins Folgejahr', async () => {
     await requestAbsence(sql, {
       id: randomUUID(),
       employeeId: amar,
@@ -162,7 +162,6 @@ describe.skipIf(!available)('Personal wie Fortytools', () => {
       actor: 't',
       approved: true,
     });
-    const taken2025 = workingDays('2025-08-04', '2025-08-29'); // 20
     await requestAbsence(sql, {
       id: randomUUID(),
       employeeId: amar,
@@ -175,10 +174,9 @@ describe.skipIf(!available)('Personal wie Fortytools', () => {
       approved: true,
     });
     const b = await leaveBalance(sql, amar, 2026);
-    expect(b.carried).toBe(30 - taken2025);
-    expect(b.carriedExpired).toBe(30 - taken2025 - 3); // Heute liegt nach dem 31.03.2026
-    expect(b.rest).toBe(30 + b.carried - b.carriedExpired - 3);
-    // ohne Übertrag-Einstellung kein Übertrag
+    expect(b.carried).toBe(0);
+    expect(b.carriedExpired).toBe(0);
+    expect(b.rest).toBe(30 - 3);
     expect((await leaveBalance(sql, lena, 2026)).carried).toBe(0);
   });
 });

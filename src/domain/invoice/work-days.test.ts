@@ -17,7 +17,7 @@ const base = {
 describe('Leistung nach Arbeitstagen', () => {
   it('zählt Wochentage ohne Feiertage (Bayern)', () => {
     // Oktober 2026: 22 Werktage Mo–Fr, davon 03.10. Samstag → kein Abzug
-    expect(countWorkDays('2026-10-01', '2026-10-31', [1, 2, 3, 4, 5])).toEqual({ days: 22, holidays: 0 });
+    expect(countWorkDays('2026-10-01', '2026-10-31', [1, 2, 3, 4, 5])).toEqual({ days: 22, holidays: 0, closed: 0 });
     // Dezember 2026: 23 Mo–Fr, 25.12. (Fr) Feiertag
     expect(countWorkDays('2026-12-01', '2026-12-31', [1, 2, 3, 4, 5]).holidays).toBe(1);
   });

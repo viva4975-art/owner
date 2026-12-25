@@ -89,7 +89,7 @@ export function registerImportRoutes({ app, deps, page, back }: Ctx) {
         <PageHead
           title="Urlaubskonten / Krankheitstage übernehmen"
           crumbs={[
-            ['Transfer', '/transfer/kontoumsaetze'],
+            ['Einstellungen', '/einstellungen'],
             ['Import aus Fortytools', '/transfer/import'],
           ]}
         />
@@ -506,7 +506,7 @@ export function registerImportRoutes({ app, deps, page, back }: Ctx) {
       'Import aus Fortytools',
       'transfer',
       <>
-        <PageHead title="Import aus Fortytools" crumbs={[['Transfer', '/transfer/kontoumsaetze']]}>
+        <PageHead title="Import aus Fortytools" crumbs={[['Einstellungen', '/einstellungen']]}>
           <a class="btn sec" href="/transfer/import/dubletten">
             Doppelte Kunden/Objekte prüfen
           </a>
@@ -743,7 +743,7 @@ export function registerImportRoutes({ app, deps, page, back }: Ctx) {
           title={`Import prüfen: ${IMPORT_KIND[kind]}`}
           no={name}
           crumbs={[
-            ['Transfer', '/transfer/kontoumsaetze'],
+            ['Einstellungen', '/einstellungen'],
             ['Import aus Fortytools', '/transfer/import'],
           ]}
         />
@@ -881,7 +881,7 @@ export function registerImportRoutes({ app, deps, page, back }: Ctx) {
         <PageHead
           title="Gesamtimport prüfen"
           crumbs={[
-            ['Transfer', '/transfer/kontoumsaetze'],
+            ['Einstellungen', '/einstellungen'],
             ['Import aus Fortytools', '/transfer/import'],
           ]}
         />
@@ -1072,7 +1072,7 @@ export function registerImportRoutes({ app, deps, page, back }: Ctx) {
         <PageHead
           title="Artikel und Zeiten aus Fortytools prüfen"
           crumbs={[
-            ['Transfer', '/transfer/kontoumsaetze'],
+            ['Einstellungen', '/einstellungen'],
             ['Import aus Fortytools', '/transfer/import'],
           ]}
         />

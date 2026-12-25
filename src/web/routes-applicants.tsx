@@ -139,7 +139,6 @@ export function registerApplicantRoutes({ app, deps, page, back }: Ctx) {
       <div class="portal">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Personalmanagement</div>
             <h1>Offene Stellen</h1>
             <div class="sub">
               {open.length} aktiv{closed.length ? ` · ${closed.length} geschlossen` : ''}
@@ -755,7 +754,6 @@ function bsync(){bd.hidden=ba.value!=='datum';bd.required=ba.value==='datum';}ba
       <div class="portal">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Personalmanagement</div>
             <h1>Bewerber</h1>
             <div class="sub">{all.length} Bewerber im Pool</div>
           </div>
@@ -1352,7 +1350,6 @@ function bsync(){bd.hidden=ba.value!=='datum';bd.required=ba.value==='datum';}ba
       <div class="portal">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Personalmanagement</div>
             <h1>Manuelles Matching</h1>
           </div>
         </div>

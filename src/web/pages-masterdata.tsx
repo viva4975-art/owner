@@ -1060,7 +1060,29 @@ export const SiteShell: FC<{
           context: { objekt: s.id, kunde: s.customer_id },
         }}
       />
-      <div class="entity-layout">
+      {/* Handy: Adresse und Objektleitung in einer Zeile, Infokarten unter dem Inhalt (Audit 25.12.) */}
+      <div class="only-m site-line">
+        {(s.street || s.city) && (
+          <a
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([s.street, s.postal_code, s.city].filter(Boolean).join(' '))}`}
+            target="_blank"
+            rel="noopener"
+          >
+            {[s.street, s.city].filter(Boolean).join(', ')}
+          </a>
+        )}
+        {info.manager && (
+          <span>
+            {info.manager.phone ? (
+              <a href={`tel:${info.manager.phone.replace(/\s/g, '')}`}>{info.manager.name}</a>
+            ) : (
+              info.manager.name
+            )}
+          </span>
+        )}
+        {!s.active && <span class="tag err">inaktiv</span>}
+      </div>
+      <div class="entity-layout site-lay">
         <aside class="info-col">
           <section class="panel side-card sc">
             <div class="sc-head">

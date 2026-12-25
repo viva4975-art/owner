@@ -118,7 +118,7 @@ const SECTIONS: { id: string; title: string; items: [string, string, string][] }
     items: [
       [
         'DATEV-Konten & Nachkalkulation',
-        '/datev',
+        '/datev#einstellungen',
         'Berater-/Mandantennummer, Kontenrahmen, Erlös- und Aufwandskonten, Lohnzuschläge je Beschäftigungsart, Ziel-Deckungsbeitrag.',
       ],
       [
@@ -161,38 +161,25 @@ const SECTIONS: { id: string; title: string; items: [string, string, string][] }
   },
   {
     id: 'dokumente',
-    title: 'Dokumenteneinstellungen',
+    title: 'Vorlagen',
     items: [
       [
-        'Briefvorlagen für Kunden',
-        '/kunden/vorlagen',
-        'Vorlagen für Serienbriefe und Schriftverkehr an Kunden.',
+        'Vorlagen',
+        '/vorlagen',
+        'Word-Vorlagen, Kunden- und Mitarbeiterbriefe, Unterweisungen, Objektordner und Aushänge – ausfüllen, ändern, hochladen.',
       ],
+    ],
+  },
+  {
+    id: 'import',
+    title: 'Datenübernahme',
+    items: [
       [
-        'Dokumentvorlagen Mitarbeiter',
-        '/personal/vorlagen',
-        'Bescheinigungen, Unterweisungen und Serienbriefe mit Platzhaltern.',
+        'Import aus Fortytools',
+        '/transfer/import',
+        'Kunden, Objekte, Leistungen, Mitarbeitende, Rechnungen, Zeiten; Abgleich und doppelte Einträge.',
       ],
-      [
-        'Unterweisungen (Textvorlagen)',
-        '/einstellungen/unterweisungen',
-        'Unterweisungen zum Auswählen (Arbeitsschutz, Gefahrstoffe, Hautschutz, Leitern …) – Text ändern, eigene anlegen; in der App direkt lesen und unterschreiben.',
-      ],
-      [
-        'Word-Vorlagen',
-        '/einstellungen/word-vorlagen',
-        'Arbeitsverträge, Nutzungsüberlassungen, Protokolle als Word-Datei mit Platzhaltern (wie Fortytools) – ZIP hochladen, beim Mitarbeiter/Kunden/Objekt ausfüllen.',
-      ],
-      [
-        'Objektordner-Vorlagen',
-        '/einstellungen/objektordner',
-        'Paket „Objektordner-Komplettpaket“ (ZIP) – wird je Objekt automatisch mit den Objektdaten ausgefüllt.',
-      ],
-      [
-        'Aushänge für den Putzraum',
-        '/einstellungen/objektordner/aushaenge',
-        'Notfall, Farbsystem, Hautschutz, Reinigungswagen, Wäsche, Putzraum … – Texte ändern, Schritte löschen oder hinzufügen, eigene Aushänge.',
-      ],
+      ['Import aus der alten App', '/transfer/altdaten', 'Backup der alten App einspielen.'],
     ],
   },
   {

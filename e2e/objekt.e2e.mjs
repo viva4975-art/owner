@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { back, forward } from './hilfe.mjs';
 
 const B = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3000';
 if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(B)) throw new Error('E2E nur gegen lokale Instanz');
@@ -186,9 +187,9 @@ await p.waitForLoadState();
 check('gleicher Name abgelehnt', (await flash(p)).includes('gibt es'), await flash(p));
 
 console.log('6. Zurück/Vor');
-await p.goBack();
-await p.goBack();
-await p.goForward();
+await back(p);
+await back(p);
+await forward(p);
 check('Zurück/Vor ohne Fehler', !(await body(p)).includes('Fehler 500'));
 
 console.log(`\n${ok} bestanden, ${fail} fehlgeschlagen`);

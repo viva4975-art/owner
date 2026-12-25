@@ -4,6 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright-core';
+import { back } from './hilfe.mjs';
 
 const B = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3000';
 if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(B)) throw new Error('E2E nur gegen lokale Instanz');
@@ -183,8 +184,8 @@ check(
 );
 
 console.log('5. Zurück/Vor');
-await p.goBack();
-await p.goBack();
+await back(p);
+await back(p);
 check('Zurück ohne Fehler', !(await p.locator('body').innerText()).includes('Fehler 500'));
 
 console.log(`\n${ok} bestanden, ${fail} fehlgeschlagen`);

@@ -220,7 +220,6 @@ export function registerGlassRoutes({ app, deps, page, back }: Ctx) {
       <>
         <div class="page-head">
           <div>
-            <div class="eyebrow">Vor Ort</div>
             <h1>Glasreinigung</h1>
             <div class="sub">Termine je Objekt – Planung, Durchführung und Nachweis.</div>
           </div>
@@ -1377,7 +1376,6 @@ ${grid}<div class="lg">Rosa = Sonn-/Feiertag · Grau = Samstag · blauer Rand = 
       <div class="portal">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Vor Ort</div>
             <h1>Glasreinigung – Kunden</h1>
             <div class="sub">
               Ansprechpartner je Kunde für die Glasreinigung. Neue Kunden unter Kunden &amp; Aufträge anlegen.

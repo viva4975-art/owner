@@ -7031,3 +7031,37 @@ Testadresse.
   Export PDF/Excel. **Ahmed: Schwerbehinderte eintragen, Beträge für 2025/2026 laut Bekanntmachung bzw. IW-Elan prüfen;
   Anzeige und Abgabe bis 31.03. des Folgejahres.** Kleinbetriebsregeln (< 60) nicht gerechnet. Tests `sb-quota.test.ts`,
   `sb-quota.db.test.ts`.
+- 2026-12-25: **Audit „wie ein Bediener“ – 23 Punkte umgesetzt** (Ahmed: „Mach alles“, „bei Glasreinigung haben wir schon
+  Termine gemacht“ → an der Glasreinigung nichts gelöscht oder verschoben):
+  - **Feiertage** gelten in Zeiterfassung, Planung, Eingang und Monatszahlen als frei (keine „fehlende Zeit“), außer der
+    Einsatz hat „auch an Sonn- und Feiertagen“. **SB-Rechner:** Beträge 2025 (155/275/405/815 €) und Kleinbetriebsregeln
+    unter 60 Arbeitsplätzen.
+  - **Vergessene Rechnungen** (`src/services/billing-gaps.ts`): regelmäßige Leistungen mit abgelaufenem Monat ohne Rechnung
+    (ab 10/2026) stehen unter Entwürfe und im Eingang; „Entwurf erstellen“ oder „wird nicht berechnet“ mit Grund
+    (`app.billing_waivers`). Glastermine: Hinweis, wenn ein erledigter Termin noch nicht abgerechnet ist.
+  - **Standort je Objekt** automatisch aus der Adresse (OpenStreetMap/Nominatim, 1 Anfrage/s, stündlich, Umkreis mind.
+    400 m; von Hand gesetzte Standorte bleiben) – damit greift die Prüfung „am Objekt“ beim Stempeln überall.
+    **Datenschutz:** nur Objektadressen gehen an OpenStreetMap, keine Personen.
+  - **Glasreinigung/Tiefgarage nutzen die Stammdaten:** Glasreinigung → „Mit Stammdaten verbinden“
+    (`/glasreinigung/abgleich`) schlägt je Glas-Objekt/-Kunde den Stammdatensatz vor; Termine, Bestätigungen, Teilbereiche
+    und Turnus bleiben unverändert. Neue Objekte zuerst aus den Stammdaten wählen.
+  - **Eingang = eine Stelle für alles Offene** (Anträge, Fristen, Hinweise, vergessene Rechnungen); `/erinnerungen` leitet
+    um, Startseite zeigt nur die wichtigsten fünf.
+  - **Eine Tabelle statt mehrerer:** Stundenliste enthält Vertragssoll, „n fehlen“ und Kontostand (Plan/Ist je Monat und
+    Stundenkontrolle leiten um); Mahnungen eine Liste (`/mahnungen`, Stapelverarbeitung integriert); Vorlagen (Word, Briefe,
+    Unterweisungen …) als Reiter unter Verwaltung → Vorlagen; Urlaub & Krankheit eine Seite mit Reitern (Anträge … Ausfallzeiten).
+  - **Bedienung:** Zeiten & Freigabe öffnet „Heute“ (Fehlendes zuerst, „Wie geplant“ direkt), Seitentitel/Zurück = Name im
+    Menü, Knöpfe im Kopf immer rechts, Abwesenheitsarten überall gleiche Farbe, Planung je Objektleitung/Einsatzgruppe
+    zuklappbar (lädt erst beim Öffnen), Kalkulation eine Zeile je Objekt, Objekt am Handy mit Adresse oben, Reiter am Handy
+    wischbar statt mehrzeilig, Austritts-Vorschau und DATEV-Einstellungen eingeklappt, Akquise-Zahlen nur noch einmal (Pillen).
+    Menü: „Qualität“ oben, Importe unter Einstellungen → Datenübernahme.
+  - **Tempo:** Gestaltung/Skripte als eigene Dateien mit Prüfsumme in der Adresse (`src/web/assets.ts`, 1 Jahr
+    zwischengespeichert; Seite ~40 KB statt ~400 KB). `plannedShifts`, Zuschläge und Urlaubskonten ohne Suche je
+    Zeile/Abfrage je Monat (Ergebnisse vorher/nachher identisch verglichen): Plan-Kalkulation Jahr 13 → 1,7 s,
+    Nachkalkulation 3 Monate 7 → 0,8 s, Stundenliste ~5 → 1,2 s. Lohn je Monat 60 s zwischengespeichert, jede Änderung
+    macht ihn ungültig (`src/services/memo.ts`).
+  - **Minijob-Grenze 633 € ab 01.01.2027** (Mindestlohn 14,60 €; DRV/Minijob-Zentrale): Plan-/Nachkalkulation und
+    Vertragsänderung rechnen ab diesem Datum automatisch damit (`minijobLimit` in `employer-cost.ts`), bis 2026 603 €.
+  - Behoben nebenbei: Kosten-Vorschlag für Kontoumsätze nahm bei aufgeteilten Umsätzen zufällig eine Zeile → jetzt die größte.
+  - **Browser-Tests** laufen wieder: Eingabefenster ist in automatischen Tests aus (`localStorage vd_dlg=on` schaltet es ein),
+    Zurück/Vor über `e2e/hilfe.mjs`, veraltete Erwartungen angepasst.

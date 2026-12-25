@@ -250,7 +250,8 @@ async function inspect(p, k, view) {
     add(k, 'handy: Seite breiter als Handy', `${r.vw}px (Handy zoomt heraus)`);
   if (view === 'pc' && r.overflow > 2)
     add(k, 'pc: Querscrollen', `${r.overflow}px ${(r.wide ?? []).join(' | ')}`);
-  for (const c of r.clipped.slice(0, 5)) add(k, `${view}: abgeschnitten`, c);
+  // .vh = absichtlich nur für Vorleseprogramme sichtbar
+  for (const c of r.clipped.filter((x) => !/\.vh\b/.test(x)).slice(0, 5)) add(k, `${view}: abgeschnitten`, c);
   for (const i of r.brokenImg) add(k, `${view}: Bild fehlt`, i);
   for (const x of r.blobs.slice(0, 3)) add(k, `${view}: Pille zu hoch`, x);
   for (const x of r.contrast.slice(0, 3)) add(k, `${view}: Kontrast`, x);

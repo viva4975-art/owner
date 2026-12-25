@@ -58,6 +58,8 @@ describe.skipIf(!available)('Nachunternehmer', () => {
     await sql?.end();
   });
 
+  /** Datum heute + n Tage (die Ampel rechnet ab heute). */
+  const plus = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
   const doc = (type: string, validUntil: string | null, source: 'buero' | 'portal' = 'buero', data = pdf) =>
     uploadDocument(deps, {
       id: randomUUID(),
@@ -86,18 +88,18 @@ describe.skipIf(!available)('Nachunternehmer', () => {
     const s0 = (await getSubcontractor(sql, nu))!;
     expect(s0.overall).toBe('kritisch');
     for (const r of s0.rows.filter((x) => x.required))
-      await doc(r.type.id, r.type.valid_months ? '2027-06-30' : null);
+      await doc(r.type.id, r.type.valid_months ? plus(400) : null);
     expect((await getSubcontractor(sql, nu))!.overall).toBe('ok');
     expect(await criticalSupplierIds(sql)).not.toContain(nu);
 
     // läuft in < 60 Tagen ab → Warnung; abgelaufen → kritisch
-    await doc('haftpflicht', '2026-11-15');
+    await doc('haftpflicht', plus(30));
     const s1 = (await getSubcontractor(sql, nu))!;
     expect(s1.overall).toBe('warnung');
     expect(s1.rows.find((r) => r.type.id === 'haftpflicht')!.state).toBe('laeuft_ab');
     await doc('haftpflicht', '2026-09-30');
     expect((await getSubcontractor(sql, nu))!.overall).toBe('kritisch');
-    await doc('haftpflicht', '2027-09-30');
+    await doc('haftpflicht', plus(500));
     // Versionen bleiben erhalten, Nachweise nie löschen
     expect(
       (await sql`select count(*)::int as n from app.supplier_documents where doc_type = 'haftpflicht'`)[0]!.n,
@@ -108,7 +110,7 @@ describe.skipIf(!available)('Nachunternehmer', () => {
     // alte Felder werden abgeleitet
     const [s] =
       await sql`select exemption_valid_until, clearance_valid_until from app.suppliers where id = ${nu}`;
-    expect(s).toEqual({ exemption_valid_until: '2027-06-30', clearance_valid_until: '2027-06-30' });
+    expect(s).toEqual({ exemption_valid_until: plus(400), clearance_valid_until: plus(400) });
   });
 
   it('Büro-Upload ohne Datum und falscher Dateityp werden abgelehnt', async () => {
@@ -127,7 +129,7 @@ describe.skipIf(!available)('Nachunternehmer', () => {
     await doc('ub_kk_sv', '2027-12-31', 'portal');
     const s = (await getSubcontractor(sql, nu))!;
     const row = s.rows.find((r) => r.type.id === 'ub_kk_sv')!;
-    expect(row.current!.valid_until).toBe('2027-06-30');
+    expect(row.current!.valid_until).toBe(plus(400));
     expect(row.pending).not.toBeNull();
     await expect(
       reviewDocument(sql, row.pending!.id, { accept: false, validUntil: null, reason: null }, 't'),
@@ -284,7 +286,7 @@ describe.skipIf(!available)('Nachunternehmer', () => {
         docType: r.type.id,
         fileName: `${r.type.id}.pdf`,
         data: pdf,
-        validUntil: r.type.valid_months ? '2027-06-30' : null,
+        validUntil: r.type.valid_months ? plus(400) : null,
         source: 'buero',
         actor: 't',
       });

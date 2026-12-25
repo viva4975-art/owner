@@ -76,7 +76,7 @@ await o.click('button:has-text("Passwort speichern")');
 await o.waitForLoadState();
 check(
   'danach Übersicht der Objektleitung',
-  new URL(o.url()).pathname === '/' && (await o.content()).includes('Ablaufende Aufenthaltstitel'),
+  new URL(o.url()).pathname === '/' && (await o.content()).includes('Eingang'),
   o.url(),
 );
 const menu = await o.locator('nav.menu, nav.nmenu').innerText();
@@ -170,7 +170,7 @@ check('Preise des Objekts gesperrt', leist.status() === 403);
 const other = await o.goto(B + `/objekte/${OFFICE_SITE}/einsaetze`);
 check('fremdes Objekt gesperrt', other.status() === 403);
 await o.goto(B + '/objekte');
-const sites = await o.locator('.list.sites .row').allInnerTexts();
+const sites = await o.locator('.pk-row').allInnerTexts();
 check(
   'Objektliste nur eigenes Objekt',
   sites.length === 1 && sites[0].includes('Grundschule'),

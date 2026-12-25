@@ -29,6 +29,7 @@ export const AbsentCard: FC<{ absent: AbsentNow[]; today: string; href?: string 
       <div class="dl-main">
         {href ? <a href={`/personal/${a.employee_id}/abwesenheiten`}>{a.name}</a> : a.name}
         <div class="dl-sub">
+          <span class={`absdot ${a.kind}`} />
           {ABSENCE_LABEL[a.kind]}
           {a.half_day ? ' (halber Tag)' : ''} ·{' '}
           {a.start_date > today

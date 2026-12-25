@@ -2,10 +2,8 @@ import type { Context } from 'hono';
 import type { Child } from 'hono/jsx';
 import { monthLabelDe, todayBerlin } from '../domain/invoice/calc.js';
 import { ABSENCE_LABEL } from '../services/absences.js';
-import { planningGroups } from '../services/employees.js';
 import {
   hourlyRates,
-  hoursControl,
   groupLeaveByManager,
   leaveAccounts,
   nextMonth,
@@ -76,12 +74,6 @@ export const REPORTS: (Tab & { text: string })[] = [
     label: 'Ø Stundensätze',
     href: '/auswertungen/stundensaetze',
     text: 'Erlös je Ist-/Plan-Stunde und Ø Lohn je Objekt',
-  },
-  {
-    key: 'stunden',
-    label: 'Stundenkontrolle',
-    href: '/auswertungen/stunden',
-    text: 'Vertragssoll / Plan / Ist aller Mitarbeitenden',
   },
   {
     key: 'urlaub',
@@ -1004,132 +996,15 @@ export function registerReportRoutes({ app, deps, page, back }: Ctx) {
   });
 
   // ------------------------------------------------------------------ Stundenkontrolle
-  app.get('/auswertungen/stunden', async (c) => {
-    const month = isMonth(c.req.query('monat')) ? c.req.query('monat')! : todayBerlin().slice(0, 7);
-    const group = c.req.query('gruppe') || null;
-    const [rows, groups] = await Promise.all([hoursControl(sql, month, group), planningGroups(sql)]);
-    return shell(
-      c,
-      'stunden',
-      `Stundenkontrolle ${monthLabelDe(month)}`,
-      <>
-        <form method="get" class="actions" style="margin-top:0">
-          <a class="btn sm sec" href={`/auswertungen/stunden?monat=${nextMonth(month, -1)}`}>
-            ←
-          </a>
-          <input
-            type="month"
-            name="monat"
-            value={month}
-            style="max-width:180px"
-            onchange="this.form.submit()"
-          />
-          <a class="btn sm sec" href={`/auswertungen/stunden?monat=${nextMonth(month, 1)}`}>
-            →
-          </a>
-          <select name="gruppe" onchange="this.form.submit()" style="max-width:220px">
-            <option value="">Alle Einsatzgruppen</option>
-            {groups.map((g) => (
-              <option value={g} selected={g === group}>
-                {g}
-              </option>
-            ))}
-          </select>
-          <a
-            class="btn sm sec"
-            href={`/auswertungen/stunden.csv?monat=${month}${group ? `&gruppe=${encodeURIComponent(group)}` : ''}`}
-          >
-            CSV
-          </a>
-        </form>
-        <div class="card">
-          <div class="tbl">
-            <table>
-              <thead>
-                <tr>
-                  <th>Mitarbeiter</th>
-                  <th class="r">Wochenstd.</th>
-                  <th class="r">Vertragssoll</th>
-                  <th class="r">Plan</th>
-                  <th class="r">Ist</th>
-                  <th class="r">Ist − Vertragssoll</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const diff = r.soll == null ? null : r.ist - r.soll;
-                  return (
-                    <tr>
-                      <td>
-                        <a href={`/personal/${r.id}/kalender?monat=${month}`}>{r.name}</a>{' '}
-                        <span class="small mut">{r.personnel_no}</span>
-                      </td>
-                      <td class="r">
-                        {r.weekly_hours ? Number(r.weekly_hours).toLocaleString('de-DE') : '–'}
-                      </td>
-                      <td class="r">{r.soll == null ? '–' : hm(r.soll)}</td>
-                      <td
-                        class="r"
-                        style={r.soll != null && Math.abs(r.plan - r.soll) > 60 ? 'background:#fff4c2' : ''}
-                      >
-                        {hm(r.plan)}
-                      </td>
-                      <td class="r">{hm(r.ist)}</td>
-                      <td
-                        class="r"
-                        style={
-                          diff != null && diff < -60
-                            ? 'color:var(--err)'
-                            : diff != null && diff > 60
-                              ? 'color:var(--ok)'
-                              : ''
-                        }
-                      >
-                        {diff == null ? '–' : `${diff > 0 ? '+' : ''}${hm(diff)}`}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <p class="small mut" style="margin-bottom:0">
-            Soll = Wochenstunden × 4,33 je Monat (anteilig); Plan = Einsätze ohne Feiertage/Abwesenheit, mit
-            Vertretungen; Ist = erfasste Zeiten netto. Gelb: Plan weicht über 1 Std. vom Soll ab.
-          </p>
-        </div>
-      </>,
-    );
+  // Stundenkontrolle steht in der Stundenliste (eine Tabelle, gleiche Zahlen – Audit 25.12.)
+  app.get('/auswertungen/stunden', (c) => {
+    const m = c.req.query('monat');
+    return c.redirect(`/zeiterfassung/stundenzettel${isMonth(m) ? `?monat=${m}` : ''}`);
   });
 
-  app.get('/auswertungen/stunden.csv', async (c) => {
-    const month = isMonth(c.req.query('monat')) ? c.req.query('monat')! : todayBerlin().slice(0, 7);
-    const rows = await hoursControl(sql, month, c.req.query('gruppe') || null);
-    const h = (m: number | null) => (m == null ? '' : (m / 60).toFixed(2).replace('.', ','));
-    return csvResponse(
-      c,
-      `stundenkontrolle-${month}.csv`,
-      toCsv(
-        [
-          'Personalnummer',
-          'Name',
-          'Wochenstunden',
-          'Vertragssoll (Std.)',
-          'Plan (Std.)',
-          'Ist (Std.)',
-          'Ist − Soll (Std.)',
-        ],
-        rows.map((r) => [
-          r.personnel_no,
-          r.name,
-          r.weekly_hours?.replace('.', ',') ?? '',
-          h(r.soll),
-          h(r.plan),
-          h(r.ist),
-          h(r.soll == null ? null : r.ist - r.soll),
-        ]),
-      ),
-    );
+  app.get('/auswertungen/stunden.csv', (c) => {
+    const m = c.req.query('monat');
+    return c.redirect(`/zeiterfassung/stundenzettel.csv${isMonth(m) ? `?monat=${m}` : ''}`);
   });
 
   // ------------------------------------------------------------------ Urlaubskonten
@@ -1251,7 +1126,7 @@ export function registerReportRoutes({ app, deps, page, back }: Ctx) {
           <label class="small" for="urlaub-ol" style="margin:0">
             Objektleitung
           </label>
-          <select name="ol" id="urlaub-ol" data-autosubmit>
+          <select name="ol" id="urlaub-ol" data-autosubmit style="width:auto;max-width:280px">
             <option value="">alle Objektleitungen</option>
             {allGroups.map((g) => (
               <option value={g.manager.id || 'ohne'} selected={ol === (g.manager.id || 'ohne')}>

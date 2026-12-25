@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 // Entwürfe je Kunde auswählen → Entwürfe erstellen → Rechnungsdatum setzen → mehrere ausstellen. Nur lokal.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { back, forward } from './hilfe.mjs';
 
 const B = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3000';
 if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(B)) throw new Error('E2E nur gegen lokale Instanz');
@@ -53,13 +54,13 @@ await p.waitForLoadState();
 check('vorgemerkt', (await flash(p)).includes('verrichtet'), await flash(p));
 const vorgemerkt = p.locator('h4:has-text("Vorgemerkt")');
 check('Liste „Vorgemerkt“ am Objekt', (await vorgemerkt.count()) === 1);
-await p.goBack();
-await p.goForward();
+await back(p);
+await forward(p);
 check('Zurück/Vor ohne doppelte Buchung', !(await body(p)).includes('Fehler 500'));
 
 console.log('2. Entwürfe aus Vorgemerktem');
 await p.goto(`${B}/rechnungen/entwuerfe`);
-const box = p.locator('section:has(h3:has-text("Aus Einzelleistungen erstellen"))');
+const box = p.locator('section:has(h3:has-text("Entwürfe erzeugen"))');
 check('Vorgemerkte Leistungen sichtbar', (await box.locator('input[name=exec]').count()) >= 2);
 // Kunde komplett auswählen – im Monat von heute (die Liste ist je Leistungsmonat aufgeklappt)
 const MONATE = [
@@ -87,7 +88,7 @@ check('Einzelleistungen je Objekt mit Betrag', /Grundschule[\s\S]*€/.test((awa
 await cust.locator('input[data-group]').check();
 const n = Number(await box.locator('[data-count]').first().innerText());
 check('Kunde auswählen markiert seine Zeilen', n >= 2, String(n));
-await box.locator('button:has-text("Entwürfe erstellen")').click();
+await box.locator('button[data-needs-selection]:has-text("Entwürfe erstellen")').click();
 await p.waitForLoadState();
 check('Entwurf erstellt', /Rechnungsentwurf/.test(await flash(p)), await flash(p));
 check(

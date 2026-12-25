@@ -1530,7 +1530,7 @@ export async function lastCostAssignment(sql: Sql, t: BankTx) {
      where x.id <> ${t.id} and x.assigned_kind = 'kosten'
        and (${ib ? sql`upper(replace(coalesce(x.counterparty_iban, ''), ' ', '')) = ${ib}` : sql`false`}
             or ${name ? sql`lower(trim(coalesce(x.counterparty_name, ''))) = ${name}` : sql`false`})
-     order by x.booking_date desc, b.id limit 1`;
+     order by x.booking_date desc, x.id, abs(b.gross_cents) desc, b.created_at, b.id limit 1`;
   return r ?? null;
 }
 

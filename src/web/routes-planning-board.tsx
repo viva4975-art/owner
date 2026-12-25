@@ -23,7 +23,7 @@ import { type Ctx, UUID, assertSite } from './app.js';
 import { canAccess } from './permissions.js';
 import { arr } from './forms.js';
 import { calRange, type CalView } from './pages-site-calendar.js';
-import { dateDe } from './layout.js';
+import { dateDe, anz } from './layout.js';
 import { SiteOptions } from './site-options.js';
 import { freeMovement } from '../services/hr-required-docs.js';
 
@@ -159,6 +159,17 @@ document.addEventListener('dragover',function(e){var t=target(e);if(!t)return;e.
 document.addEventListener('drop',function(e){var t=target(e);if(!t)return;e.preventDefault();var f=document.createElement('form');f.method='post';f.action='/einsatzplanung/'+cur.plan+'/tag/'+cur.date;
 function h(n,v){var i=document.createElement('input');i.type='hidden';i.name=n;i.value=v;f.appendChild(i)}
 h('sub',t.emp);h('back',${JSON.stringify(back)});document.body.appendChild(f);f.submit()});
+})();`;
+
+/** Gruppen der Tafel: beim Aufklappen nachladen, offene je Gerät merken */
+const GROUP_LOAD_JS = `(function(){
+var K='vd_pb_open',open;try{open=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
+var all=[].slice.call(document.querySelectorAll('details.pb-g'));
+function load(d){var b=d.querySelector('.pb-load');if(!b||b.dataset.busy)return;b.dataset.busy='1';b.textContent='lädt …';
+fetch(b.dataset.src,{headers:{'X-Teil':'1'}}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(h){b.outerHTML=h}).catch(function(){delete b.dataset.busy;b.textContent='Nicht geladen – bitte erneut aufklappen.'})}
+all.forEach(function(d){d.addEventListener('toggle',function(){if(d.open)load(d);
+try{localStorage.setItem(K,JSON.stringify(all.filter(function(x){return x.open}).map(function(x){return x.dataset.g})))}catch(e){}})});
+if(all.length&&!all.some(function(d){return d.open})){var w=open&&all.filter(function(d){return open.indexOf(d.dataset.g)>=0});(w&&w.length?w:open?[]:[all[0]]).forEach(function(d){d.open=true})}
 })();`;
 
 const EV_DIALOG_JS = `(function(){
@@ -335,6 +346,101 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
     // Woche/5 Tage passen ohne Scrollen auf den Bildschirm, Monat ist breiter (mit der Maus ziehen)
     // Tagesspalten nie schmaler als 110 px – am Handy wird seitlich gescrollt statt unlesbar gequetscht (Seitenprüfung 10.10.)
     const cols = `grid-template-columns:clamp(110px,24vw,170px) repeat(${days.length},minmax(${compact ? 92 : view === 'tag' ? 260 : 110}px,1fr))`;
+    // Gruppen auf-/zuklappbar (Audit 25.12.): eigene Einsatzgruppe, sonst Objektleitung der Objekte im Zeitraum
+    const lead = new Map<string, string>();
+    {
+      const cnt = new Map<string, Map<string, number>>();
+      for (const x of shifts) {
+        const id = x.plan.employee_id;
+        const m = siteOf.get(x.plan.site_id)?.manager;
+        if (!id || !m) continue;
+        const k = cnt.get(id) ?? new Map<string, number>();
+        k.set(m, (k.get(m) ?? 0) + 1);
+        cnt.set(id, k);
+      }
+      for (const [id, k] of cnt) lead.set(id, [...k].sort((a, b) => b[1] - a[1])[0]![0]);
+    }
+    const boardOf = (e: (typeof visible)[number]) =>
+      e.planning_group ? `g:${e.planning_group}` : lead.has(e.id) ? `o:${lead.get(e.id)}` : '';
+    const boardName = (g: string) =>
+      g.startsWith('g:')
+        ? g.slice(2)
+        : g.startsWith('o:')
+          ? `Objektleitung ${g.slice(2)}`
+          : 'Ohne Objektleitung';
+    const boards = [...new Set(visible.map(boardOf))].sort((a, b) =>
+      !a ? 1 : !b ? -1 : boardName(a).localeCompare(boardName(b), 'de'),
+    );
+    // Wenige Personen oder gefiltert → alles offen; sonst je Gruppe erst beim Aufklappen laden
+    const allOpen = visible.length <= 25 || selected.size > 0 || !!siteSel;
+    const GroupGrid: FC<{ g: string }> = ({ g }) => {
+      const people = visible.filter((e) => boardOf(e) === g);
+      return (
+        <div class="pb-grid" style={cols}>
+          <div class="pb-rh">Mitarbeiter</div>
+          {days.map((d) => (
+            <DayHead d={d} />
+          ))}
+          {people.map((e) => {
+            const mine = shifts.filter((s) => s.plan.employee_id === e.id);
+            const total = mine.filter((s) => !s.absence && !s.holiday).reduce((a, s) => a + s.minutes, 0);
+            return (
+              <>
+                <div class="pb-rn">
+                  <a href={`/personal/${e.id}/kalender`}>
+                    {e.last_name}, {e.first_name}
+                  </a>
+                  {(() => {
+                    const soll = sollMin(e);
+                    const tone = !soll ? '' : total < soll * 0.9 ? 'lo' : total > soll * 1.1 ? 'hi' : 'ok';
+                    return (
+                      <>
+                        <span class={`pb-soll ${tone}`}>
+                          <b>{hm(total)}</b>
+                          {soll ? ` / ${hm(soll)} Std.` : ' Std.'}
+                        </span>
+                        {soll > 0 && (
+                          <span class={`pb-sbar ${tone}`}>
+                            <i style={`width:${Math.min(100, Math.round((total / soll) * 100))}%`} />
+                          </span>
+                        )}
+                        {permitWarn.get(e.id) && <span class="pb-warn">⚠ {permitWarn.get(e.id)}</span>}
+                      </>
+                    );
+                  })()}
+                </div>
+                {days.map((d) => {
+                  const abs = absences.find(
+                    (a) => a.employee_id === e.id && a.start_date <= d && a.end_date >= d,
+                  );
+                  return (
+                    <div
+                      class={`pb-c${holidayName(d) ? ' hol' : ''}${d === today ? ' today' : ''}${abs ? ' abs' : ''}`}
+                      data-drop={`${e.id}|${d}`}
+                      data-drop-name={`${e.last_name}, ${e.first_name}`}
+                    >
+                      {abs && !compact && <span class="pb-abs">{ABSENCE_LABEL[abs.kind]}</span>}
+                      {mine
+                        .filter((s) => s.date === d)
+                        .map((s) => (
+                          <Block
+                            s={s}
+                            site={siteOf.get(s.plan.site_id)}
+                            compact={compact}
+                            back={backUrl}
+                            phone={phoneOf.get(e.id)}
+                          />
+                        ))}
+                    </div>
+                  );
+                })}
+              </>
+            );
+          })}
+        </div>
+      );
+    };
+    if (q.teil !== undefined) return c.html(<GroupGrid g={q.teil === '-' ? '' : q.teil} />);
     return page(
       c,
       'Planung',
@@ -342,7 +448,6 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
       <div class="portal pb">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Disposition</div>
             <h1>{title}</h1>
           </div>
           <div class="acts">
@@ -517,85 +622,26 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
               Std. geplant
             </span>
           </div>
-          {groups
-            .filter((g) => visible.some((e) => (e.planning_group ?? '') === g))
-            .map((g) => {
-              const people = visible.filter((e) => (e.planning_group ?? '') === g);
-              return (
-                <div class="pb-grid" style={cols}>
-                  <div class="pb-rh">{g || 'Keine Einsatzgruppe'}</div>
-                  {days.map((d) => (
-                    <DayHead d={d} />
-                  ))}
-                  {people.map((e) => {
-                    const mine = shifts.filter((s) => s.plan.employee_id === e.id);
-                    const total = mine
-                      .filter((s) => !s.absence && !s.holiday)
-                      .reduce((a, s) => a + s.minutes, 0);
-                    return (
-                      <>
-                        <div class="pb-rn">
-                          <a href={`/personal/${e.id}/kalender`}>
-                            {e.last_name}, {e.first_name}
-                          </a>
-                          {(() => {
-                            const soll = sollMin(e);
-                            const tone = !soll
-                              ? ''
-                              : total < soll * 0.9
-                                ? 'lo'
-                                : total > soll * 1.1
-                                  ? 'hi'
-                                  : 'ok';
-                            return (
-                              <>
-                                <span class={`pb-soll ${tone}`}>
-                                  <b>{hm(total)}</b>
-                                  {soll ? ` / ${hm(soll)} Std.` : ' Std.'}
-                                </span>
-                                {soll > 0 && (
-                                  <span class={`pb-sbar ${tone}`}>
-                                    <i style={`width:${Math.min(100, Math.round((total / soll) * 100))}%`} />
-                                  </span>
-                                )}
-                                {permitWarn.get(e.id) && (
-                                  <span class="pb-warn">⚠ {permitWarn.get(e.id)}</span>
-                                )}
-                              </>
-                            );
-                          })()}
-                        </div>
-                        {days.map((d) => {
-                          const abs = absences.find(
-                            (a) => a.employee_id === e.id && a.start_date <= d && a.end_date >= d,
-                          );
-                          return (
-                            <div
-                              class={`pb-c${holidayName(d) ? ' hol' : ''}${d === today ? ' today' : ''}${abs ? ' abs' : ''}`}
-                              data-drop={`${e.id}|${d}`}
-                              data-drop-name={`${e.last_name}, ${e.first_name}`}
-                            >
-                              {abs && !compact && <span class="pb-abs">{ABSENCE_LABEL[abs.kind]}</span>}
-                              {mine
-                                .filter((s) => s.date === d)
-                                .map((s) => (
-                                  <Block
-                                    s={s}
-                                    site={siteOf.get(s.plan.site_id)}
-                                    compact={compact}
-                                    back={backUrl}
-                                    phone={phoneOf.get(e.id)}
-                                  />
-                                ))}
-                            </div>
-                          );
-                        })}
-                      </>
-                    );
-                  })}
-                </div>
-              );
-            })}
+          {boards.map((g) => {
+            const people = visible.filter((e) => boardOf(e) === g);
+            const ids = new Set(people.map((e) => e.id));
+            const mine = shifts.filter((x) => x.plan.employee_id && ids.has(x.plan.employee_id));
+            const need = mine.filter((x) => x.absence && !x.holiday && x.date >= today).length;
+            const opened = allOpen || boards.length === 1;
+            return (
+              <details class="pb-g" data-g={g} open={opened}>
+                <summary>
+                  <b>{boardName(g)}</b>
+                  <span>
+                    {anz(people.length, 'Person', 'Personen')} ·{' '}
+                    {hm(mine.filter((x) => !x.absence && !x.holiday).reduce((n, x) => n + x.minutes, 0))} Std.
+                  </span>
+                  {need > 0 && <span class="pb-need">{need} ohne Vertretung</span>}
+                </summary>
+                {opened ? <GroupGrid g={g} /> : <div class="pb-load" data-src={self({ teil: g || '-' })} />}
+              </details>
+            );
+          })}
           {!visible.length && (
             <div class="lc empty">
               Keine Einsätze in diesem Zeitraum. <a href={self({ alle: '1' })}>Alle Mitarbeiter anzeigen</a>
@@ -629,6 +675,7 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
         </div>
         <dialog id="ev-dlg" class="ev-dlg" />
         <script dangerouslySetInnerHTML={{ __html: FILTER_JS }} />
+        <script dangerouslySetInnerHTML={{ __html: GROUP_LOAD_JS }} />
         <script dangerouslySetInnerHTML={{ __html: EV_DIALOG_JS }} />
         <script dangerouslySetInnerHTML={{ __html: DND_JS(backUrl) }} />
       </div>,

@@ -162,31 +162,40 @@ export async function plannedDaysPerWeek(sql: Sql | Tx, employeeId: string, from
   return Math.min(6, Math.max(0.5, Math.round(sum * 2) / 2));
 }
 
+interface PlanDayRow {
+  weekday: number;
+  recurrence: string | null;
+  every: number | null;
+  valid_from: string;
+  valid_until: string | null;
+}
+
+/** Alle wiederkehrenden Einsätze einer Person (einmal je Berechnung geladen statt je Monat). */
+const planDayRows = (sql: Sql | Tx, employeeId: string) => sql<PlanDayRow[]>`
+  select weekday, recurrence, every, valid_from::text, valid_until::text from app.shift_plans
+   where employee_id = ${employeeId} and coalesce(recurrence, 'woechentlich') <> 'einmalig'`;
+
 /**
  * Arbeitstage/Woche eines Monats für den Urlaub (Ahmed 25.11.: anteilig): je Kalendertag die an diesem Tag geltenden
  * Wochentage mit Einsatz (alle n Wochen = 1/n, monatlich ≈ ¼), Durchschnitt über die Tage des Monats. So zählt ein
  * Wechsel der Wochentage mitten im Monat nur anteilig (bis 15. Mo/Mi/Fr, danach Di/Do = ≈ 2,5 statt 5).
  */
-export async function monthDaysPerWeek(sql: Sql | Tx, employeeId: string, from: string, to: string) {
-  const rows = await sql<
-    {
-      weekday: number;
-      recurrence: string | null;
-      every: number | null;
-      valid_from: string;
-      valid_until: string | null;
-    }[]
-  >`
-    select weekday, recurrence, every, valid_from::text, valid_until::text from app.shift_plans
-     where employee_id = ${employeeId} and valid_from <= ${to} and (valid_until is null or valid_until >= ${from})
-       and coalesce(recurrence, 'woechentlich') <> 'einmalig'`;
+export async function monthDaysPerWeek(
+  sql: Sql | Tx,
+  employeeId: string,
+  from: string,
+  to: string,
+  plans?: PlanDayRow[],
+) {
+  const all = plans ?? (await planDayRows(sql, employeeId));
+  const rows = all.filter((r) => r.valid_from <= to && (!r.valid_until || r.valid_until >= from));
   if (!rows.length) return null;
   // Tage vor dem ersten bzw. nach dem letzten Einsatz überhaupt zählen nicht mit (wie Monate ohne Einsatz)
-  const [span] = await sql<{ a: string | null; b: string | null; open: boolean }[]>`
-    select min(valid_from)::text as a, max(valid_until)::text as b, bool_or(valid_until is null) as open
-      from app.shift_plans where employee_id = ${employeeId} and coalesce(recurrence, 'woechentlich') <> 'einmalig'`;
-  const lo = span?.a && span.a > from ? span.a : from;
-  const hi = span && !span.open && span.b && span.b < to ? span.b : to;
+  const a = all.reduce((m, r) => (r.valid_from < m ? r.valid_from : m), all[0]!.valid_from);
+  const open = all.some((r) => !r.valid_until);
+  const b = all.reduce<string>((m, r) => (r.valid_until && r.valid_until > m ? r.valid_until : m), '');
+  const lo = a > from ? a : from;
+  const hi = !open && b && b < to ? b : to;
   let sum = 0;
   let n = 0;
   for (let d = lo; d <= hi; d = addDays(d, 1)) {
@@ -238,6 +247,7 @@ async function leaveDaysPeriodsRaw(sql: Sql | Tx, employeeId: string, from: stri
     { days_auto: boolean }[]
   >`select days_auto from app.employees where id = ${employeeId}`;
   if (e && !e.days_auto) return daysPeriods(sql, employeeId, from, to);
+  const plans = await planDayRows(sql, employeeId);
   const months: { from: string; to: string; days: number | null }[] = [];
   let ms = `${from.slice(0, 7)}-01`;
   while (ms <= to) {
@@ -247,7 +257,7 @@ async function leaveDaysPeriodsRaw(sql: Sql | Tx, employeeId: string, from: stri
     months.push({
       from: ms < from ? from : ms,
       to: me > to ? to : me,
-      days: await monthDaysPerWeek(sql, employeeId, ms, me),
+      days: await monthDaysPerWeek(sql, employeeId, ms, me, plans),
     });
     ms = next;
   }

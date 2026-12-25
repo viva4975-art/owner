@@ -368,7 +368,6 @@ export function registerSubcontractorRoutes({ app, deps, page, back }: Ctx) {
       <div class="portal">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Einkauf</div>
             <h1>{title}</h1>
             <div class="sub">
               {nuMode ? 'Nachweise, Fristen und Bestellungen je Firma' : 'Material und Dienstleister'}

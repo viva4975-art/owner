@@ -79,7 +79,7 @@ export function registerPriceAdjustmentRoutes(ctx: Ctx) {
       'Preisanpassung',
       'kunden',
       <>
-        <PageHead title="Preisanpassung" crumbs={[['Rechnungen', '/rechnungen']]} />
+        <PageHead title="Preisanpassung" crumbs={[['Kunden', '/kunden']]} />
         <div class="flash warn">
           <span>
             Eine Preiserhöhung ist nur wirksam, wenn der Vertrag eine Preisgleit-/Lohngleitklausel enthält

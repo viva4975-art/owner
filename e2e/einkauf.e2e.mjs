@@ -149,6 +149,7 @@ check('alte Adresse leitet um', (await p.goto(B + '/zahlungslauf')).url().endsWi
 
 console.log('4. DATEV und Nachkalkulation');
 await p.goto(B + '/datev');
+await p.locator('#einstellungen > summary').click();
 await p.fill('#datev_consultant_no', '12345');
 await p.fill('#datev_client_no', '678');
 await p.click('button:has-text("Speichern")');

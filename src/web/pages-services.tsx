@@ -238,7 +238,7 @@ const RegieRates: FC<{
         </table>
       </div>
     )}
-    <details open={rates.length === 0}>
+    <details>
       <summary>+ Regiestundensatz anlegen</summary>
       <form method="post" action={`/objekte/${siteId}/leistungen/regiesaetze`}>
         <input type="hidden" name="token" value={token} />

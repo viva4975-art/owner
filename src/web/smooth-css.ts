@@ -1,3 +1,4 @@
+import { absenceCss } from '../domain/time/absence-colors.js';
 import { AKP_CSS } from './absence-kind-picker.js';
 
 /**
@@ -86,6 +87,16 @@ html.glas main .cost-tbl td.r .hh-l{display:none}
 @media(max-width:760px){html.glas body.nui main .badge:not(table *){white-space:normal!important}main .btn{max-width:100%;white-space:normal}}
 .ib-top .ib-list{padding:0!important}
 html.glas .ib-bar .chip.on .n{color:#fff!important}
+.pb-g{border-top:1px solid var(--line)}
+.pb-g>summary{display:flex;gap:12px;align-items:center;padding:10px 14px;cursor:pointer;position:sticky;left:0;background:#fff}
+.pb-g>summary span{color:var(--mut);font-size:12.5px}
+.pb-g>summary .pb-need{color:#b42323;font-weight:600}
+.pb-load{padding:14px;color:var(--mut)}
+.site-line{display:none}
+@media(max-width:1000px){.site-line{display:flex!important;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin:0 0 10px;color:var(--mut)}.site-lay>.info-col>:first-child{order:2!important}}
+/* Reiter am Handy: eine wischbare Zeile statt drei bis vier Zeilen (Audit 25.12.) */
+@media(max-width:760px){html.glas body.nui main .tabs:has(>a){display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;-webkit-overflow-scrolling:touch}html.glas body.nui main .tabs:has(>details){flex-wrap:wrap!important;overflow:visible!important}html.glas body.nui main .tabs>*{flex:none;white-space:nowrap}main .tabs::-webkit-scrollbar{display:none}}
+@media(max-width:760px){html.glas body.nui main .tbl.stack-m table.list{margin:0!important}}
 .gaps{margin:0 0 16px}
 .gaps h3{display:flex;gap:8px;align-items:center;margin:0 0 4px}
 .gaps>details{border-top:1px solid var(--line)}
@@ -96,6 +107,22 @@ html.glas .ib-bar .chip.on .n{color:#fff!important}
 .gaps-no>summary{cursor:pointer;padding:6px 0;color:var(--mut)}
 .gaps-no input{min-width:260px}
 .gaps-wr{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:4px 0}
+/* Abwesenheitsarten: überall dieselbe Farbe */
+${absenceCss(
+  (k) => `html.glas body main .badge.kind.ab-${k}`,
+  (c) => `background:${c.tint}!important;color:${c.ink}!important;border-radius:999px;padding:1px 9px`,
+)}
+${absenceCss(
+  (k) => `.absdot.${k}`,
+  (c) => `display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${c.solid}`,
+)}
+/* Kopfzeile: Titel links, Knöpfe immer rechts (Audit 25.12.) */
+.pagehead>h1{margin-right:auto!important}
+.pagehead>h1~*{margin-left:0!important}
+.portal .eyebrow{text-transform:none;letter-spacing:0;font-size:13px;margin-bottom:4px}
+.portal .eyebrow a:first-child{display:inline-flex;padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-weight:600;text-decoration:none}
+.portal .eyebrow a:first-child::before{content:"‹ Zurück zu\\00a0"}
+.portal .page-head{align-items:flex-start!important}
 .ts-hint{display:inline-block;margin-left:6px;vertical-align:top}
 .ts-hint>summary{cursor:pointer;color:var(--warn);font-weight:600}
 .icon-lnk{display:inline-flex;padding:4px;border-radius:6px;color:var(--mut)}

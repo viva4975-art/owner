@@ -157,6 +157,7 @@ await pc.fill('#date', day);
 await pc.fill('#start', '08:00');
 await pc.fill('#end', '12:00');
 await Promise.all([pc.waitForNavigation(), pc.click('button:has-text("Zeit speichern")')]);
+await pc.waitForSelector('.flash');
 check(
   'Zeit nachgetragen',
   (await pc.content()).includes('Zeit gespeichert'),

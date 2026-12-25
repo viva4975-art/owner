@@ -146,7 +146,7 @@ export function registerTransferRoutes({ app, deps, page, back }: Ctx) {
       title,
       'transfer',
       <>
-        <PageHead title={title} crumbs={[['Transfer', '/transfer/kontoumsaetze']]} />
+        <PageHead title={title} crumbs={[['Kontoumsätze', '/transfer/kontoumsaetze']]} />
         {body}
       </>,
     );

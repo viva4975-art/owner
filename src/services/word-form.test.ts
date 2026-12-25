@@ -91,11 +91,11 @@ describe('leere Felder neben Beschriftungen (Ahmed 12.10.)', () => {
       'DE02 1203',
       '12.10.2026',
       '15.10.2026',
-      'München, 12.10.2026',
+      'Gilching, 12.10.2026',
     ]);
     const out = applyFormFields(xml, {}, {}, cells);
     expect(out).toContain('<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">Muster</w:t></w:r>');
-    expect(out).toContain('Ort, Datum:</w:t></w:r><w:r><w:t xml:space="preserve"> München, 12.10.2026</w:t>');
+    expect(out).toContain('Ort, Datum:</w:t></w:r><w:r><w:t xml:space="preserve"> Gilching, 12.10.2026</w:t>');
     // Felder sind danach nicht mehr leer → werden nicht noch einmal erkannt
     expect(formFieldsOf(out).filter((x) => x.kind === 'cell')).toHaveLength(0);
   });

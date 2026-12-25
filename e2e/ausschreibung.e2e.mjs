@@ -43,9 +43,9 @@ await p.waitForLoadState();
 await p.fill('#title', title);
 await p.fill('#authority', 'Landeshauptstadt München');
 await p.fill('#reference_no', 'VGSt-E2E-1');
-await p.fill('#platform', 'Vergabe.bayern');
 await p.fill('#deadline', `${day(4)}T10:00`);
 await p.fill('#questions', `${day(2)}T12:00`);
+await p.selectOption('#visit_mode', 'fixed');
 await p.fill('#visit', `${day(1)}T09:00`);
 await p.check('#visit_req');
 await p.click('button:has-text("Speichern")');
@@ -65,8 +65,8 @@ check(
   ),
 );
 await p.screenshot({ path: `${out}/as-liste.png`, fullPage: true });
-await p.goto(B + '/');
-check('Startseite zeigt Abgabetermin', (await p.locator('main').innerText()).includes(title));
+await p.goto(B + '/eingang');
+check('Eingang zeigt Abgabetermin', (await p.content()).includes(title));
 
 console.log('3. Angebot daraus');
 await p.goto(url);

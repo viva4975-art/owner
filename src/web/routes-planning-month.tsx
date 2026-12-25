@@ -175,7 +175,9 @@ export function registerPlanningMonthRoutes({ app, deps, page, back }: Ctx) {
                     aria-label={`alle Tage von ${g[0]!.s.plan.employee_name}`}
                   />
                   <b>{g[0]!.s.plan.employee_name}</b>
-                  <span class="badge err">{ABSENCE_LABEL[g[0]!.s.absence as AbsenceKind]}</span>
+                  <span class={`badge kind ab-${g[0]!.s.absence}`}>
+                    {ABSENCE_LABEL[g[0]!.s.absence as AbsenceKind]}
+                  </span>
                   <span class="small">abwesend {ranges.get(k) ?? dateSpan(g.map((x) => x.s.date))}</span>
                   <span class="small mut">
                     {g.length === 1 ? '1 Einsatz' : `${g.length} Einsätze`} ohne Vertretung ·{' '}
@@ -465,7 +467,9 @@ export function registerPlanningMonthRoutes({ app, deps, page, back }: Ctx) {
             {backTo && <input type="hidden" name="back" value={backTo} />}
             <p style="margin-top:0">
               <b>{s.plan.site_name}</b> · geplant: {ex ? ex.original : s.plan.employee_name}
-              {s.absence && <span class="badge err"> {ABSENCE_LABEL[s.absence as AbsenceKind]}</span>}
+              {s.absence && (
+                <span class={`badge kind ab-${s.absence}`}> {ABSENCE_LABEL[s.absence as AbsenceKind]}</span>
+              )}
             </p>
             <label for="kind">Was passiert an diesem Tag?</label>
             <select id="kind" name="kind" required>

@@ -4,6 +4,7 @@
  * nur die geänderten Punkte (bisher → neu). Auf Wunsch werden Wochenstunden/Arbeitstage ab Stichtag vorgemerkt und
  * die Vergütung übernommen (ab heute sofort, in der Zukunft als Aufgabe zum Stichtag).
  */
+import { minijobLimit } from '../domain/hr/employer-cost.js';
 import { createHash } from 'node:crypto';
 import type { Sql } from '../db/client.js';
 import { formatDateDe, todayBerlin } from '../domain/invoice/calc.js';
@@ -14,9 +15,6 @@ import { recordHoursChange } from './employee-hours.js';
 import { EMPLOYMENT_TYPES, type Employee, getEmployee, listWageLevels } from './employees.js';
 import { BusinessError } from './errors.js';
 import { getSeller } from './masterdata.js';
-
-/** Minijob-Verdienstgrenze 2026 (Mindestlohn 13,90 € × 130 ÷ 3, aufgerundet) – nur für den Hinweis. */
-export const MINIJOB_LIMIT_CENTS = 60300n;
 
 export type PayChange =
   | { model: 'tarif'; levelId: string }
@@ -128,9 +126,9 @@ export async function contractChangeRows(sql: Sql, e: Employee, i: ContractChang
         : hours != null && wage != null
           ? (wage * BigInt(Math.round(hours * 433))) / 100n
           : null;
-    if (monthly != null && monthly > MINIJOB_LIMIT_CENTS)
+    if (monthly != null && monthly > minijobLimit(i.validFrom))
       hints.push(
-        `Minijob: ca. ${formatEuro(monthly as Cents)} im Monat liegt über der Verdienstgrenze von ${formatEuro(MINIJOB_LIMIT_CENTS as Cents)} – dann ist es kein Minijob mehr (Ummeldung zur Krankenkasse, Beschäftigungsart in den Stammdaten ändern).`,
+        `Minijob: ca. ${formatEuro(monthly as Cents)} im Monat liegt über der Verdienstgrenze von ${formatEuro(minijobLimit(i.validFrom) as Cents)} – dann ist es kein Minijob mehr (Ummeldung zur Krankenkasse, Beschäftigungsart in den Stammdaten ändern).`,
       );
   }
   return { rows, hints };

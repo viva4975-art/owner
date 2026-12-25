@@ -1,3 +1,5 @@
+import { timeAccount, type AccountRow } from '../services/time-account.js';
+import { monthSummary } from '../services/time.js';
 import { addMonths } from '../services/cost-centers.js';
 import { todayBerlin } from '../domain/invoice/calc.js';
 import { SiteOptions } from './site-options.js';
@@ -427,6 +429,14 @@ ${sheetTableHtml(s)}${sigHtml}
     const reqCount = (await requestsOf(sql, mFrom, mTo, new Set(d.emps.map((e) => e.id)))).length;
     const tot = (f: (x: (typeof rows)[number]) => number) => rows.reduce((a, x) => a + f(x), 0);
     const lc = lohnCols(rows);
+    // Vertragssoll, Konto und fehlende Zeiten (früher eigene Seiten Plan/Ist, Stundenkontrolle)
+    const [konto, monat] =
+      d.view === 'stunden'
+        ? await Promise.all([
+            timeAccount(sql, month).then((a) => new Map(a.rows.map((r) => [r.employee_id, r]))),
+            monthSummary(sql, month).then((m) => new Map(m.rows.map((r) => [r.id, r]))),
+          ])
+        : [new Map<string, AccountRow>(), new Map<string, { missing: number; belowMinWage: boolean }>()];
     return page(
       c,
       'Stundenliste & Lohnarten',
@@ -735,6 +745,9 @@ ${absenceCss(
                   </th>
                   <th>Pers.-Nr.</th>
                   <th>Mitarbeiter</th>
+                  <th class="r" title="Vertragssoll = Wochenstunden × 4,33, im laufenden Monat bis heute">
+                    Vertrag
+                  </th>
                   <th class="r">Plan</th>
                   <th class="r">Gearbeitet</th>
                   <th class="r">
@@ -750,7 +763,9 @@ ${absenceCss(
                     Unbezahlt
                   </th>
                   <th class="r">Bezahlt</th>
-                  <th class="r">Zuschl.-Std.</th>
+                  <th class="r" title="Arbeitszeitkonto: Bezahlt − Vertrag, fortlaufend">
+                    Konto
+                  </th>
                   <th>Unterschrift</th>
                   <th></th>
                 </tr>
@@ -773,6 +788,8 @@ ${absenceCss(
             <tbody>
               {rows.map((x) => {
                 const { e, s, sg, state, p } = x;
+                const k = konto.get(e.id);
+                const mz = monat.get(e.id);
                 const hints = p
                   ? [
                       p.uncoveredSundayHolidayMinutes,
@@ -804,6 +821,7 @@ ${absenceCss(
                       <div class="small mut">
                         {EMPLOYMENT_TYPES[e.employment_type]}
                         {p && !p.wage_cents && <span class="badge warn"> Lohn fehlt</span>}
+                        {mz?.belowMinWage && <span class="badge err"> unter Mindestlohn</span>}
                         {(s.open.running > 0 || s.open.pending > 0) && (
                           <span class="badge warn"> offene Zeiten</span>
                         )}
@@ -852,7 +870,21 @@ ${absenceCss(
                     </td>
                     {d.view === 'stunden' ? (
                       <>
-                        <td class="r">{hm(s.totals.plan)}</td>
+                        <td class="r">{k?.soll != null ? hm(k.soll) : '–'}</td>
+                        <td class="r">
+                          {hm(s.totals.plan)}
+                          {mz?.missing ? (
+                            <div class="small">
+                              <a
+                                href={`/personal/${e.id}/kalender?monat=${month}`}
+                                style="color:var(--err)"
+                                title="Einsätze ohne erfasste Zeit"
+                              >
+                                {mz.missing} fehlen
+                              </a>
+                            </div>
+                          ) : null}
+                        </td>
                         <td class="r">
                           <b>{hm(s.totals.work)}</b>
                         </td>
@@ -866,7 +898,19 @@ ${absenceCss(
                         <td class="r">
                           <b>{hm(s.totals.paid)}</b>
                         </td>
-                        <td class="r">{h(surchargeMin(p))}</td>
+                        <td class="r" style={k?.warn ? 'color:var(--err)' : undefined}>
+                          {k?.balance != null ? (
+                            <a
+                              class="plain"
+                              href={`/zeiterfassung/arbeitszeitkonto?monat=${month}&q=${e.personnel_no}&zeigen=alle`}
+                            >
+                              {k.balance > 0 ? '+' : ''}
+                              {hm(k.balance)}
+                            </a>
+                          ) : (
+                            '–'
+                          )}
+                        </td>
                         <td>
                           {state === 'unterschrieben' ? (
                             <span class="badge ok">✓ {dateDe(sg!.signed_at.toISOString().slice(0, 10))}</span>

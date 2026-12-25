@@ -108,7 +108,6 @@ export function registerCashbookRoutes({ app, deps, page, back }: Ctx) {
       <div class="portal">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Buchhaltung</div>
             <h1>Kasse</h1>
             <div class="sub">Bargeld-Buchungen pro Monat · {monthLabel(month)}</div>
           </div>
@@ -579,7 +578,6 @@ export function registerCashbookRoutes({ app, deps, page, back }: Ctx) {
       <div class="portal">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Buchhaltung · Archiv</div>
             <h1>Karten-Belege</h1>
             <div class="sub">
               Eingescannte Belege von EC- oder Kreditkartenzahlungen – werden nicht in den Kassenbestand
@@ -894,7 +892,6 @@ export function registerCashbookRoutes({ app, deps, page, back }: Ctx) {
       <div class="portal">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Buchhaltung · Übersicht</div>
             <h1>Auswertung</h1>
             <div class="sub">Monatsbilanz über alle Kassen-Buchungen</div>
           </div>

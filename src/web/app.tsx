@@ -1,3 +1,5 @@
+import { hereStore } from './here.js';
+import { duringWrite } from '../services/memo.js';
 import { registerPayslipRoutes } from './routes-payslips.js';
 import { registerWageStatRoutes } from './routes-wage-stat.js';
 import { syncExitReturnTasks } from '../services/exit-returns.js';
@@ -15,6 +17,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
 import type { Child } from 'hono/jsx';
+import { registerAssets } from './assets.js';
 import { secureHeaders } from 'hono/secure-headers';
 import { createHash } from 'node:crypto';
 import { verifySession } from '../services/employee-auth.js';
@@ -219,6 +222,7 @@ export function createApp(deps: Deps) {
 
   // Schrift, Logo: ohne Anmeldung, lange zwischenspeicherbar (keine Geheimnisse).
   const STATIC_ROOT = fileURLToPath(new URL('../../assets/web/', import.meta.url));
+  registerAssets(app);
   app.use('/static/*', async (c, next) => {
     await next();
     if (c.res.status === 200) c.res.headers.set('Cache-Control', 'public, max-age=604800');
@@ -295,6 +299,14 @@ export function createApp(deps: Deps) {
       },
     }),
   );
+
+  app.use((c, next) => hereStore.run(c.req.path, () => next()));
+
+  // Zwischengespeicherte Berechnungen (Lohn, Kalkulation) bei jeder schreibenden Anfrage verwerfen
+  app.use(async (c, next) => {
+    if (c.req.method === 'GET' || c.req.method === 'HEAD') return next();
+    await duringWrite(() => next());
+  });
 
   // Anschrift als ein Textfeld (Ahmed 21.10., wie Fortytools): Formularfeld `<präfix>block` wird beim Lesen des
   // Formulars in die bisherigen Einzelfelder (<präfix>name, name2, contact, street, postal_code, city) zerlegt –
@@ -833,8 +845,14 @@ export function createApp(deps: Deps) {
   registerDeepCleaningRoutes(ctx);
   registerEigenComplianceRoutes(ctx);
 
-  app.notFound((c) =>
-    page(
+  app.notFound((c) => {
+    // Mitarbeiter-App: nie die Büro-Oberfläche zeigen
+    if (/^\/m(\/|$)/.test(c.req.path))
+      return c.html(
+        '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Viva-Deluxe</title></head><body style="font:17px system-ui,sans-serif;padding:60px 24px;text-align:center;color:#1d1d1f"><p>Diese Seite gibt es nicht (mehr).</p><p><a href="/m" style="display:inline-block;margin-top:12px;padding:14px 26px;border-radius:12px;background:#5A0E27;color:#fff;text-decoration:none;font-weight:600">Zur Übersicht</a></p></body></html>',
+        404,
+      );
+    return page(
       c,
       'Nicht gefunden',
       '',
@@ -842,8 +860,8 @@ export function createApp(deps: Deps) {
         Diese Seite gibt es nicht (mehr). <a href="/">Zur Übersicht</a>
       </div>,
       404,
-    ),
-  );
+    );
+  });
 
   app.get('/health', (c) => c.text('ok'));
   app.get('/health/version', (c) => c.text(appVersion()));

@@ -1,3 +1,4 @@
+import { enableMemo } from './services/memo.js';
 import { locateSites } from './services/site-geo.js';
 import { sendGreetings } from './services/greetings.js';
 import { ensureMwServices } from './services/garage-mw.js';
@@ -27,6 +28,7 @@ const sql = createSql(env.DATABASE_URL);
 if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
   configureAuthAdmin({ url: env.SUPABASE_URL, serviceKey: env.SUPABASE_SERVICE_ROLE_KEY });
 }
+enableMemo();
 const app = createApp({
   sql,
   env,

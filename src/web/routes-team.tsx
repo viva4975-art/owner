@@ -1,3 +1,4 @@
+import { EMPLOYMENT_TYPES } from '../services/employees.js';
 import type { Context } from 'hono';
 import { todayBerlin } from '../domain/invoice/calc.js';
 import { addDays } from '../domain/time/holidays.js';
@@ -90,7 +91,7 @@ export function registerTeamRoutes(ctx: Ctx) {
         {list.length === 0 ? (
           <p class="empty">Keine Mitarbeitenden gefunden.</p>
         ) : (
-          <div class="tbl-wrap">
+          <div class="tbl stack-m">
             <table class="list">
               <thead>
                 <tr>
@@ -111,7 +112,12 @@ export function registerTeamRoutes(ctx: Ctx) {
                           <b>{m.name}</b>
                         </a>{' '}
                         <span class="mut small">Nr. {m.personnel_no}</span>
-                        {m.employment_type && <div class="mut small">{m.employment_type}</div>}
+                        {m.employment_type && (
+                          <div class="mut small">
+                            {EMPLOYMENT_TYPES[m.employment_type as keyof typeof EMPLOYMENT_TYPES] ??
+                              m.employment_type}
+                          </div>
+                        )}
                       </td>
                       <td data-l="Telefon">
                         {tel ? <a href={`tel:${tel.replace(/[^\d+]/g, '')}`}>{tel}</a> : '–'}
@@ -122,7 +128,7 @@ export function registerTeamRoutes(ctx: Ctx) {
                       <td data-l="Unterlagen">
                         {mi.length ? (
                           <a class="badge err" href={`/team/${m.id}#unterlagen`} title={mi.join(', ')}>
-                            {mi.length} fehlt
+                            {mi.length} {mi.length === 1 ? 'fehlt' : 'fehlen'}
                           </a>
                         ) : (
                           <span class="badge ok">vollständig</span>
@@ -195,7 +201,11 @@ export function registerTeamRoutes(ctx: Ctx) {
                   </>
                 )}
               </p>
-              {m.employment_type && <p class="mut small">{m.employment_type}</p>}
+              {m.employment_type && (
+                <p class="mut small">
+                  {EMPLOYMENT_TYPES[m.employment_type as keyof typeof EMPLOYMENT_TYPES] ?? m.employment_type}
+                </p>
+              )}
             </section>
             <section class="card">
               <h3 style="margin-top:0">Einsätze an Ihren Objekten</h3>

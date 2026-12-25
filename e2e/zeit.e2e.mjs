@@ -3,6 +3,7 @@
 // Start: npm run dev (anderes Terminal), dann npm run e2e:zeit
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { back } from './hilfe.mjs';
 
 const B = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3000';
 if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(B)) throw new Error('E2E nur gegen lokale Instanz');
@@ -19,6 +20,7 @@ const office = await browser.newContext({
   extraHTTPHeaders: { Authorization: `Basic ${Buffer.from(`${USER}:${PASS}`).toString('base64')}` },
   viewport: { width: 1280, height: 900 },
   locale: 'de-DE',
+  reducedMotion: 'reduce',
 });
 // Handy: kein Büro-Login
 const phone = await browser.newContext({
@@ -26,6 +28,7 @@ const phone = await browser.newContext({
   isMobile: true,
   hasTouch: true,
   locale: 'de-DE',
+  reducedMotion: 'reduce',
 });
 let ok = 0,
   fail = 0;
@@ -70,9 +73,9 @@ for (const d of [1, 2, 3, 4, 5, 6, 7])
 await o.fill('input[name=start]', '00:05');
 await o.fill('input[name=end]', '00:35');
 await o.fill('input[name=valid_from]', '2026-01-01');
-await o.click('button:has-text("Planung erstellen")');
+await o.click('button:text-is("Erstellen")');
 await o.waitForLoadState();
-check('Einsatz gespeichert', (await flash(o)).includes('Planung erstellt'), await flash(o));
+check('Einsatz gespeichert', (await flash(o)).includes('Einsatz erstellt'), await flash(o));
 await o.screenshot({ path: `${out}/z1-wochenplan.png`, fullPage: true });
 
 await o.goto(B + `/personal/${empId}/app-zugang`);
@@ -136,8 +139,8 @@ check('eingestempelt', (await flash(m)).includes('Eingestempelt um'), await flas
 check('Laufende Zeit sichtbar', (await m.locator('summary.fab.on').count()) === 1);
 await m.screenshot({ path: `${out}/z4-handy-laeuft.png`, fullPage: true });
 // zweimal tippen / erneut senden → kein zweiter Eintrag
-await m.goBack();
-await m.goBack();
+await back(m);
+await back(m);
 await m.waitForLoadState();
 await m.goto(B + new URL(qrUrl).pathname);
 check('am Objekt: Beenden statt Beginnen', (await m.locator('#clock-stop').count()) === 1);

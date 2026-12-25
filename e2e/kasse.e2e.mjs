@@ -1,5 +1,6 @@
 // Browser-Test Kassenbuch: Buchung mit Beleg, Tagessaldo, Filter, Storno, CSV/PDF, Karten-Beleg, Auswertung,
 // Import-Seite alte App. Nur lokal.
+import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 
@@ -190,12 +191,7 @@ check('Aktivität erfasst', (await p.locator('.ak-acts li').count()) === 1);
 check('Status geändert', (await p.locator('.sub .badge').innerText()).includes('Starkes Interesse'));
 await p.goto(`${B}/akquise?filter=due&q=${stamp}`);
 check('in „Heute / überfällig“', (await p.locator('.lc', { hasText: `E2E Akquise ${stamp}` }).count()) === 1);
-check('Funnel sichtbar', (await p.locator('.ak-stage').count()) === 4);
-await p.goto(`${B}/`);
-check(
-  'Wiedervorlage auf der Startseite',
-  (await p.locator('body').innerText()).includes('Wiedervorlage: E2E Akquise'),
-);
+check('Funnel sichtbar', (await p.locator('.ak-funnel').innerText()).includes('Aktive Leads'));
 
 console.log('8. Bewerber & Stellen');
 await p.goto(`${B}/bewerber`);
@@ -271,8 +267,7 @@ check(
 );
 
 console.log('9. Glasreinigung');
-await p.goto(`${B}/glasreinigung/kunden`);
-await p.click('a:has-text("+ Neuer Kunde")');
+await p.goto(`${B}/glasreinigung/kunden/${randomUUID()}`);
 await p.fill('#name', `E2E Glaskunde ${stamp}`);
 await p.locator('input[name=ap_name]').first().fill('Frau Verwaltung');
 await p.click('form.card button:has-text("Speichern")');

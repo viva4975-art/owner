@@ -216,14 +216,6 @@ export function registerEigenComplianceRoutes({ app, deps, page, back }: Ctx) {
               für uns selbst.
             </div>
           </div>
-          <div class="acts">
-            <a class="btn sec" href="/eigen-compliance/pruefung">
-              Prüfung
-            </a>
-            <a class="btn" href="/eigen-compliance/report">
-              Report für Zoll
-            </a>
-          </div>
         </div>
         <EcTabs active="nachweise" />
         <div class="stat-grid">
@@ -561,7 +553,6 @@ if(!a.value){p.textContent='';return}var x=a.value.split('-').map(Number),d=new 
       <div class="portal">
         <div class="page-head">
           <div>
-            <div class="eyebrow">Zur Vorlage bei Zoll / FKS und Auftraggebern</div>
             <h1>Eigen-Compliance – Report</h1>
             <div class="sub">Gebündeltes PDF mit Briefkopf: Nachweis-Status + Prüfergebnis.</div>
           </div>

@@ -552,7 +552,7 @@ export function registerModuleRoutes(ctx: Ctx) {
               noShift: canAccess(role, '/einsatzplanung')
                 ? await countWithoutShift(sql, c.get('sites'), brSets ? [...brSets.emp] : null)
                 : 0,
-              permits: inbox.filter((i) => i.key.startsWith('p:')).length,
+              permits: inbox.filter((i) => i.key.startsWith('p:') && !i.soon).length,
               missing: missingN,
             }
           : undefined;

@@ -10,6 +10,7 @@ import { hrReminders } from './employees.js';
 import { ecOverview } from './eigen-compliance.js';
 import { BusinessError } from './errors.js';
 import { dueCycleServices } from './executions.js';
+import { ackedKeys } from './inbox-acks.js';
 import { isOpen, leaveWarnings, warningText } from './leave-warnings.js';
 import { complianceOverview } from './subcontractors.js';
 import { upcomingEvents } from './tenders.js';
@@ -46,6 +47,22 @@ export interface Reminder {
   href: string;
   /** Tage bis zur Frist (negativ = überfällig) */
   days: number | null;
+  /** eigener Schlüssel fürs Abschließen im Eingang; null = nicht abschließbar (verschwindet nach Behebung) */
+  key?: string | null;
+}
+
+/**
+ * Fällige Turnus-Leistungen (Tiefgarage, 2-monatlich … jährlich) derzeit nicht melden (Ahmed 29.12.: „brauchen wir
+ * aktuell nicht“). Am Objekt unter „Leistungen verrichten“ steht „fällig seit“ weiterhin. true = wieder melden.
+ */
+const REMIND_CYCLE_SERVICES = false;
+
+/** Bleibt gleich, solange Sache, Frist und Stand (offen/überfällig) gleich sind – „in 5 Tg.“ zählt nicht mit. */
+export function reminderKey(r: Reminder, today: string): string | null {
+  if (r.key !== undefined) return r.key;
+  const due = r.days === null || r.days < -900 ? '' : addDays(today, r.days);
+  const text = r.text.replace(/(seit|in) \d+ Tg\.|\bheute\b/g, '').replace(/\s+/g, ' ');
+  return ['e', r.area, r.href, due, due && due < today ? 'über' : '', text.trim()].join('|');
 }
 
 const dayDiff = (from: string, to: string) =>
@@ -173,6 +190,7 @@ export async function collectReminders(
       text: `${e.dt.name}: ${e.status === 'missing' ? 'fehlt' : e.status === 'expired' ? 'abgelaufen' : 'läuft bald ab'}`,
       href: '/eigen-compliance',
       days: null,
+      key: `ec|${e.dt.id}|${e.status}|${e.items.map((i) => i.current?.expires_on ?? '').join(',')}`,
     });
   }
   for (const t of await tasksInBranch(sql, sc, tasks)) {
@@ -238,9 +256,11 @@ export async function collectReminders(
         .join('; ')}${missing.length > 5 ? ' …' : ''})`,
       href: `/zeiterfassung?datum=${y}`,
       days: -1,
+      key: `zeit|${y}|${missing.length}`,
     });
   // Zyklus-Leistungen (2-monatlich … jährlich), die nach Ausführung abgerechnet werden und fällig sind
-  for (const v of (await dueCycleServices(sql, today)).filter((x) => keepSite(x.site_id))) {
+  const cycle = REMIND_CYCLE_SERVICES ? await dueCycleServices(sql, today) : [];
+  for (const v of cycle.filter((x) => keepSite(x.site_id))) {
     const d = dayDiff(today, v.next_due);
     out.push({
       area: 'Leistungen',
@@ -287,6 +307,7 @@ export async function collectReminders(
       text: `${c.label}: ${c.detail}`,
       href: '/einstellungen/system',
       days: -999,
+      key: null,
     });
   // Doppelte Rechnungsnummern (App + Fortytools) und mögliche Doppelrechnungen
   const dupNos = await duplicateInvoiceNumbers(sql);
@@ -298,17 +319,15 @@ export async function collectReminders(
       href: '/einstellungen/nummernkreise',
       days: -999,
     });
-  const twins = await duplicateInvoiceContent(sql);
-  if (twins.length)
+  // je Fall eine Meldung – einzeln prüfen und abschließen (Ahmed 29.12.)
+  for (const t of await duplicateInvoiceContent(sql))
     out.push({
       area: 'System',
       level: 'rot',
-      text: `Mögliche Doppelrechnung (gleicher Kunde, Betrag, Zeitraum): ${twins
-        .slice(0, 5)
-        .map((t) => t.invoices.map((i) => i.number).join(' / '))
-        .join('; ')}${twins.length > 5 ? ' …' : ''}`,
+      text: `Mögliche Doppelrechnung ${t.invoices.map((i) => i.number).join(' / ')}: ${t.customer}, ${(Number(t.gross_cents) / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })}, ${t.period}`,
       href: '/einstellungen/nummernkreise',
       days: -999,
+      key: `twin|${t.invoices.map((i) => i.number).join('/')}`,
     });
   // Firmenweites (Nachunternehmer, Fahrzeuge, Eigen-Compliance, Rechnungseingang, Firma) gehört zum Hauptsitz
   const COMPANY = ['Nachunternehmer', 'Fahrzeuge', 'Eigen-Compliance', 'Rechnungseingang', 'Firma'];
@@ -376,7 +395,8 @@ export async function sendDailyReminders(
   const claimed = await sql`update app.reminder_settings set last_sent = ${today}
                              where id = 1 and (last_sent is null or last_sent < ${today}) returning id`;
   if (!claimed.length) return 'aus';
-  const list = await collectReminders(sql, today);
+  const done = await ackedKeys(sql);
+  const list = (await collectReminders(sql, today)).filter((r) => !done.has(reminderKey(r, today) ?? ''));
   if (!list.length) return 'nichts';
   const { actual, redirected } = resolveRecipients(env, s.emails);
   await deps.mailer.send({

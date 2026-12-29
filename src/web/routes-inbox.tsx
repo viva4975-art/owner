@@ -1,14 +1,16 @@
 import { listOutages, OUTAGE_KIND } from '../services/subcontract-outages.js';
+import { createHash } from 'node:crypto';
 import type { Context } from 'hono';
 import type { Child, FC } from 'hono/jsx';
 import { MAIN_BRANCH_ID, rowInBranch, tasksInBranch } from '../services/branches.js';
 import { billingGaps } from '../services/billing-gaps.js';
 import { listArticles, listDevices } from '../services/inventory.js';
-import { collectReminders } from '../services/reminders.js';
+import { ackInbox, ackedKeys, listAcks, reopenInbox } from '../services/inbox-acks.js';
+import { collectReminders, reminderKey } from '../services/reminders.js';
 import { addDays } from '../domain/time/holidays.js';
 import { todayBerlin } from '../domain/invoice/calc.js';
 import { ABSENCE_LABEL, listAbsences, plannedAtSites } from '../services/absences.js';
-import { listTasks, type Task } from '../services/crm.js';
+import { listTasks, setTaskDone, type Task } from '../services/crm.js';
 import { countWithoutShift, hrReminders, permitWarningsForSites } from '../services/employees.js';
 import { missingDocs } from '../services/hr-required-docs.js';
 import { listTickets } from '../services/qm.js';
@@ -41,8 +43,8 @@ export const INBOX_KIND: Record<InboxKind, { label: string; icon: string; tone: 
   aufgabe: { label: 'Aufgabe', icon: 'check2', tone: 'n' },
   erinnerung: { label: 'Fristen & Hinweise', icon: 'bell', tone: 'n' },
 };
-/** Fristen & Hinweise stehen im Eingang, zählen aber nicht als offen */
-export const countsInInbox = (i: InboxItem) => i.kind !== 'erinnerung';
+/** Fristen & Hinweise und alles, was erst noch abläuft, stehen im Eingang, zählen aber nicht als offen */
+export const countsInInbox = (i: InboxItem) => i.kind !== 'erinnerung' && !i.soon;
 
 export interface InboxItem {
   key: string;
@@ -56,6 +58,10 @@ export interface InboxItem {
   status: 'neu' | 'in Arbeit';
   due?: string | null | undefined;
   who?: string | null | undefined;
+  /** Frist liegt noch in der Zukunft (läuft erst ab) – zählt nicht in den Summen (Ahmed 29.12.) */
+  soon?: boolean | undefined;
+  /** Schlüssel zum Abschließen von Hand (nur Fristen & Hinweise) */
+  ack?: string | undefined;
   /** kleine Knöpfe direkt in der Zeile (z. B. Genehmigen) */
   actions?: Child;
 }
@@ -247,6 +253,8 @@ export async function inboxItems(
       status: 'neu',
       due: t.due_date,
       who: t.assignee,
+      soon: t.entity_type === 'tender' && !!t.due_date && t.due_date > today,
+      ack: t.entity_type === 'tender' ? `k:${t.id}` : undefined,
       actions: (
         <form method="post" action={`/aufgaben/${t.id}/erledigt`}>
           <input type="hidden" name="done" value="1" />
@@ -315,6 +323,7 @@ export async function inboxItems(
       href: ol ? `/team/${p.id}` : `/personal/${p.id}`,
       status: 'neu',
       due: worst.until,
+      soon: left !== null && left >= 0,
     });
   }
   for (const q of quals) {
@@ -329,6 +338,7 @@ export async function inboxItems(
       href: `/personal/${q.employee_id}#qualifikationen`,
       status: 'neu',
       due: q.valid_until,
+      soon: !over,
     });
   }
   const docs = sheets0.filter((r) => rowInBranch(sc, { employee_id: r.employee_id }));
@@ -336,6 +346,7 @@ export async function inboxItems(
   if (docRows.length)
     items.push({
       key: 'docs',
+      ack: `docs|${idKey(docRows.map((r) => r.employee_id))}`,
       kind: 'erinnerung',
       date: today,
       title: `Pflichtunterlagen fehlen bei ${docRows.length} Mitarbeitenden`,
@@ -353,6 +364,7 @@ export async function inboxItems(
     const n = sheetRows.length;
     items.push({
       key: 'sheets',
+      ack: `sheets|${idKey(sheetRows.map((r) => r.employee_id + r.sheets.join()))}`,
       kind: 'erinnerung',
       date: today,
       title: `${n} ${n === 1 ? 'Stundenliste' : 'Stundenlisten'} noch nicht unterschrieben`,
@@ -393,15 +405,25 @@ export async function inboxItems(
       });
   // alle übrigen Fristen und Hinweise (früher eigene Seite „Erinnerungen“ und Karte „Hinweise“)
   if (withReminders && !ol) items.push(...(await reminderItems(deps, c, today, tasks)));
+  // von Hand abgeschlossene Fristen & Hinweise ausblenden
+  const done = items.some((i) => i.ack) ? await ackedKeys(sql) : new Set<string>();
+  const open = items.filter((i) => !i.ack || !done.has(i.ack));
   // dringend zuerst (überfällig/heute), dann nach Art (Entscheidungen vor Aufgaben), dann neueste Meldung
   const rank = (i: InboxItem) =>
     i.tags.some((t) => t.tone === 'err') ? 0 : i.tags.some((t) => t.tone === 'warn') ? 1 : 2;
   const kinds = Object.keys(INBOX_KIND);
-  return items.sort(
+  return open.sort(
     (a, b) =>
       rank(a) - rank(b) || kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || b.date.localeCompare(a.date),
   );
 }
+
+/** kurzer Schlüssel für eine Menge von Personen/Dingen: kommt jemand dazu, ist es ein neuer Hinweis */
+const idKey = (ids: string[]) =>
+  createHash('sha256')
+    .update([...ids].sort().join())
+    .digest('hex')
+    .slice(0, 24);
 
 /** Fristen (tägliche Mail) und Hinweise als Eingang-Zeilen, ohne das, was dort schon als Eintrag steht. */
 async function reminderItems(deps: Ctx['deps'], c: Context<AppEnv>, today: string, tasks: Task[]) {
@@ -428,6 +450,8 @@ async function reminderItems(deps: Ctx['deps'], c: Context<AppEnv>, today: strin
       add(`e:${i}:${r.href}`, r.text, r.href, {
         sub: r.area,
         due,
+        soon: !!due && due > today,
+        ack: reminderKey(r, today) ?? undefined,
         tags: r.level === 'rot' ? [{ t: 'dringend', tone: 'err' }] : [],
       });
     }
@@ -441,6 +465,7 @@ async function reminderItems(deps: Ctx['deps'], c: Context<AppEnv>, today: strin
         '/personal?status=aktiv&einsatz=ohne',
         {
           sub: 'Planung',
+          ack: `noshift|${n}`,
         },
       );
   }
@@ -454,6 +479,7 @@ async function reminderItems(deps: Ctx['deps'], c: Context<AppEnv>, today: strin
     for (const d of over)
       add(`s:${d.id}`, `Unterschrift überfällig: ${d.title}`, `/personal/dokumente/${d.id}`, {
         sub: `${d.open} offen`,
+        ack: `sign|${d.id}`,
         tags: [{ t: 'überfällig', tone: 'err' }],
       });
   }
@@ -468,12 +494,15 @@ async function reminderItems(deps: Ctx['deps'], c: Context<AppEnv>, today: strin
       add(`g:${d.id}`, `Geräteprüfung ${d.name} am ${dateDe(d.next_inspection)}`, `/geraete/${d.id}`, {
         sub: 'Geräte',
         due: d.next_inspection,
+        soon: d.days! > 0,
+        ack: `geraet|${d.id}|${d.next_inspection}|${d.days! < 0}`,
         tags: d.days! < 0 ? [{ t: 'überfällig', tone: 'err' }] : [],
       });
   if (company && may('/artikel')) {
     const re = await listArticles(sql, { reorder: true });
     if (re.length)
       add('reorder', `${re.length} Artikel nachbestellen`, '/artikel', {
+        ack: `reorder|${idKey(re.map((a) => a.id))}`,
         sub: re
           .slice(0, 6)
           .map((a) => a.name)
@@ -484,10 +513,23 @@ async function reminderItems(deps: Ctx['deps'], c: Context<AppEnv>, today: strin
 }
 
 /** Eine Zeile im Eingang (auch auf der Startseite). */
-export const InboxRow: FC<{ i: InboxItem }> = ({ i }) => {
+export const InboxRow: FC<{ i: InboxItem; pick?: boolean }> = ({ i, pick }) => {
   const k = INBOX_KIND[i.kind];
   return (
     <div class="ib-row">
+      {pick && (
+        <span class="ib-pick">
+          {i.ack && (
+            <input
+              type="checkbox"
+              name="ids"
+              value={i.ack}
+              form="ib-done"
+              aria-label={`markieren: ${i.title}`}
+            />
+          )}
+        </span>
+      )}
       <span class="ib-dot" style={DOT[k.tone]}>
         <Icon name={k.icon} size={17} />
       </span>
@@ -529,7 +571,7 @@ export const InboxRow: FC<{ i: InboxItem }> = ({ i }) => {
 /** Startseite: die wichtigsten fünf Einträge aus dem Eingang (Audit 25.12. – eine Stelle für alles Offene). */
 export const InboxTop: FC<{ items: InboxItem[] }> = ({ items }) => {
   const open = items.filter(countsInInbox);
-  const more = items.length - open.length;
+  const more = items.filter((i) => i.kind === 'erinnerung').length;
   const top = [
     ...open,
     ...items.filter((i) => !countsInInbox(i) && i.tags.some((t) => t.tone === 'err')),
@@ -582,7 +624,45 @@ const DOT: Record<string, string> = {
 };
 
 export function registerInboxRoutes(ctx: Ctx) {
-  const { app, deps, page } = ctx;
+  const { app, deps, page, back } = ctx;
+  const { sql } = deps;
+  /** Abgeschlossenes sehen/wieder öffnen: nur, wer die Seite dahinter öffnen darf; Objektleitung nur Eigenes */
+  const mayAck = (c: Context<AppEnv>, a: { href: string; done_by: string }) =>
+    canAccess(c.get('user').role, a.href.split(/[?#]/)[0]!) &&
+    (c.get('user').role !== 'objektleitung' || a.done_by === c.get('actor'));
+
+  app.post('/eingang/abschliessen', async (c) => {
+    const b = await c.req.parseBody({ all: true });
+    const ids = new Set([b.ids ?? []].flat().map(String));
+    // nur, was die Person gerade selbst im Eingang sieht
+    const items = (await inboxItems(deps, c)).filter((i) => i.ack && ids.has(i.ack));
+    // Ausschreibungs-Fristen sind Aufgaben → dort erledigen
+    const tasks = items.filter((i) => i.ack!.startsWith('k:'));
+    for (const t of tasks) await setTaskDone(sql, t.ack!.slice(2), true, c.get('actor'));
+    const n = await ackInbox(
+      sql,
+      items.filter((i) => !tasks.includes(i)).map((i) => ({ key: i.ack!, title: i.title, href: i.href })),
+      c.get('actor'),
+    );
+    forgetInboxCount();
+    const to = typeof b.zurueck === 'string' && /^\/eingang(\?|$)/.test(b.zurueck) ? b.zurueck : '/eingang';
+    const all = n + tasks.length;
+    return back(
+      c,
+      `${to}#g-erinnerung`,
+      all
+        ? { ok: `${all} ${all === 1 ? 'Eintrag' : 'Einträge'} abgeschlossen.` }
+        : { fehler: 'Bitte zuerst Einträge ankreuzen.' },
+    );
+  });
+
+  app.post('/eingang/wieder-oeffnen', async (c) => {
+    const key = String((await c.req.parseBody()).key ?? '');
+    const a = (await listAcks(sql)).find((x) => x.key === key);
+    if (a && mayAck(c, a)) await reopenInbox(sql, key, c.get('actor'));
+    forgetInboxCount();
+    return back(c, '/eingang', { ok: 'Eintrag wieder geöffnet.' });
+  });
 
   app.get('/eingang', async (c) => {
     const all = await inboxItems(deps, c);
@@ -596,7 +676,10 @@ export function registerInboxRoutes(ctx: Ctx) {
         (!art || i.kind === art) &&
         (!mine || (i.who ? names.includes(i.who.toLowerCase()) : i.kind !== 'aufgabe')),
     );
-    const count = (k: InboxKind) => all.filter((i) => i.kind === k).length;
+    const has = (k: InboxKind) => all.some((i) => i.kind === k);
+    // Zahl je Art ohne das, was erst noch abläuft
+    const count = (k: InboxKind) => all.filter((i) => i.kind === k && !i.soon).length;
+    const acks = (await listAcks(sql)).filter((a) => mayAck(c, a));
     const chip = (label: string, href: string, on: boolean, n?: number) => (
       <a class={`chip${on ? ' on' : ''}`} href={href}>
         {label}
@@ -622,7 +705,7 @@ export function registerInboxRoutes(ctx: Ctx) {
         <div class="ib-bar">
           {chip('Alle offen', q({ art: undefined }), !art, open)}
           {(Object.keys(INBOX_KIND) as InboxKind[])
-            .filter((k) => count(k) > 0)
+            .filter(has)
             .map((k) => chip(INBOX_KIND[k].label, q({ art: k }), art === k, count(k)))}
           <span style="flex:1" />
           {chip('Mir zugewiesen', q({ zustaendig: mine ? undefined : 'ich' }), mine)}
@@ -636,24 +719,74 @@ export function registerInboxRoutes(ctx: Ctx) {
               .map((g) => {
                 const grp = rows.filter((i) => i.kind === g);
                 const kg = INBOX_KIND[g];
+                const now = grp.filter((i) => !i.soon).length;
+                const pick = g === 'erinnerung' && grp.some((i) => i.ack);
                 return (
-                  <details class="card ib-grp" open={!!art || grp.length <= 8}>
+                  <details class="card ib-grp" id={`g-${g}`} open={!!art || grp.length <= 8}>
                     <summary>
                       <span class="ib-dot" style={DOT[kg.tone]}>
                         <Icon name={kg.icon} size={15} />
                       </span>
                       <b>{kg.label}</b>
-                      <span class="ib-n">{grp.length}</span>
+                      {now > 0 && <span class="ib-n">{now}</span>}
+                      {grp.length > now && (
+                        <span class="small mut">
+                          {now > 0 ? '+ ' : ''}
+                          {grp.length - now} demnächst
+                        </span>
+                      )}
                     </summary>
+                    {pick && (
+                      <form id="ib-done" method="post" action="/eingang/abschliessen" class="bulkbar ib-bulk">
+                        <input type="hidden" name="zurueck" value={q({})} />
+                        <label class="chk">
+                          <input
+                            type="checkbox"
+                            onclick="document.querySelectorAll('input[name=ids][form=ib-done]').forEach(function(x){x.checked=this.checked}.bind(this))"
+                          />{' '}
+                          alle markieren
+                        </label>
+                        <span class="small mut">Ankreuzen, dann als abgeschlossen melden</span>
+                        <button class="btn sm">
+                          <Icon name="check" size={14} /> Markierte als abgeschlossen melden
+                        </button>
+                      </form>
+                    )}
                     <div class="ib-list">
                       {grp.map((i) => (
-                        <InboxRow i={i} />
+                        <InboxRow i={i} pick={pick} />
                       ))}
                     </div>
                   </details>
                 );
               })}
           </div>
+        )}
+        {acks.length > 0 && (!art || art === 'erinnerung') && (
+          <details class="card ib-grp" style="margin-top:10px">
+            <summary>
+              <b>Abgeschlossene Fristen & Hinweise</b>
+              <span class="small mut">{acks.length}</span>
+            </summary>
+            <div class="ib-list">
+              {acks.map((a) => (
+                <div class="ib-row">
+                  <div class="ib-main">
+                    <a class="ib-title" href={a.href}>
+                      {a.title}
+                    </a>
+                    <div class="ib-sub">
+                      abgeschlossen am {dateDe(todayBerlin(a.done_at))} von {a.done_by}
+                    </div>
+                  </div>
+                  <form method="post" action="/eingang/wieder-oeffnen" class="ib-act">
+                    <input type="hidden" name="key" value={a.key} />
+                    <button class="btn sm sec">wieder öffnen</button>
+                  </form>
+                </div>
+              ))}
+            </div>
+          </details>
         )}
         <p class="small mut" style="margin-top:10px">
           Erledigte Einträge verschwinden von selbst.{' '}

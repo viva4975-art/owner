@@ -62,7 +62,7 @@ export const CockpitRow: FC<{ d: CockpitData }> = ({ d }) => {
               n={d.personal.permits}
               color="#D23B3B"
               label="Aufenthalt"
-              sub="läuft ab / fehlt"
+              sub="abgelaufen / fehlt"
               href="/eingang?art=personal"
             />
             <Ring

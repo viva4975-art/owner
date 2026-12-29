@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Sql } from '../db/client.js';
 import { todayBerlin } from '../domain/invoice/calc.js';
 import { addDays } from '../domain/time/holidays.js';
-import { collectReminders, saveReminderSettings, sendDailyReminders } from './reminders.js';
+import { ackInbox, ackedKeys, reopenInbox } from './inbox-acks.js';
+import { collectReminders, reminderKey, saveReminderSettings, sendDailyReminders } from './reminders.js';
 import { type FakeMailer, dbAvailable, freshDatabase, testDeps } from './testing.js';
 import type { Deps } from './workflow.js';
 
@@ -53,5 +54,21 @@ describe.skipIf(!available)('Erinnerungen (Datenbank)', () => {
     expect((await collectReminders(sql, today)).find((r) => r.area === 'Firma')?.level).toBe('rot');
     await sql`update app.company set aue_permit_unlimited = true where id = 1`;
     expect((await collectReminders(sql, today)).some((r) => r.area === 'Firma')).toBe(false);
+  });
+
+  it('Abschließen: gilt an Folgetagen, neue Frist oder überfällig = wieder da', async () => {
+    const hu = async (d: string) =>
+      (await collectReminders(sql, d)).find((r) => r.text.includes('M-VD 123: HU'))!;
+    const k1 = reminderKey(await hu(today), today)!;
+    expect(await ackInbox(sql, [{ key: k1, title: 'HU', href: '/x' }], 't')).toBe(1);
+    expect(await ackInbox(sql, [{ key: k1, title: 'HU', href: '/x' }], 't')).toBe(0);
+    const morgen = addDays(today, 1);
+    expect((await ackedKeys(sql)).has(reminderKey(await hu(morgen), morgen)!)).toBe(true);
+    const spaeter = addDays(today, 11);
+    expect(reminderKey(await hu(spaeter), spaeter)).not.toBe(k1);
+    await sql`update app.vehicles set hu_due = ${addDays(today, 5)}`;
+    expect(reminderKey(await hu(today), today)).not.toBe(k1);
+    await reopenInbox(sql, k1, 't');
+    expect((await ackedKeys(sql)).size).toBe(0);
   });
 });

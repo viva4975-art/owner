@@ -7091,3 +7091,13 @@ Testadresse.
   QR-Aushang, App-Aushang, Stellenplakat, Foto-PDF/-Stempel, Glas/Tiefgarage/Grundreinigung-Druck, Druckkopf der App-Seiten,
   Anmeldung. Bewusst ohne Slogan (zu klein zum Lesen): Kopfzeile der App/Apps (≈ 30 px), Seitenleiste, Geräte-Etiketten.
   Briefpapier und Mail-Signatur hatten ihn schon. Archivierte PDFs bleiben unverändert.
+- 2026-12-29: **Eingang: Fristen & Hinweise abschließen, Turnus-Erinnerungen aus, „demnächst“ zählt nicht** (Ahmed):
+  Gruppe „Fristen & Hinweise“ mit Häkchen je Zeile + „alle markieren“ → „Markierte als abgeschlossen melden“
+  (`/eingang/abschliessen`, `src/services/inbox-acks.ts`, `app.inbox_acks`, Migration `20270241000001`, Protokoll). Gilt für
+  alle Benutzer und die tägliche Erinnerungs-Mail; unten „Abgeschlossene Fristen & Hinweise“ mit „wieder öffnen“. Gemerkt
+  wird Sache + Frist + Stand (`reminderKey`): neue Frist, neuer Fall oder „jetzt überfällig“ = erscheint wieder. An der
+  Sache selbst ändert sich nichts; Ausschreibungs-Fristen erledigen die Aufgabe. Server-Störungen sind nicht abschließbar.
+  Mögliche Doppelrechnungen stehen einzeln (Nummern, Kunde, Betrag, Zeitraum). **Erinnerungen an fällige Turnus-Leistungen
+  (Tiefgarage, 2-monatlich … jährlich) abgeschaltet** (`REMIND_CYCLE_SERVICES = false` in `reminders.ts`, auf true =
+  wieder an); „fällig seit“ am Objekt unter „Leistungen verrichten“ bleibt. **Zahlen** (Gruppen, Pillen, Menüpunkt,
+  Startseite, Ring „Aufenthalt“) zählen nur, was fehlt/abgelaufen ist; was erst abläuft, steht als „+ n demnächst“.

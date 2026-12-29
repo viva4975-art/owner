@@ -90,7 +90,7 @@ const RULES: [RegExp, Role[]][] = [
   [/^\/arbeitskleidung(\/|$)/, ['admin', 'buchhaltung', 'personal']],
   [/^\/(aufgaben|geplant)(\/|$)/, ALL],
   // Eingang (neue Oberfläche): Inhalte je Rolle gefiltert (routes-inbox)
-  [/^\/eingang$/, ALL],
+  [/^\/eingang(\/|$)/, ALL],
   // Formular-Baukasten: ausfüllen alle (Objektleitung nur eigene Objekte/Leute), Vorlagen nur Büro (Prüfung in der Route)
   [/^\/formulare(\/|$)/, ALL],
   [/^\/(dateien|api\/uploads)(\/|$)/, ALL],

@@ -4,6 +4,7 @@ import { isoWeekOf } from '../domain/invoice/calc.js';
 import { AbsenceKindPicker, DateRangePicker } from './absence-kind-picker.js';
 import { safeReturn } from './routes-planning-board.js';
 import { canAccess } from './permissions.js';
+import { registerLeavePlanRoutes } from './routes-leave-plan.js';
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
 import type { Child, FC } from 'hono/jsx';
@@ -242,7 +243,8 @@ const PlanTable: FC<{ plans: ShiftPlanRow[]; show: 'employee' | 'site' | 'both';
   </div>
 );
 
-export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
+export function registerPlanningRoutes(ctx: Ctx) {
+  const { app, deps, page, back, shells } = ctx;
   const { sql } = deps;
 
   // Tafel und „Termin oder Terminserie planen“: routes-planning-board.tsx
@@ -810,6 +812,7 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
         count: ov.length,
       },
       { key: 'alle', label: 'Alle', href: '/urlaub/alle' },
+      { key: 'planung', label: 'Planung drucken', href: '/urlaub/planung' },
       // Konten und Auswertungen an derselben Stelle (Audit 25.12.)
       ...(
         [
@@ -835,6 +838,8 @@ export function registerPlanningRoutes({ app, deps, page, back, shells }: Ctx) {
       </>,
     );
   };
+
+  registerLeavePlanRoutes(ctx, urlaubShell);
 
   app.get('/urlaub', async (c) => {
     const t0 = todayBerlin();

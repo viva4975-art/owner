@@ -7065,3 +7065,12 @@ Testadresse.
   - Behoben nebenbei: Kosten-Vorschlag für Kontoumsätze nahm bei aufgeteilten Umsätzen zufällig eine Zeile → jetzt die größte.
   - **Browser-Tests** laufen wieder: Eingabefenster ist in automatischen Tests aus (`localStorage vd_dlg=on` schaltet es ein),
     Zurück/Vor über `e2e/hilfe.mjs`, veraltete Erwartungen angepasst.
+- 2026-12-29: **Urlaubsplanung zum Ankreuzen drucken** (Ahmed, nach seiner Vorlage „Urlaubsplanung 2027 – Bayern“): Urlaub &
+  Krankheit → Reiter **„Planung drucken“** (`/urlaub/planung`, `routes-leave-plan.tsx`, `src/services/leave-plan.ts`,
+  `src/pdf/leave-plan.ts`): je Mitarbeiter/in genau eine Seite A4 hoch mit Logo, zwölf Monate mit Kästchen Mo–Fr (Sa/So nur
+  bei Einsatz an dem Tag), Feiertage und Schulferien Bayern, KW; vorausgefüllt Name, Personal-Nr., Objekt(e), Objektleitung,
+  Urlaubsanspruch des Jahres, „Abgabe bis“. Objektleitung druckt nur ihre im Jahr eingeplanten Leute (ohne Einsatz: zugeordnete),
+  Büro alle bzw. je Objektleitung; alle, nur Markierte oder leere Vorlage. Es wird nichts gespeichert – genehmigter Urlaub
+  muss weiter eingetragen werden. Kalender immer Bayern (auch für Stuttgart). Test `leave-plan.db.test.ts`.
+  **Fund:** Sommerferien 2027 standen in der App ab 30.07., amtlich ist der **02.08.2027** (Ferienordnung) → korrigiert
+  (`school-holidays.ts`). Schulen mit schon eingetragenen Ferien/Schließzeiten 2027: 30.07. prüfen.

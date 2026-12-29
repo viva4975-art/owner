@@ -1604,6 +1604,7 @@ export const SECTION_TABS: SectionTab[][] = [
     { label: 'Kalender', href: '/urlaub/kalender', own: true },
     { label: 'Überschneidungen', href: '/urlaub/ueberschneidungen', own: true },
     { label: 'Alle', href: '/urlaub/alle', own: true },
+    { label: 'Planung drucken', href: '/urlaub/planung', own: true },
     { label: 'Urlaubskonten', href: '/auswertungen/urlaub' },
     { label: 'Krankheitstage', href: '/auswertungen/krankheit' },
     { label: 'Ausfallzeiten', href: '/auswertungen/ausfallzeiten' },

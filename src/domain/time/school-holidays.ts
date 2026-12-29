@@ -19,7 +19,7 @@ export const SCHOOL_HOLIDAYS_BY: { name: string; from: string; to: string }[] = 
   { name: 'Faschingsferien 2027', from: '2027-02-08', to: '2027-02-12' },
   { name: 'Osterferien 2027', from: '2027-03-22', to: '2027-04-02' },
   { name: 'Pfingstferien 2027', from: '2027-05-18', to: '2027-05-28' },
-  { name: 'Sommerferien 2027', from: '2027-07-30', to: '2027-09-13' },
+  { name: 'Sommerferien 2027', from: '2027-08-02', to: '2027-09-13' },
   { name: 'Herbstferien 2027', from: '2027-11-02', to: '2027-11-05' },
   { name: 'Weihnachtsferien 2027', from: '2027-12-24', to: '2028-01-07' },
   { name: 'Faschingsferien 2028', from: '2028-02-28', to: '2028-03-03' },

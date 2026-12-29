@@ -107,19 +107,20 @@ export function registerLeavePlanRoutes(
               <table class="list">
                 <thead>
                   <tr>
-                    <th style="width:44px;padding-left:14px!important"></th>
-                    <th>Mitarbeiter/in</th>
+                    <th style="padding-left:42px!important">Mitarbeiter/in</th>
                     <th>Objekte</th>
                   </tr>
                 </thead>
                 <tbody>
                   {list.map((e) => (
                     <tr>
-                      <td style="padding-left:14px!important">
-                        <input type="checkbox" name="p" value={e.personnel_no} aria-label={e.name} />
-                      </td>
                       <td>
-                        <b>{e.name}</b> <span class="mut small">Nr. {e.personnel_no}</span>
+                        <label style="display:flex;gap:10px;align-items:center;padding-left:12px;cursor:pointer">
+                          <input type="checkbox" name="p" value={e.personnel_no} aria-label={e.name} />
+                          <span>
+                            <b>{e.name}</b> <span class="mut small">Nr. {e.personnel_no}</span>
+                          </span>
+                        </label>
                       </td>
                       <td class="small">{e.sites.map((s) => s.name).join(', ') || '–'}</td>
                     </tr>

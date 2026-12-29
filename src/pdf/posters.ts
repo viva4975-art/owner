@@ -703,7 +703,7 @@ export async function embedSketches(
 /** Logo auf Aushängen: groß (Ahmed 15.10.: „Logo viel größer“) – 230 pt ≈ 8 cm breit */
 export const POSTER_LOGO_W = 230;
 /** Inhaltsbereich schlanker Seiten (FormDoc.newPage({ plain: true, logoWidth: POSTER_LOGO_W })) */
-const PLAIN_TOP = Math.round(22 + (96 / 420) * POSTER_LOGO_W + 18);
+const PLAIN_TOP = Math.round(22 + (291 / 1082) * POSTER_LOGO_W + 18);
 const PLAIN_BOTTOM = 806;
 const BORDEAUX = FORM_COLORS.BORDEAUX;
 const WHITE = rgb(1, 1, 1);

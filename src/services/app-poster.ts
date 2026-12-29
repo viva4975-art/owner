@@ -15,7 +15,7 @@ export const webAppUrl = (base?: string | null) =>
 
 const FONT = resolve('assets/fonts/inter/Inter-Regular.ttf');
 const FONT_BOLD = resolve('assets/fonts/inter/Inter-SemiBold.ttf');
-const LOGO = resolve('assets/web/logo-hell.png');
+const LOGO = resolve('assets/web/logo-slogan-hell.png');
 const W = 1654; // A4 bei 200 dpi
 const H = 2339;
 const BORDEAUX = '#7D1435';
@@ -66,8 +66,8 @@ export async function appPosterJpeg(base?: string | null): Promise<Buffer> {
     top: 0,
     left: 0,
   });
-  const logo = await sharp(LOGO).resize({ height: 170 }).png().toBuffer({ resolveWithObject: true });
-  layers.push({ input: logo.data, top: 70, left: center(logo.info.width) });
+  const logo = await sharp(LOGO).resize({ height: 205 }).png().toBuffer({ resolveWithObject: true });
+  layers.push({ input: logo.data, top: 42, left: center(logo.info.width) });
   const t1 = await text('Unsere App für alle Mitarbeitenden', {
     size: 58,
     bold: true,

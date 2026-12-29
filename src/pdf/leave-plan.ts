@@ -12,7 +12,7 @@ import { embedUiFonts } from './fonts.js';
  * genau eine Seite A4 hoch mit Logo, zwölf Monate mit Kästchen je Arbeitstag, Feiertage und Schulferien Bayern.
  */
 
-const LOGO = fileURLToPath(new URL('../../assets/web/logo-transparent.png', import.meta.url));
+const LOGO = fileURLToPath(new URL('../../assets/web/logo-slogan.png', import.meta.url));
 const W = 595.28;
 const H = 841.89;
 const M = 28;
@@ -130,9 +130,9 @@ export async function renderLeavePlanPdf(p: {
     };
 
     // Kopf
-    const lh = 40;
+    const lh = 46;
     const lw = (logo.width / logo.height) * lh;
-    pg.drawImage(logo, { x: W - M - lw, y: H - 22 - lh, width: lw, height: lh });
+    pg.drawImage(logo, { x: W - M - lw, y: H - 17 - lh, width: lw, height: lh });
     text(`Urlaubsplanung ${p.year}`, M, 42, 20, bold);
     text(
       'Bitte die gewünschten Urlaubstage ankreuzen und bei der Objektleitung abgeben.',

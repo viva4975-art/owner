@@ -130,7 +130,7 @@ const PRINT_CSS = `@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}bo
 .sheet.two{break-inside:auto;overflow:visible}.sheet.two tr,.sheet.two .sig-row{break-inside:avoid}
 .sheet-blank{height:1px;page-break-after:always;break-after:page}
 .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #5A0E27;padding-bottom:6px;margin-bottom:8px}
-.hd h1{margin:0 0 3px;font-size:19px;color:#5A0E27}.hd .logo{height:42px;margin-bottom:4px}.hd .m{font-size:12px;color:#292524;line-height:1.5}.hd .r{text-align:right}
+.hd h1{margin:0 0 3px;font-size:19px;color:#5A0E27}.hd .logo{height:50px;margin-bottom:4px}.hd .m{font-size:12px;color:#292524;line-height:1.5}.hd .r{text-align:right}
 .sig-row{display:flex;gap:40px;margin-top:22px}.sig{flex:1}.sig-box{height:54px;border-bottom:1px solid #444;display:flex;align-items:flex-end}.sig-box img{max-height:52px}
 .sig-l{font-size:11px;color:#57534e;margin-top:3px}.legal{font-size:10px;color:#78716c;margin-top:10px}
 .bar{text-align:center;padding:10px;background:#f4f3f1}.bar button{font:inherit;padding:8px 18px;border-radius:8px;border:0;background:#5A0E27;color:#fff;cursor:pointer}
@@ -166,7 +166,7 @@ export function registerTimesheetRoutes({ app, deps, page, back, shells }: Ctx) 
         );
     return `<div class="sheet"><div class="hd"><div><h1>Stundenliste ${esc(monthLabel(s.month))}${s.onlySite ? ` – Objekt ${esc(s.onlySite)}` : ''}</h1>
 <div class="m"><b>${esc(s.employee.name)}</b> · Personalnr. ${esc(s.employee.personnel_no)}${s.employee.weekly_hours ? ` · ${String(Number(s.employee.weekly_hours)).replace('.', ',')} Std./Woche` : ''}<br>Zeitraum ${dateDe(s.from)} – ${dateDe(s.to)}</div></div>
-<div class="m r"><img src="/static/logo-transparent.png" alt="Viva-Deluxe" class="logo"><br><b>${esc(co?.name)}</b> · ${esc(co?.street)} · ${esc(co?.postal_code)} ${esc(co?.city)}</div></div>
+<div class="m r"><img src="/static/logo-slogan.png" alt="Viva-Deluxe" class="logo"><br><b>${esc(co?.name)}</b> · ${esc(co?.street)} · ${esc(co?.postal_code)} ${esc(co?.city)}</div></div>
 ${sheetTableHtml(s)}${sigHtml}
 <div class="legal">Aufzeichnung nach § 17 MiLoG (Beginn, Ende und Dauer der täglichen Arbeitszeit; Aufbewahrung mindestens 2 Jahre). Pausen nach § 4 ArbZG. Erstellt am ${dateDe(todayBerlin())}.</div></div>`;
   };

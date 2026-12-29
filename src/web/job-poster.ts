@@ -145,7 +145,7 @@ body{margin:0;background:#e9e7e8;font-family:Inter,system-ui,-apple-system,"Sego
 .hd{background:#5A0E27;color:#fff;padding:2.2em 2.7em 2em;position:relative;overflow:hidden}
 .hd:after{content:"";position:absolute;right:-6em;top:-6em;width:18em;height:18em;border-radius:50%;background:rgba(255,255,255,.06)}
 .hd .top{display:flex;justify-content:space-between;align-items:center;gap:1em}
-.hd img{height:4.6em;display:block}
+.hd img{height:5.5em;display:block}
 .hd .tag{font-size:.75em;letter-spacing:.14em;text-transform:uppercase;opacity:.85;text-align:right;line-height:1.5}
 .hd h1{font-size:2.9em;line-height:1.08;margin:.7em 0 0;font-weight:800;letter-spacing:-.01em}
 .hd .sub{margin-top:.6em;display:flex;flex-wrap:wrap;gap:.5em;font-size:.95em}
@@ -181,7 +181,7 @@ li svg{flex:none;width:1.1em;height:1.1em;margin-top:.12em;color:#1f9d55}
 @media print{body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;height:296mm}}
 </style></head><body><div class="bar"><button onclick="print()">Drucken / als PDF speichern</button> <button id="jpg" type="button">Als Bild speichern / teilen</button>${waUrl ? ` <a class="wa" href="${esc(waUrl)}" target="_blank" rel="noopener">WhatsApp testen</a>` : ''}</div>
 <div class="sheet" id="sheet"><div class="in" id="in">
-<div class="hd"><div class="top"><img src="/static/logo-hell.png" alt="Viva-Deluxe"><div class="tag">${esc(T.de?.title ?? 'Stellenangebot')}<br>${esc([T.en?.title, T.tr?.title, T.pl?.title, T.ro?.title].filter(Boolean).join(' · '))}</div></div>
+<div class="hd"><div class="top"><img src="/static/logo-slogan-hell.png" alt="Viva-Deluxe"><div class="tag">${esc(T.de?.title ?? 'Stellenangebot')}<br>${esc([T.en?.title, T.tr?.title, T.pl?.title, T.ro?.title].filter(Boolean).join(' · '))}</div></div>
 <h1>${esc(p.title)}</h1><div class="sub">${p.job_type && p.job_type !== p.title ? `<span class="pill">${esc(p.job_type)}</span>` : ''}${p.city ? `<span class="pill">${esc(p.city)}</span>` : ''}</div></div>
 <div class="body">
 ${

@@ -11,7 +11,7 @@ import { embedUiFonts } from './fonts.js';
  * Einnahmen · Ausgaben · Bestand; „Übertrag“ am Seitenende und -anfang; Summenzeile, Kassensturz, Unterschriften.
  */
 
-const LOGO = fileURLToPath(new URL('../../assets/web/logo-transparent.png', import.meta.url));
+const LOGO = fileURLToPath(new URL('../../assets/web/logo-slogan.png', import.meta.url));
 
 const W = 841.89;
 const H = 595.28;
@@ -131,7 +131,7 @@ export async function renderCashbookPdf(p: CashbookPdf): Promise<Uint8Array> {
     y = H - M;
     // Logo links, Titel rechts
     if (logo) {
-      const lw = 150;
+      const lw = 172;
       const lh = (logo.height / logo.width) * lw;
       page.drawImage(logo, { x: M, y: y - lh, width: lw, height: lh });
     }

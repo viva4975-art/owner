@@ -143,10 +143,10 @@ export class FormDoc {
     this.kinds.set(this.page, plain ? 'plain' : 'bg');
     if (this.group) this.groups.set(this.page, this.group);
     if (plain && !this.logo) throw new Error('Logo nicht geladen (FormDoc.loadLogo)');
-    // Logo-Breite schlanker Seiten: 110 pt (Raumbuch, Berichte); Aushänge größer (Ahmed 15.10.)
-    const lw = o.logoWidth ?? 110;
+    // Logo-Breite schlanker Seiten: 160 pt (Raumbuch, Berichte; darunter ist der Slogan nicht lesbar); Aushänge größer (Ahmed 15.10.)
+    const lw = o.logoWidth ?? 160;
     const lh = this.logo ? (this.logo.height / this.logo.width) * lw : 0;
-    this.top = plain ? Math.max(74, Math.round(22 + lh + 18)) : TOP;
+    this.top = plain ? Math.max(74, Math.round(22 + lh + (o.logoWidth ? 18 : 12))) : TOP;
     this.bottom = q ? this.H - 36 : plain ? (this.pageNumbers ? 796 : 806) : BOTTOM;
     if (this.bg && !plain) this.page.drawImage(this.bg, { x: 0, y: 0, width: this.W, height: this.H });
     if (this.logo && plain)
@@ -166,7 +166,7 @@ export class FormDoc {
 
   /** Logo für schlanke Seiten laden (bei Briefpapier-Dokumenten nur nötig, wenn `newPage({ plain: true })` folgt) */
   async loadLogo() {
-    this.logo ??= await this.pdf.embedPng(await readFile(new URL('web/logo-transparent.png', ASSETS)));
+    this.logo ??= await this.pdf.embedPng(await readFile(new URL('web/logo-slogan.png', ASSETS)));
   }
 
   /** Platz prüfen, sonst neue Seite (optional mit Wiederholung z. B. eines Tabellenkopfs) */

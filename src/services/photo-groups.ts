@@ -88,7 +88,7 @@ export async function buildGroupPdf(
   pdf.setCreationDate(new Date(0));
   pdf.setModificationDate(new Date(0));
   const { regular, bold } = await embedUiFonts(pdf);
-  const logo = await pdf.embedPng(await readFile(resolve('assets/web/logo-transparent.png')));
+  const logo = await pdf.embedPng(await readFile(resolve('assets/web/logo-slogan.png')));
   const BORDEAUX = rgb(0x7d / 255, 0x14 / 255, 0x35 / 255);
   const DARK = rgb(0.1, 0.09, 0.1);
   const MUT = rgb(0.42, 0.4, 0.42);
@@ -117,7 +117,7 @@ export async function buildGroupPdf(
     const page = pdf.addPage([W, H]);
     const m = 32;
     const maxW = W - 2 * m;
-    const lw = 110;
+    const lw = 160;
     const lh = (logo.height / logo.width) * lw;
     page.drawImage(logo, { x: m, y: H - m - lh, width: lw, height: lh });
     const right = `Foto ${n} von ${files.length}`;

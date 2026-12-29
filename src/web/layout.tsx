@@ -982,7 +982,7 @@ tbody tr:hover td{background:#fbfaf8}
   main{padding:16px 16px 64px}
 }
 @media print{.appside,.top,.scrim{display:none!important}.shell .mainc{margin-left:0}.print-logo{display:flex!important}}
-.print-logo{display:none;justify-content:space-between;align-items:center;border-bottom:2px solid #5A0E27;padding-bottom:6px;margin-bottom:10px;font-size:11px;color:#57534e}.print-logo img{height:38px}
+.print-logo{display:none;justify-content:space-between;align-items:center;border-bottom:2px solid #5A0E27;padding-bottom:6px;margin-bottom:10px;font-size:11px;color:#57534e}.print-logo img{height:48px}
 /* Runde 12: Handy/Tablet größer und ruhiger (Vergleich Fortytools) – Reiter umbrechen statt wegscrollen */
 @media (max-width:1024px){
   body{font-size:16px}
@@ -2267,7 +2267,7 @@ export const Layout: FC<{
             </header>
             <main>
               <div class="print-logo">
-                <img src="/static/logo-transparent.png" alt="Viva-Deluxe" />
+                <img src="/static/logo-slogan.png" alt="Viva-Deluxe" />
                 <span>Viva-Deluxe Gebäudereinigung GmbH</span>
               </div>
               {role && path && <SectionTabs path={path} role={role} />}

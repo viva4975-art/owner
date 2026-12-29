@@ -7083,3 +7083,11 @@ Testadresse.
   auffällige Zeit (ist unterwegs). Planen macht das Büro – die Objektleitung plant sich nicht selbst. Kalkulation
   unverändert (Lohn der Objektleitung ohnehin beim Büro). Alte Einsätze an Kunden-Objekten werden nicht automatisch
   beendet → sonst doppelte Stunden. Test in `shift-series.db.test.ts`.
+- 2026-12-29: **Logo mit Slogan auf allem Gedruckten** (Ahmed: „fehlt der Slogan?“ – „Qualität, die Vertrauen schafft.“): Das Logo-Bild
+  der App (`logo-transparent.png`, 420 px) hatte keinen Slogan und war im Druck unscharf. Neu `assets/web/logo-slogan.png` und
+  `logo-slogan-hell.png` (1082 px, `python3 -I scripts/logo-slogan.py` schneidet sie aus dem Briefpapier), etwas größer
+  gesetzt, damit der Slogan lesbar ist: Urlaubsplanung, Urlaubsantrag, Stundenliste, Listen-PDFs, Kassenbuch,
+  Anwesenheitsliste, Raumbuch/QK-Berichte/Gefährdungsbeurteilung/Kontoauszug (schlanke Seiten), Aushänge, Objektordner,
+  QR-Aushang, App-Aushang, Stellenplakat, Foto-PDF/-Stempel, Glas/Tiefgarage/Grundreinigung-Druck, Druckkopf der App-Seiten,
+  Anmeldung. Bewusst ohne Slogan (zu klein zum Lesen): Kopfzeile der App/Apps (≈ 30 px), Seitenleiste, Geräte-Etiketten.
+  Briefpapier und Mail-Signatur hatten ihn schon. Archivierte PDFs bleiben unverändert.

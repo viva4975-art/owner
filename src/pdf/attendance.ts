@@ -11,7 +11,7 @@ import { embedUiFonts } from './fonts.js';
  * Word-Listen je Jahr (VD-ANW-2026/2027) – jeder Zeitraum wird hier erzeugt.
  */
 
-const LOGO = fileURLToPath(new URL('../../assets/web/logo-transparent.png', import.meta.url));
+const LOGO = fileURLToPath(new URL('../../assets/web/logo-slogan.png', import.meta.url));
 const W = 841.89;
 const H = 595.28;
 const M = 28;
@@ -88,10 +88,10 @@ export async function renderAttendancePdf(p: {
     const pg = pdf.addPage([W, H]);
     // Kopf
     if (logo) {
-      const h = 30;
+      const h = 41;
       pg.drawImage(logo, {
         x: W - M - (logo.width / logo.height) * h,
-        y: H - M - h + 4,
+        y: H - M - h + 8,
         width: (logo.width / logo.height) * h,
         height: h,
       });
@@ -99,7 +99,7 @@ export async function renderAttendancePdf(p: {
     text(pg, 'Anwesenheitsliste', M, M + 14, 17, bold);
     text(pg, `${monthLabel(months[0]!)} und ${monthLabel(months[1]!)}`, M + 168, M + 14, 11, regular, BRD);
     const objekt = `${p.site.name}${p.site.site_no ? ` (${p.site.site_no})` : ''}${p.site.address ? ` · ${p.site.address}` : ''}${p.customer && p.customer !== p.site.name ? ` · Kunde: ${p.customer}` : ''}`;
-    text(pg, fit(objekt, regular, 8.6, W - 2 * M - 140), M, M + 30, 8.6, regular, GREY);
+    text(pg, fit(objekt, regular, 8.6, W - 2 * M - 165), M, M + 30, 8.6, regular, GREY);
     pg.drawLine({
       start: { x: M, y: H - M - 37 },
       end: { x: W - M, y: H - M - 37 },

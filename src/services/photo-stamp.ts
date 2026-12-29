@@ -12,7 +12,7 @@ import sharp, { type OverlayOptions } from 'sharp';
 
 const FONT = resolve('assets/fonts/inter/Inter-Regular.ttf');
 const FONT_BOLD = resolve('assets/fonts/inter/Inter-SemiBold.ttf');
-const LOGO = resolve('assets/web/logo-hell.png');
+const LOGO = resolve('assets/web/logo-slogan-hell.png');
 
 export interface StampInfo {
   /** z. B. „2001704 · TG 3 Sendling-Westpark“, leer = ohne Objekt */
@@ -95,7 +95,7 @@ export async function stampPhoto(input: Uint8Array, info: StampInfo): Promise<Ui
   const H = meta.height;
   const band = Math.max(96, Math.round(Math.min(W, H) * 0.16));
   const pad = Math.round(band * 0.14);
-  const logoH = Math.round(band * 0.36);
+  const logoH = Math.round(band * 0.44);
   const logo = await sharp(LOGO).resize({ height: logoH }).png().toBuffer({ resolveWithObject: true });
   const textX = pad;
   const textW = W - 2 * pad;

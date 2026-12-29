@@ -61,7 +61,7 @@ body{font-family:Inter,system-ui,Arial,sans-serif;color:#1c1917;margin:0;font-si
 @media print{.bar{display:none}}
 .pg{page-break-after:always;max-width:182mm;margin:0 auto;padding:6mm 0}.pg:last-child{page-break-after:auto}
 .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #5A0E27;padding-bottom:8px;margin-bottom:16px}
-.hd img{height:46px}.hd .co{text-align:right;font-size:11.5px;color:#44403c;line-height:1.5}
+.hd img{height:56px}.hd .co{text-align:right;font-size:11.5px;color:#44403c;line-height:1.5}
 h1{font-size:22px;margin:0 0 4px;padding-left:10px;border-left:6px solid var(--k)}
 .sub{color:#57534e;margin:0 0 18px;padding-left:16px}
 table.f{width:100%;border-collapse:collapse;margin-bottom:16px}table.f td{border:1px solid #d6d3d1;padding:7px 10px;vertical-align:top}
@@ -102,7 +102,7 @@ export async function leaveRequestsHtml(
     const signDate = applicationDate(a);
     const city = co?.city ?? '';
     pages.push(`<div class="pg" style="--k:${col.solid}">
-<div class="hd"><img src="/static/logo-transparent.png" alt="Viva-Deluxe"><div class="co"><b>${esc(co?.name)}</b><br>${esc(co?.street)}<br>${esc(co?.postal_code)} ${esc(co?.city)}</div></div>
+<div class="hd"><img src="/static/logo-slogan.png" alt="Viva-Deluxe"><div class="co"><b>${esc(co?.name)}</b><br>${esc(co?.street)}<br>${esc(co?.postal_code)} ${esc(co?.city)}</div></div>
 <h1>${esc(TITLE[a.kind] ?? 'Antrag')}</h1>
 <p class="sub">an die Personalabteilung</p>
 <table class="f"><tbody>

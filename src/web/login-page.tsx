@@ -32,7 +32,7 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;
 
 .lg{position:relative;z-index:1;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;
   justify-content:center;padding:calc(28px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
-.lg-logo{width:210px;height:auto;margin-bottom:22px}
+.lg-logo{width:240px;height:auto;margin-bottom:22px}
 /* Kurzbeschreibung unter dem Logo (statt Kennzahlen, Ahmed 12.11.) */
 .lg-tag{max-width:440px;text-align:center;margin:-6px 0 24px;font-size:15px;line-height:1.5;color:rgba(255,255,255,.72)}
 .lg-tag b{display:block;font-size:19px;font-weight:700;letter-spacing:-.01em;margin-bottom:2px;
@@ -87,7 +87,7 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;
 @keyframes lgPop{from{opacity:0;transform:translateY(12px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
 @keyframes lgCard{from{opacity:0;transform:translateY(40px) scale(.96);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
 @media (max-width:560px){
-  .lg-logo{width:170px;margin-bottom:16px}
+  .lg-logo{width:200px;margin-bottom:16px}
   .lg-tag{font-size:14px;margin:-4px 0 18px}.lg-tag b{font-size:17px}
   .lg-card{padding:24px 18px 18px;border-radius:18px}.lg-card h1{font-size:23px}
 }
@@ -250,10 +250,10 @@ export function loginHtml(p: {
           <div class="lg">
             <img
               class="lg-logo"
-              src="/static/logo-hell.png"
+              src="/static/logo-slogan-hell.png"
               alt="Viva-Deluxe Gebäudereinigung GmbH"
-              width="210"
-              height="48"
+              width="240"
+              height="65"
             />
             <p class="lg-tag">
               <b>Eine App für den ganzen Betrieb.</b>

@@ -1034,7 +1034,7 @@ export async function buildFolderPdf(deps: Deps, siteId: string, artParam?: Fold
     // feine Linie als Abschluss
     pg.drawRectangle({ x: 0, y: H - band - 5, width: pg.getWidth(), height: 5, color: rgb(0.62, 0.2, 0.33) });
     const light = await d.pdf.embedPng(
-      await readFile(new URL('../../assets/web/logo-hell.png', import.meta.url)),
+      await readFile(new URL('../../assets/web/logo-slogan-hell.png', import.meta.url)),
     );
     const lw = 260;
     pg.drawImage(light, {

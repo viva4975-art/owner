@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { embedUiFonts } from './fonts.js';
 import { sortByRequest } from '../domain/export-sort.js';
 
-const LOGO = fileURLToPath(new URL('../../assets/web/logo-transparent.png', import.meta.url));
+const LOGO = fileURLToPath(new URL('../../assets/web/logo-slogan.png', import.meta.url));
 let logoBytes: Promise<Buffer | null> | null = null;
 const logo = () => (logoBytes ??= readFile(LOGO).catch(() => null));
 
@@ -230,14 +230,17 @@ export async function renderTablePdf(p: {
     pages.push(page);
     y = H - M;
     if (logoImg) {
-      // Logo oben rechts (420 × 96 px → 120 pt breit)
-      const w = 120;
+      // Logo oben rechts mit Slogan (160 pt breit, sonst ist der Slogan nicht lesbar)
+      const w = 160;
       const h = (logoImg.height / logoImg.width) * w;
-      page.drawImage(logoImg, { x: W - M - w, y: y - h + 4, width: w, height: h });
+      page.drawImage(logoImg, { x: W - M - w, y: y - h + 10, width: w, height: h });
     }
     page.drawText('Viva-Deluxe Gebäudereinigung GmbH', { x: M, y: y - 8, size: 8, font: bold, color: BRAND });
     y -= 26;
-    page.drawText(p.title, { x: M, y, size: 14, font: bold, color: INK });
+    // lange Titel kleiner statt unter das Logo
+    const tMax = W - 2 * M - 172;
+    const tSize = Math.max(8, Math.min(14, (14 * tMax) / bold.widthOfTextAtSize(p.title, 14)));
+    page.drawText(p.title, { x: M, y, size: tSize, font: bold, color: INK });
     y -= 14;
     if (p.subtitle) {
       page.drawText(p.subtitle, { x: M, y, size: 9, font: regular, color: MUT });

@@ -1054,7 +1054,7 @@ h2{font-size:15px;color:#6b1a21;margin:14px 0 4px}.ls{width:100%;border-collapse
 <form class="bar" method="get"><label>von <input type="date" name="von" value="${from}"></label><label>bis <input type="date" name="bis" value="${to}"></label>
 <select name="zeige" aria-label="Anzeigen">${sel('alle', 'Bestätigte und unbestätigte')}${sel('offen', 'Nur unbestätigte')}${sel('bestaetigt', 'Nur bestätigte')}</select>
 <select name="kunde" aria-label="Kunde"><option value="">Alle Kunden</option>${opts}</select><button type="submit" style="background:#555">Anzeigen</button><button type="button" onclick="print()">Drucken / als PDF speichern</button></form>
-<div class="hd"><div><img src="/static/logo-transparent.png" alt="Viva-Deluxe" style="height:36px;display:block;margin-bottom:4px"><b>Glasreinigung – Terminbestätigungen</b><div class="k">${esc(kname ?? 'Alle Kunden')} · offene Termine ${dateDe(from)} – ${dateDe(to)}</div></div>
+<div class="hd"><div><img src="/static/logo-slogan.png" alt="Viva-Deluxe" style="height:48px;display:block;margin-bottom:4px"><b>Glasreinigung – Terminbestätigungen</b><div class="k">${esc(kname ?? 'Alle Kunden')} · offene Termine ${dateDe(from)} – ${dateDe(to)}</div></div>
 <div class="k" style="text-align:right">${open.length} unbestätigt · ${ok.length} bestätigt<br>Stand ${dateDe(today)}</div></div>
 ${zeige !== 'bestaetigt' ? table('Noch nicht bestätigt', open, false) : ''}${zeige !== 'offen' ? table('Bestätigt', ok, true) : ''}
 </body></html>`);
@@ -1122,7 +1122,7 @@ ${zeige !== 'bestaetigt' ? table('Noch nicht bestätigt', open, false) : ''}${ze
 .e{display:block;font-size:6.2px;overflow:hidden;text-overflow:ellipsis}.t-team_a{color:#6b1a21;font-weight:700}.t-team_b{color:#b88c1a;font-weight:700}.t-none{color:#444}
 .lg{font-size:9px;color:#555;margin:6px 4px}.pg{page-break-before:always}.ls{width:100%;border-collapse:collapse;font-size:9px}.ls th,.ls td{border-bottom:1px solid #ddd;padding:3px;text-align:left}
 @media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="print()">Drucken / als PDF speichern</button></div>
-<div class="hd"><div><img src="/static/logo-transparent.png" alt="Viva-Deluxe" style="height:40px;display:block;margin-bottom:6px"><b>${esc('Viva-Deluxe Gebäudereinigung GmbH')}</b><div class="k">Glasreinigung</div></div><div style="text-align:right"><h1>${y}</h1><div class="k">${esc(kname ?? 'Jahresplaner')}</div></div></div>
+<div class="hd"><div><img src="/static/logo-slogan.png" alt="Viva-Deluxe" style="height:48px;display:block;margin-bottom:6px"><b>${esc('Viva-Deluxe Gebäudereinigung GmbH')}</b><div class="k">Glasreinigung</div></div><div style="text-align:right"><h1>${y}</h1><div class="k">${esc(kname ?? 'Jahresplaner')}</div></div></div>
 ${grid}<div class="lg">Rosa = Sonn-/Feiertag · Grau = Samstag · blauer Rand = Schulferien Bayern · <span class="t-team_a">${esc(teams.team_a)}</span> · <span class="t-team_b">${esc(teams.team_b)}</span> · Alle Angaben ohne Gewähr</div>
 <div class="pg"><h2>Terminübersicht ${y}${kname ? ` · ${esc(kname)}` : ''}</h2><table class="ls"><thead><tr><th>Datum</th><th>Uhrzeit</th><th>Objekt</th><th>Kunde</th><th>Adresse</th><th>Hausmeister</th><th>Besonderheiten</th><th>Bestätigung</th></tr></thead><tbody>${listRows}</tbody></table></div>
 </body></html>`);

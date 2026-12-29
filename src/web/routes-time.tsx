@@ -1679,11 +1679,7 @@ h1{font-size:34px;margin:10px 0 4px}.n{color:#666;font-size:16px}
             </div>
             {posters.map(({ s, svg }) => (
               <div class="p">
-                <img
-                  src="/static/logo-transparent.png"
-                  alt="Viva-Deluxe"
-                  style="height:56px;margin-bottom:18px"
-                />
+                <img src="/static/logo-slogan.png" alt="Viva-Deluxe" style="height:72px;margin-bottom:18px" />
                 <div class="k">Zeiterfassung</div>
                 <h1>{s.name}</h1>
                 <div class="n">

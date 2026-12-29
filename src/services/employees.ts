@@ -296,6 +296,8 @@ export async function listEmployees(
       work_permit_until: string | null;
       site_count: number;
       has_shift: boolean;
+      /** Objektleitung: nur an internen Objekten (Büro) einplanbar */
+      object_lead: boolean;
       street: string | null;
       postal_code: string | null;
       city: string | null;
@@ -315,12 +317,13 @@ export async function listEmployees(
            (select array_agg(distinct s.name order by s.name) from app.shift_plans sp join app.sites s on s.id = sp.site_id
              where sp.employee_id = e.id and s.active
                and (sp.valid_until is null or sp.valid_until >= (now() at time zone 'Europe/Berlin')::date)) as site_names,
-           (${hasShift(sql)} or ${isObjectLead(sql)}) as has_shift
+           (${hasShift(sql)} or ${isObjectLead(sql)}) as has_shift,
+           ${isObjectLead(sql)} as object_lead
       from app.employees e left join app.employee_private p on p.employee_id = e.id
      where ${opts.status ? sql`e.status = ${opts.status}` : sql`true`}
        and ${
          opts.plannable
-           ? sql`(e.status = 'aktiv' or e.exit_date >= ${addDaysIso(todayBerlin(), -366)}) and not ${isObjectLead(sql)}`
+           ? sql`(e.status = 'aktiv' or e.exit_date >= ${addDaysIso(todayBerlin(), -366)})`
            : sql`true`
        }
        and ${opts.withoutShift ? sql`not ${hasShift(sql)} and not ${isObjectLead(sql)}` : sql`true`}
@@ -340,12 +343,13 @@ export async function listEmployees(
 
 /**
  * Objektleitung (Alias e): Tag „Objektleitung“ bzw. mit einem Benutzerkonto der Rolle Objektleitung verknüpft.
- * Sie planen ihre Einsätze selbst – nicht in der Einsatzplanung, kein Hinweis „kein Einsatz“ (Ahmed 15.11.).
+ * Kein Hinweis „kein Einsatz“ (Ahmed 15.11.); einplanbar nur an internen Objekten wie „Büro“ (Ahmed 29.12.).
  */
-const isObjectLead = (
+export const isObjectLead = (
   sql: Sql,
-) => sql`(exists (select 1 from unnest(e.tags) t where lower(t) like 'objektleit%')
-  or exists (select 1 from app.profiles pr where pr.employee_id = e.id and pr.role = 'objektleitung'))`;
+  alias = 'e',
+) => sql`(exists (select 1 from unnest(${sql(alias)}.tags) t where lower(t) like 'objektleit%')
+  or exists (select 1 from app.profiles pr where pr.employee_id = ${sql(alias)}.id and pr.role = 'objektleitung'))`;
 
 /** Mitarbeiter (Alias e) hat einen laufenden oder künftigen Einsatz (wiederkehrend oder einmalig). */
 const hasShift = (sql: Sql) => sql`exists (

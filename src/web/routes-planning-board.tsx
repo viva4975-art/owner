@@ -5,7 +5,7 @@ import type { FC } from 'hono/jsx';
 import { todayBerlin } from '../domain/invoice/calc.js';
 import { addDays, holidayName, isoWeekday, mondayOf } from '../domain/time/holidays.js';
 import { ABSENCE_LABEL, type AbsenceKind } from '../services/absences.js';
-import { countWithoutShift, listEmployees } from '../services/employees.js';
+import { countWithoutShift, isObjectLead, listEmployees } from '../services/employees.js';
 import { BusinessError } from '../services/errors.js';
 import {
   getShiftSeries,
@@ -212,9 +212,10 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
     const [allShiftsRaw, empsRaw, sites, absences] = await Promise.all([
       plannedShifts(sql, { from: r.from, to: r.to, includeOpen: true }),
       listEmployees(sql, { plannable: true }),
-      sql<(SiteInfo & { branch_id: string | null })[]>`
+      sql<(SiteInfo & { branch_id: string | null; internal: boolean })[]>`
         select s.id, s.street, s.postal_code, s.city, c.name as customer_name, m.name as manager,
-               m.phone as manager_phone, coalesce(s.branch_id, c.branch_id) as branch_id
+               m.phone as manager_phone, coalesce(s.branch_id, c.branch_id) as branch_id,
+               coalesce(c.is_internal, false) as internal
           from app.sites s join app.customers c on c.id = s.customer_id
           left join app.manager_contacts m on m.user_id = s.manager_user_id`,
       sql<{ employee_id: string; kind: AbsenceKind; start_date: string; end_date: string }[]>`
@@ -286,8 +287,13 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
       ...shifts.map((s) => s.plan.employee_id).filter(Boolean),
       ...absences.map((a) => a.employee_id).filter((id) => !atSel || atSel.has(id)),
     ]);
+    // Objektleitungen nur, wenn sie im Zeitraum intern (Büro) eingeplant sind (Ahmed 29.12.)
+    const internalBusy = new Set(
+      shifts.filter((s) => siteOf.get(s.plan.site_id)?.internal).map((s) => s.plan.employee_id),
+    );
     const visible = emps.filter(
       (e) =>
+        (!e.object_lead || internalBusy.has(e.id)) &&
         (e.status === 'aktiv' || (!!e.exit_date && e.exit_date >= r.from)) &&
         (!group || (e.planning_group ?? '') === (group === '-' ? '' : group)) &&
         (selected.size ? selected.has(e.id) : busy.has(e.id) || q.alle === '1'),
@@ -416,7 +422,7 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
                   return (
                     <div
                       class={`pb-c${holidayName(d) ? ' hol' : ''}${d === today ? ' today' : ''}${abs ? ' abs' : ''}`}
-                      data-drop={`${e.id}|${d}`}
+                      data-drop={e.object_lead ? undefined : `${e.id}|${d}`}
                       data-drop-name={`${e.last_name}, ${e.first_name}`}
                     >
                       {abs && !compact && <span class="pb-abs">{ABSENCE_LABEL[abs.kind]}</span>}
@@ -716,7 +722,12 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
     const q = c.req.query();
     const v = series ?? {
       seriesId: id,
-      siteId: q.objekt ?? '',
+      // Objektleitung gewählt → „Büro“ vorbelegt (Ahmed 29.12.)
+      siteId:
+        q.objekt ??
+        (emps.some((e) => e.id === q.mitarbeiter && e.object_lead)
+          ? (mySites.find((s) => s.site_no === 'INT-BUERO')?.id ?? '')
+          : ''),
       employeeIds: q.mitarbeiter ? [q.mitarbeiter] : [null],
       recurrence: 'woechentlich' as Recurrence,
       every: 1,
@@ -737,8 +748,14 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
       <select name="employee_id">
         <option value="">offen</option>
         {emps.map((e) => (
-          <option value={e.id} selected={e.id === sel} data-entry={e.entry_date}>
+          <option
+            value={e.id}
+            selected={e.id === sel}
+            data-entry={e.entry_date}
+            data-lead={e.object_lead ? '1' : undefined}
+          >
             {e.last_name}, {e.first_name} ({e.personnel_no})
+            {e.object_lead ? ' – Objektleitung, nur Büro/intern' : ''}
             {e.entry_date > todayBerlin() ? ` – Beginn ${dateDe(e.entry_date)}` : ''}
             {e.exit_date ? ` – Austritt ${dateDe(e.exit_date)}, planbar bis dahin` : ''}
           </option>
@@ -779,7 +796,11 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
                     {mySites
                       .filter((s) => s.customer_id === cu.customer_id)
                       .map((s) => (
-                        <option value={s.id} selected={s.id === v.siteId}>
+                        <option
+                          value={s.id}
+                          selected={s.id === v.siteId}
+                          data-office={s.site_no === 'INT-BUERO' ? '1' : undefined}
+                        >
                           ↳ {s.name} ({s.site_no})
                           {s.street ? ` – ${s.street}${s.city ? `, ${s.city}` : ''}` : ''}
                         </option>
@@ -1155,6 +1176,22 @@ export function registerPlanningBoardRoutes({ app, deps, page, back }: Ctx) {
         continue;
       dayTimes[d] = { start: ds, end: de, breakMinutes: Math.round(bp * 60) };
     }
+    // Objektleitungen: nur interne Objekte (Büro von–bis), nicht je Kunden-Objekt (Ahmed 29.12.).
+    // Schon bestehende Serien an Kunden-Objekten bleiben änderbar.
+    const fresh = employees.filter(
+      (x): x is string => !!x && !(old?.siteId === siteId && old.employeeIds.includes(x)),
+    );
+    if (fresh.length) {
+      const leads = await sql<{ name: string }[]>`
+        select e.first_name || ' ' || e.last_name as name from app.employees e
+         where e.id = any(${fresh}::uuid[]) and ${isObjectLead(sql)}
+           and not exists (select 1 from app.sites s join app.customers c on c.id = s.customer_id
+                            where s.id = ${siteId} and c.is_internal)`;
+      if (leads.length)
+        throw new BusinessError(
+          `${leads.map((l) => l.name).join(', ')}: Objektleitungen werden nur intern eingeplant – bitte als Einsatzort „Büro“ (Viva-Deluxe intern) wählen.`,
+        );
+    }
     const giltAb = one('gilt_ab');
     const save = (seriesId: string, input: Parameters<typeof saveShiftSeries>[2], actor: string) =>
       old && giltAb
@@ -1257,6 +1294,10 @@ const FORM_JS = `
     w.textContent=bad.length?'Achtung: Das Datum liegt vor dem Beginn von '+bad.join(', ')+'. Vor dem Eintritt werden keine Einsätze geplant.':'';
   }
   f.addEventListener('change',sync); f.addEventListener('input',sync); sync();
+  // Objektleitung gewählt und noch kein Einsatzort → „Büro“
+  f.addEventListener('change',function(ev){var t=ev.target; if(!t||t.name!=='employee_id') return;
+    var o=t.options[t.selectedIndex], s=f.querySelector('[name=site_id]'), of=s&&s.querySelector('option[data-office]');
+    if(o&&o.getAttribute('data-lead')&&of&&!s.value){s.value=of.value;s.dispatchEvent(new Event('change',{bubbles:true}));}});
   var list=document.getElementById('emp-list'), tpl=document.getElementById('emp-tpl');
   document.getElementById('emp-add').addEventListener('click',function(){list.appendChild(tpl.content.firstElementChild.cloneNode(true));entry();});
   list.addEventListener('click',function(ev){var b=ev.target.closest('.emp-del'); if(!b) return;

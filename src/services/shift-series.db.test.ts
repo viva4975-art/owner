@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Sql } from '../db/client.js';
 import { todayBerlin } from '../domain/invoice/calc.js';
 import { addDays, mondayOf } from '../domain/time/holidays.js';
-import { employeeInput, saveEmployee } from './employees.js';
+import { employeeInput, listEmployees, saveEmployee } from './employees.js';
+import { timeAnomalies } from './time-anomalies.js';
 import { DEMO } from './seed.js';
 import { dbAvailable, freshDatabase } from './testing.js';
 import {
@@ -189,5 +190,76 @@ describe.skipIf(!available)('Terminserien (Planung wie Fortytools)', () => {
         't',
       ),
     ).rejects.toThrow(/Mi: Ende/);
+  });
+});
+
+describe.skipIf(!available)('Objektleitung: Einsatz „Büro“ von–bis (Ahmed 29.12.)', () => {
+  let sql: Sql;
+  const lead = randomUUID();
+  beforeAll(async () => {
+    sql = await freshDatabase();
+    await saveEmployee(
+      sql,
+      lead,
+      employeeInput.parse({
+        personnel_no: '3201',
+        first_name: 'Lea',
+        last_name: 'Leitung',
+        employment_type: 'teilzeit',
+        entry_date: '2025-01-01',
+        exit_date: '',
+        weekly_hours: '20',
+        tags: 'Objektleitung',
+      }),
+      'test',
+    );
+  }, 60_000);
+  afterAll(() => sql?.end());
+
+  it('ist planbar, als Objektleitung gekennzeichnet, und der Büro-Einsatz erscheint im Plan', async () => {
+    const e = (await listEmployees(sql, { plannable: true })).find((x) => x.id === lead);
+    expect(e?.object_lead).toBe(true);
+    const [office] = await sql<{ id: string }[]>`select id from app.sites where site_no = 'INT-BUERO'`;
+    const monday = mondayOf(addDays(todayBerlin(), 60));
+    await saveShiftSeries(
+      sql,
+      randomUUID(),
+      {
+        siteId: office!.id,
+        employeeIds: [lead],
+        recurrence: 'woechentlich',
+        every: 1,
+        weekdays: [1, 2, 3, 4, 5],
+        months: null,
+        startTime: '08:00',
+        endTime: '16:30',
+        breakMinutes: 30,
+        validFrom: monday,
+        validUntil: null,
+        note: null,
+        planningGroup: null,
+        holidayWork: false,
+      },
+      'test',
+    );
+    const plan = await plannedShifts(sql, { from: monday, to: addDays(monday, 6), employeeId: lead });
+    expect(plan).toHaveLength(5);
+    expect(plan[0]!.minutes).toBe(480);
+  });
+
+  it('auf „Büro“ gestempelt und unterwegs = nicht auffällig, am Kunden-Objekt schon', async () => {
+    const [office] = await sql<{ id: string }[]>`select id from app.sites where site_no = 'INT-BUERO'`;
+    const [other] = await sql<
+      { id: string }[]
+    >`select id from app.sites where site_no not like 'INT-%' limit 1`;
+    const day = addDays(todayBerlin(), -1);
+    const add = (site: string, from: string, to: string) => sql`
+      insert into app.time_entries (id, employee_id, site_id, work_date, start_at, end_at, break_minutes, source, status, start_geo, start_geo_m, created_by)
+      values (${randomUUID()}, ${lead}, ${site}, ${day}, (${day} || ' ' || ${from})::timestamp at time zone 'Europe/Berlin',
+              (${day} || ' ' || ${to})::timestamp at time zone 'Europe/Berlin', 0, 'stempel', 'erfasst', 'entfernt', 5000, 'test')`;
+    await add(office!.id, '08:00', '10:00');
+    await add(other!.id, '11:00', '12:00');
+    const r = await timeAnomalies(sql);
+    expect(r.map((x) => x.siteId)).toEqual([other!.id]);
   });
 });

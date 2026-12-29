@@ -597,7 +597,8 @@ export function registerMobileRoutes({ app, deps, back }: Ctx) {
                                                 and (now() at time zone 'Europe/Berlin')::date + 1)
               -- Büro/Objektleitung: alle Objekte, die sie sehen (Stoppuhr ohne Einsatz)
               or (${office} and exists (select 1 from ${officeProfiles(sql, id)} pr
-                                         where pr.role <> 'objektleitung' or s.manager_user_id = pr.user_id)))
+                                         where pr.role <> 'objektleitung' or s.manager_user_id = pr.user_id
+                                            or s.site_no = 'INT-BUERO')))
        order by s.name`;
     return {
       id: e.id,

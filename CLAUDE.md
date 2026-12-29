@@ -7074,3 +7074,12 @@ Testadresse.
   muss weiter eingetragen werden. Kalender immer Bayern (auch für Stuttgart). Test `leave-plan.db.test.ts`.
   **Fund:** Sommerferien 2027 standen in der App ab 30.07., amtlich ist der **02.08.2027** (Ferienordnung) → korrigiert
   (`school-holidays.ts`). Schulen mit schon eingetragenen Ferien/Schließzeiten 2027: 30.07. prüfen.
+- 2026-12-29: **Objektleitungen wieder einplanbar, aber nur intern („Büro“ von–bis)** (Ahmed: „macht es nicht mehr zu jedem
+  einzelnen Objekt, einfach nur Büro von da bis da“) – ändert die Regel vom 15.11. (Runde 47, gar nicht planbar):
+  In „Einsatz erstellen“ stehen Objektleitungen wieder zur Auswahl (Zusatz „Objektleitung, nur Büro/intern“), Einsatzort
+  „Büro“ wird vorbelegt; an Kunden-Objekten lehnt der Server neue Einsätze ab (bestehende Serien bleiben änderbar).
+  Planungstafel zeigt sie nur in Zeiträumen mit internem Einsatz (dann alle ihre Einsätze, keine Vertretung per Ziehen).
+  Stoppuhr: Objektleitung (verknüpftes Konto) darf „Büro“ immer wählen; Entfernung zum Büro gilt bei ihr nicht als
+  auffällige Zeit (ist unterwegs). Planen macht das Büro – die Objektleitung plant sich nicht selbst. Kalkulation
+  unverändert (Lohn der Objektleitung ohnehin beim Büro). Alte Einsätze an Kunden-Objekten werden nicht automatisch
+  beendet → sonst doppelte Stunden. Test in `shift-series.db.test.ts`.

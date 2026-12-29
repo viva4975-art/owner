@@ -1,4 +1,5 @@
 import type { Sql } from '../db/client.js';
+import { isObjectLead } from './employees.js';
 import { GEO_LABEL, type GeoStatus } from '../domain/time/geo.js';
 
 /**
@@ -48,6 +49,8 @@ type Row = {
   start_geo_m: number | null;
   end_geo: GeoStatus | null;
   end_geo_m: number | null;
+  /** Objektleitung auf „Büro“ gestempelt: ist unterwegs, Entfernung zum Büro ist nicht auffällig (Ahmed 29.12.) */
+  on_the_road: boolean;
   plan_start: string | null;
   plan_end: string | null;
   plan_break: number | null;
@@ -82,6 +85,7 @@ export async function timeAnomalies(
       select t.id, t.employee_id, emp.first_name, emp.last_name, emp.personnel_no, t.site_id, s.name as site_name,
              s.site_no, t.work_date::text as work_date, t.start_at, t.end_at, t.break_minutes,
              t.start_geo, t.start_geo_m, t.end_geo, t.end_geo_m,
+             (s.site_no = 'INT-BUERO' and ${isObjectLead(sql, 'emp')}) as on_the_road,
              coalesce(t.shift_plan_id,
                       (select p.id from app.shift_plans p
                         where p.employee_id = t.employee_id and p.site_id = t.site_id
@@ -119,8 +123,10 @@ export async function timeAnomalies(
     if (diff != null)
       reasons.push(`${diff > 0 ? '+' : '−'}${fmtH(diff)} Std. gegenüber Plan (${fmtH(planMin!)})`);
     const geo: TimeAnomaly['geo'] = [];
-    if (r.start_geo === 'entfernt') geo.push({ which: 'Ein', status: r.start_geo, m: r.start_geo_m });
-    if (r.end_geo === 'entfernt') geo.push({ which: 'Aus', status: r.end_geo, m: r.end_geo_m });
+    if (!r.on_the_road && r.start_geo === 'entfernt')
+      geo.push({ which: 'Ein', status: r.start_geo, m: r.start_geo_m });
+    if (!r.on_the_road && r.end_geo === 'entfernt')
+      geo.push({ which: 'Aus', status: r.end_geo, m: r.end_geo_m });
     for (const g of geo)
       reasons.push(
         `${g.which}stempeln ${GEO_LABEL[g.status]}${g.m != null ? ` (${g.m >= 1000 ? `${(g.m / 1000).toFixed(1).replace('.', ',')} km` : `${g.m} m`})` : ''}`,

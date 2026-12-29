@@ -302,7 +302,7 @@ async function assertMaySite(sql: Sql | Tx, employeeId: string, siteId: string) 
             -- Büro/Objektleitung mit verknüpftem Mitarbeiter: alle Objekte, die sie sehen (auch ohne Einsatz)
             or exists (select 1 from app.sites s join ${officeProfiles(sql, employeeId)} pr on true
                         where s.id = ${siteId} and s.active
-                          and (pr.role <> 'objektleitung' or s.manager_user_id = pr.user_id)))`;
+                          and (pr.role <> 'objektleitung' or s.manager_user_id = pr.user_id or s.site_no = 'INT-BUERO')))`;
   if (!ok)
     throw new BusinessError('Diesem Objekt nicht zugeordnet – bitte Objektleitung anrufen', 'not_assigned');
 }

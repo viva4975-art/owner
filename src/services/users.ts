@@ -1,3 +1,4 @@
+import { isManagingDirector } from '../domain/hr/employer-cost.js';
 import { ensureAuthUser } from './auth-users.js';
 import { randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -313,6 +314,30 @@ export async function linkedEmployee(sql: Sql, userId: string): Promise<string |
                      having count(*) = 1)) as id
       from app.profiles p where p.user_id = ${userId}`;
   return r?.id ?? null;
+}
+
+/**
+ * Geschäftsführung? Name laut Firmendaten oder verknüpfter Mitarbeiter mit Tag „Geschäftsführer“.
+ * Die Rolle Admin allein reicht nicht (Ahmed 30.12.: Umsatz-Kennzahlen der Übersicht nur für Geschäftsführer).
+ */
+export async function isManagingUser(
+  sql: Sql,
+  user: { id: string; name?: string | null; login: string },
+): Promise<boolean> {
+  const userId = user.id;
+  const empId = await linkedEmployee(sql, userId);
+  const [r] = await sql<{ md: string | null; tags: string[] | null; emp_name: string | null }[]>`
+    select (select managing_director from app.company where id = 1) as md,
+           e.tags, e.first_name || ' ' || e.last_name as emp_name
+      from app.profiles p left join app.employees e on e.id = ${empId}::uuid
+     where p.user_id = ${userId}`;
+  if (!r) return false;
+  const name = fullName(user);
+  return (
+    isManagingDirector(r.tags, { name: r.emp_name ?? '', managingDirector: r.md }) ||
+    // nur voller Name – ein einzelnes Wort („Ahmed“) wäre zu ungenau
+    (/\S\s+\S/.test(name) && isManagingDirector([], { name, managingDirector: r.md }))
+  );
 }
 
 /** Benutzer ↔ Mitarbeiter verknüpfen (jeder Mitarbeiter höchstens einem Benutzer). */

@@ -11,7 +11,7 @@ import { BranchField } from './branch-field.js';
 import { accountOverview } from '../services/bank-feed.js';
 import { monthlyRevenue } from '../services/statistics.js';
 import { plannedShifts } from '../services/time.js';
-import { fullName } from '../services/users.js';
+import { fullName, isManagingUser } from '../services/users.js';
 import { missingDocs } from '../services/hr-required-docs.js';
 import { hoursHistory, plannedDaysPerWeek } from '../services/employee-hours.js';
 import { absentBetween, leaveBalance, listAbsences, plannedAtSites } from '../services/absences.js';
@@ -460,6 +460,9 @@ export function registerModuleRoutes(ctx: Ctx) {
         ] as [string, string][]
       ).filter(([h]) => canOpen(role, h));
       allowed = ['abwesend', 'geburtstage'];
+    } else if (!(await isManagingUser(sql, c.get('user')))) {
+      // Umsatz, Offene Posten, Kontostand als Kennzahlen nur für die Geschäftsführung (Ahmed 30.12.)
+      hero = [];
     } else {
       // Umsatz nach Leistungszeitraum (wie Auswertungen → Statistiken), eigene + übernommene Rechnungen
       const lm = lastMonth();

@@ -12,6 +12,7 @@ import {
   bootstrapLogin,
   ensureBootstrapAdmin,
   getUser,
+  isManagingUser,
   listUsers,
   managedSites,
   oneTimePassword,
@@ -228,5 +229,27 @@ describe.skipIf(!available)('Benutzerkonten (Datenbank)', () => {
     await expect(authenticate(sql, 'umbenennen.alt', 'Passwort12345')).rejects.toThrow();
     const [t] = await sql`select assignee, created_by from app.tasks where title = 'T'`;
     expect(t).toMatchObject({ assignee: 'uma.neu', created_by: 'uma.neu' });
+  });
+
+  it('Umsatz-Kennzahlen: Geschäftsführung über Firmendaten oder Tag, nicht über die Rolle (Ahmed 30.12.)', async () => {
+    await sql`update app.company set managing_director = 'Ahmed Chomontek' where id = 1`;
+    const id = randomUUID();
+    expect(await isManagingUser(sql, { id, name: 'X', login: 'x' })).toBe(false); // unbekanntes Konto
+    const [u] = await sql<
+      { user_id: string }[]
+    >`select user_id from app.profiles where role = 'admin' limit 1`;
+    const as = (name: string, login: string) => isManagingUser(sql, { id: u!.user_id, name, login });
+    expect(await as('Ahmed Chomontek', 'ahmed.chomontek')).toBe(true);
+    expect(await as('ahmed.chomontek', 'ahmed.chomontek')).toBe(true); // Name = Benutzername
+    expect(await as('Ahmed', 'ahmed')).toBe(false);
+    expect(await as('Berta Büro', 'berta')).toBe(false); // Admin, aber nicht Geschäftsführung
+    const [e] = await sql<
+      { id: string }[]
+    >`insert into app.employees (personnel_no, first_name, last_name, entry_date, employment_type, weekly_hours)
+      values ('9801', 'Berta', 'Muster', '2026-01-01', 'teilzeit', 20) returning id`;
+    await sql`update app.profiles set employee_id = ${e!.id} where user_id = ${u!.user_id}`;
+    expect(await as('Berta Büro', 'berta')).toBe(false);
+    await sql`update app.employees set tags = array['Geschäftsführer'] where id = ${e!.id}`;
+    expect(await as('Berta Büro', 'berta')).toBe(true);
   });
 });

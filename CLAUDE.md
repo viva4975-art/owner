@@ -7109,3 +7109,8 @@ Testadresse.
   in allen drei Formaten, Größe auf dem Etikett praktisch gleich.
 - 2026-12-30: **Telefonnummer auf den Geräte-Etiketten** (Ahmed; ersetzt „keine Telefonnummer“ vom 16.11.): zweite Zeile unten
   „Tel. …“ aus den Firmendaten, in allen drei Formaten.
+- 2026-12-30: **Umsatz-Zeile der Übersicht nur für Geschäftsführer** (Ahmed): Die Kennzahlen Umsatz Vormonat, Umsatz Jahr, Offene
+  Posten, Kontostand oben auf der Startseite sehen nur Geschäftsführer (`isManagingUser` in `users.ts`: voller Name laut
+  Firmendaten „Geschäftsführer“ oder verknüpfter Mitarbeiter mit Tag „Geschäftsführer“) – andere Admins und Buchhaltung
+  nicht. Personal und Objektleitung behalten ihre eigenen Kennzahlen ohne Beträge. Karten „Offene Posten“/„Bankkonten“
+  darunter und die Seiten selbst unverändert (Rechte).

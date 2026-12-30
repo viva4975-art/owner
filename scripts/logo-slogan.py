@@ -2,7 +2,8 @@
 
 Aufruf: python3 -I scripts/logo-slogan.py
 → assets/web/logo-slogan.png (Originalfarben, durchsichtig) und assets/web/logo-slogan-hell.png (weiß für Bordeaux)
-Für alles Gedruckte/Große; die kleinen Kopfzeilen (≈ 30 px) und Etiketten nutzen weiter logo-transparent/-hell.png.
+→ assets/web/logo-druck.png: dasselbe ohne Slogan, für Geräte-Etiketten (Slogan dort zu klein zum Lesen)
+Für alles Gedruckte/Große; nur die kleinen Kopfzeilen (≈ 30 px) nutzen weiter logo-transparent/-hell.png.
 """
 from pathlib import Path
 from PIL import Image, ImageChops
@@ -29,4 +30,8 @@ for y in range(src.height):
         lp[x, y] = (255, 255, 255, min(255, round((255 - gp[x, y]) * 1.35)))
 color.save(ROOT / 'assets/web/logo-slogan.png', optimize=True)
 light.save(ROOT / 'assets/web/logo-slogan-hell.png', optimize=True)
-print(color.size)
+# Ohne Slogan: alles bis zur Linie unter „Gebäudedienstleister · Meisterbetrieb“
+druck = color.crop((0, 0, color.width, 248))
+druck = druck.crop(druck.getchannel('A').getbbox())
+druck.save(ROOT / 'assets/web/logo-druck.png', optimize=True)
+print(color.size, druck.size)

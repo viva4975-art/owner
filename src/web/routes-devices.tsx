@@ -573,7 +573,7 @@ document.addEventListener('DOMContentLoaded',function(){ap();['dx','dy'].forEach
                       <div class="top">
                         <div class="qr" dangerouslySetInnerHTML={{ __html: cell.svg }} />
                         <div class={(cell.d.serial_no?.length ?? 0) > 15 ? 'info lang' : 'info'}>
-                          <img class="logo" src="/static/logo-transparent.png" alt="Viva-Deluxe" />
+                          <img class="logo" src="/static/logo-druck.png" alt="Viva-Deluxe" />
                           {/* Seriennummer (falls da) + Bezeichnung statt Art, damit das Etikett zum Gerät passt (Ahmed 30.12.) */}
                           {cell.d.serial_no && <div class="sn">SN {cell.d.serial_no}</div>}
                           <div class="k">{cell.d.name}</div>

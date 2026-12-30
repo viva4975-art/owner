@@ -7114,3 +7114,8 @@ Testadresse.
   Firmendaten „Geschäftsführer“ oder verknüpfter Mitarbeiter mit Tag „Geschäftsführer“) – andere Admins und Buchhaltung
   nicht. Personal und Objektleitung behalten ihre eigenen Kennzahlen ohne Beträge. Karten „Offene Posten“/„Bankkonten“
   darunter und die Seiten selbst unverändert (Rechte).
+- 2026-12-30: **„Rechnungen/Geräte eines Kollegen sehe ich nicht“** (Ahmed, Eingaben von Helga): Listen sind für alle Büro-Benutzer
+  gleich, ausgeblendet wird nur über die oben gewählte Niederlassung bzw. weil Rechnungen noch Entwürfe sind. **Fund 1:** Geräte
+  ohne Objekt (Lager) fehlten, sobald eine Niederlassung gewählt war (auch München) – ohne Objekt = Hauptsitz (`inScope`).
+  **Fund 2:** Filter „Etikett noch nicht gedruckt“ zeigte alle Geräte. Neu: Hinweis „n … anderer Niederlassungen ausgeblendet“ mit Knopf
+  „Alle Niederlassungen anzeigen“ (`BranchHint`) auf Geräte, Rechnungen, Entwürfe; Alle Rechnungen nennt die Zahl der Entwürfe mit Link.

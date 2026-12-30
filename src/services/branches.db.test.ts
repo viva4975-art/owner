@@ -6,8 +6,10 @@ import {
   MAIN_BRANCH_ID,
   STG_BRANCH_ID,
   applyBranch,
+  branchScope,
   branchStats,
   listPlan,
+  rowInBranch,
   seedPlan,
   setPlanDone,
   siteRegions,
@@ -29,6 +31,14 @@ describe.skipIf(!available)('Niederlassungen (Datenbank)', () => {
   });
   afterAll(async () => {
     await sql?.end();
+  });
+
+  it('ohne Objekt (z. B. Gerät im Lager) zählt zum Hauptsitz, nicht zu Stuttgart', async () => {
+    const muc = await branchScope(sql, MAIN_BRANCH_ID);
+    const stg = await branchScope(sql, STG_BRANCH_ID);
+    expect(rowInBranch(muc, { site_id: null })).toBe(true);
+    expect(rowInBranch(stg, { site_id: null })).toBe(false);
+    expect(rowInBranch(null, { site_id: null })).toBe(true);
   });
 
   it('Bestand gehört zu München; Objekt folgt dem Kunden nach Stuttgart', async () => {

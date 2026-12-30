@@ -37,7 +37,7 @@ import { fullName, getUser } from '../services/users.js';
 import { type AppEnv, type Ctx, OFFICE_COOKIE, UUID, assertSite, inScope, officeSecret } from './app.js';
 import { DeviceScanForm, type ScanSite, lastSeenText } from './device-scan.js';
 import { Icon } from './icons.js';
-import { PageHead, anz, dateDe } from './layout.js';
+import { BranchHint, PageHead, anz, dateDe } from './layout.js';
 
 const TOKEN = '[0-9a-f]{32}';
 
@@ -90,7 +90,11 @@ export function registerDeviceRoutes({ app, deps, page, back }: Ctx) {
   // ------------------------------------------------------------------ Liste
 
   app.get('/geraete', async (c) => {
-    const all = inScope(c, await listDevices(sql));
+    const everything = await listDevices(sql);
+    const all = inScope(c, everything);
+    const hidden = c.get('scope')
+      ? everything.filter((d) => d.active).length - all.filter((d) => d.active).length
+      : 0;
     const f = c.req.query('f') ?? '';
     const art = c.req.query('art') ?? '';
     const q = (c.req.query('q') ?? '').trim().toLowerCase();
@@ -113,7 +117,9 @@ export function registerDeviceRoutes({ app, deps, page, back }: Ctx) {
               ? d.active && d.days !== null && d.days <= 30
               : f === 'inaktiv'
                 ? !d.active
-                : d.active) &&
+                : f === 'ungedruckt'
+                  ? d.active && !d.label_printed_at
+                  : d.active) &&
         (!art || d.kind === art) &&
         matchPlace(d, objekt, ol) &&
         (!q ||
@@ -181,6 +187,7 @@ export function registerDeviceRoutes({ app, deps, page, back }: Ctx) {
           Jedes Gerät bekommt ein QR-Etikett. Wer es mit dem Handy scannt, meldet den Standort („ist hier“,
           „mitgenommen“, „zurück ins Lager“) oder einen Defekt mit Foto.
         </p>
+        <BranchHint hidden={anz(hidden, 'Gerät', 'Geräte')} show={hidden > 0} back="/geraete" />
         <form
           method="get"
           action="/geraete"

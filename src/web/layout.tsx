@@ -2438,6 +2438,19 @@ export const Pager: FC<{ cur: number; pages: number; url: (n: number) => string 
     </div>
   ) : null;
 
+/** Oben ist eine Niederlassung gewählt und dadurch fehlen Zeilen: sagen, wie viele, mit Knopf „Alle anzeigen“. */
+export function BranchHint({ hidden, show, back }: { hidden: string; show: boolean; back: string }) {
+  if (!show) return null;
+  return (
+    <form method="post" action="/niederlassung/wechseln" class="flash warn">
+      <input type="hidden" name="branch" value="" />
+      <input type="hidden" name="zurueck" value={back} />
+      {hidden} anderer Niederlassungen ausgeblendet (oben ist eine Niederlassung gewählt).{' '}
+      <button class="btn sm sec">Alle Niederlassungen anzeigen</button>
+    </form>
+  );
+}
+
 export const PageHead: FC<{
   title: string;
   no?: string | null | undefined;

@@ -138,8 +138,9 @@ export function inScope<T extends { site_id?: string | null }>(c: Context<AppEnv
   const sites = c.get('sites');
   if (sites) return rows.filter((r) => !!r.site_id && sites.includes(r.site_id));
   // Büro mit gewählter Niederlassung: nur Objekte dieser Niederlassung
-  const sc = c.get('scope');
-  return sc ? rows.filter((r) => !!r.site_id && sc.sites.has(r.site_id)) : rows;
+  // (ohne Objekt, z. B. Gerät im Lager = Hauptsitz – fehlte vorher in jeder Niederlassung, Ahmed 30.12.)
+  const sc = c.get('scope') ?? null;
+  return sc ? rows.filter((r) => rowInBranch(sc, { site_id: r.site_id ?? null })) : rows;
 }
 /** Niederlassung oben gewählt: nur Zeilen dieser Niederlassung (über Objekt, Kunde oder Mitarbeiter). */
 export function inBranchScope<

@@ -79,7 +79,7 @@ import {
   pendingOnceServices,
   resolveExecutionIds,
 } from '../services/executions.js';
-import { NEW_OPTIONS, PageHead, dateDe, euro, anz } from './layout.js';
+import { BranchHint, NEW_OPTIONS, PageHead, dateDe, euro, anz } from './layout.js';
 import {
   archiveMonthZip,
   archivePrintPdf,
@@ -185,6 +185,15 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
     const qs = (over: Record<string, string>) =>
       `/rechnungen?${new URLSearchParams({ jahr: String(year), ...(by === 'datum' ? { nach: 'datum' } : {}), ...(q ? { q } : {}), ...(sel.customerId ? { kunde: sel.customerId } : {}), ...(sel.siteId ? { objekt: sel.siteId } : {}), ...over }).toString()}`;
     const ex = selQs(sel);
+    // Was hier nicht steht: Entwürfe und (bei gewählter Niederlassung) Rechnungen der anderen – sonst sucht man
+    // vergeblich (Ahmed 30.12.)
+    const inv = await sql<{ customer_id: string; status: string; n: number }[]>`
+      select customer_id, status::text, count(*)::int as n from app.invoices
+       where status in ('draft', 'issued') group by 1, 2`;
+    const sum = (l: { n: number }[]) => l.reduce((a, r) => a + r.n, 0);
+    const mine = (r: { customer_id: string }) => !sel.custIds || sel.custIds.has(r.customer_id);
+    const draftCount = sum(inv.filter((r) => r.status === 'draft' && mine(r)));
+    const hiddenCount = sum(inv.filter((r) => !mine(r)));
     if (!years.includes(year)) years.unshift(year);
     return page(
       c,
@@ -194,6 +203,17 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
         <PageHead title="Rechnungen" create={{ options: NEW_OPTIONS, selected: 'rechnung' }}>
           <span class="mut">Nächste Nr.: {range ? `${range.prefix}${range.next_value}` : '–'}</span>
         </PageHead>
+        <BranchHint
+          hidden={anz(hiddenCount, 'Rechnung/Entwurf', 'Rechnungen/Entwürfe')}
+          show={hiddenCount > 0}
+          back="/rechnungen"
+        />
+        {draftCount > 0 && (
+          <p class="small mut" style="margin:0 0 10px">
+            Hier stehen nur fertiggestellte Rechnungen. Noch nicht fertiggestellt:{' '}
+            <a href="/rechnungen/entwuerfe">{anz(draftCount, 'Entwurf', 'Entwürfe')} ansehen</a>
+          </p>
+        )}
         <form method="get" action="/rechnungen" class="actions" style="margin-top:0">
           <div class="chips" style="margin:0">
             {years.map((y) => (
@@ -528,6 +548,11 @@ export function registerInvoiceRoutes({ app, deps, page, back }: Ctx) {
           <span class="mut">Nächste Nr.: {range ? `${range.prefix}${range.next_value}` : '–'}</span>
         </PageHead>
         <style dangerouslySetInnerHTML={{ __html: DRAFTS_CSS }} />
+        <BranchHint
+          hidden={anz(allDrafts0.length - allDrafts.length, 'Entwurf', 'Entwürfe')}
+          show={allDrafts0.length > allDrafts.length}
+          back="/rechnungen/entwuerfe"
+        />
         <BillingGapsBox months={gaps} waivers={waivers} back="/rechnungen/entwuerfe" open />
         <div class="dr-grid">
           <div>

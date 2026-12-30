@@ -7101,3 +7101,6 @@ Testadresse.
   (Tiefgarage, 2-monatlich … jährlich) abgeschaltet** (`REMIND_CYCLE_SERVICES = false` in `reminders.ts`, auf true =
   wieder an); „fällig seit“ am Objekt unter „Leistungen verrichten“ bleibt. **Zahlen** (Gruppen, Pillen, Menüpunkt,
   Startseite, Ring „Aufenthalt“) zählen nur, was fehlt/abgelaufen ist; was erst abläuft, steht als „+ n demnächst“.
+- 2026-12-30: **Geräte-Etiketten mit Seriennummer + Bezeichnung statt Art** (Ahmed: „damit man es genau zuordnen kann“): alle
+  drei Formate zeigen „SN …“ (falls eingetragen) und darunter die Bezeichnung (höchstens 2 Zeilen), dann Nr. und Objekt; ohne
+  Seriennummer nur die Bezeichnung. Die Art steht nicht mehr darauf (ersetzt die Regel vom 16.11.). QR-Code unverändert.

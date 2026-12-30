@@ -475,13 +475,13 @@ export function registerDeviceRoutes({ app, deps, page, back }: Ctx) {
         ? // A4: 3 × 63,5 mm + 2 × 2,5 mm Abstand = 195,5 → Rand 7,25 mm; 9 × 29,6 mm = 266,4 → oben 15,3 mm
           `.sheet{grid-template-columns:repeat(3,63.5mm);grid-auto-rows:29.6mm;column-gap:2.5mm;height:297mm;
 padding:calc(15.3mm + var(--dy,0mm)) 0 0 calc(7.25mm + var(--dx,0mm))}
-.lab{padding:1.3mm 2.2mm 1mm}.top{gap:2.2mm}.qr{width:20.5mm;height:20.5mm}.k{font-size:6.6pt}
-.nr{font-size:11pt}.ob{font-size:6.2pt}.own{font-size:6.2pt;margin-top:.7mm}.logo{height:6.2mm}.t{display:none}`
+.lab{padding:1.3mm 2.2mm 1mm}.top{gap:2.2mm}.qr{width:20.5mm;height:20.5mm}.k{font-size:7pt}.sn{font-size:7.4pt}
+.nr{font-size:9.5pt;line-height:1.15}.ob{font-size:6.2pt}.own{font-size:6.2pt;margin-top:.7mm}.logo{height:6.2mm}.t{display:none}`
         : fmt === 'klein'
           ? `.sheet{grid-template-columns:repeat(3,63.5mm);grid-auto-rows:33.9mm;column-gap:2.5mm;padding:13mm 7mm}
-.lab{padding:2mm 2.5mm 1.4mm}.top{gap:2.5mm}.qr{width:24mm;height:24mm}.k{font-size:7pt}.nr{font-size:12pt}.t,.ob{font-size:6pt}.own{font-size:7pt;margin-top:1mm}.logo{height:7mm}`
+.lab{padding:2mm 2.5mm 1.4mm}.top{gap:2.5mm}.qr{width:24mm;height:24mm}.k{font-size:7.4pt}.sn{font-size:7.8pt}.nr{font-size:10.5pt}.t{display:none}.ob{font-size:6.4pt}.own{font-size:7pt;margin-top:1mm}.logo{height:7mm}`
           : `.sheet{grid-template-columns:repeat(2,95mm);grid-auto-rows:54mm;column-gap:4mm;padding:10mm 8mm}
-.lab{padding:3.5mm 4mm 2.5mm}.top{gap:4mm}.qr{width:38mm;height:38mm}.k{font-size:8.5pt}.nr{font-size:17pt}.t,.ob{font-size:7.5pt}.own{font-size:9pt;margin-top:1.5mm}.logo{height:11mm}`;
+.lab{padding:3.5mm 4mm 2.5mm}.top{gap:4mm}.qr{width:38mm;height:38mm}.k{font-size:10pt}.sn{font-size:10.5pt}.nr{font-size:15pt}.t,.ob{font-size:7.5pt}.own{font-size:9pt;margin-top:1.5mm}.logo{height:11mm}`;
     const fmtText =
       fmt === 'avery'
         ? 'Avery Zweckform Sicherheits-Etiketten 63,5 × 29,6 mm (27 je Bogen)'
@@ -510,9 +510,10 @@ document.addEventListener('DOMContentLoaded',function(){ap();['dx','dy'].forEach
 .sheet{display:grid;box-sizing:border-box;width:210mm;break-after:page;align-content:start}
 .lab{display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;border:.2mm dashed #bbb;border-radius:2mm;overflow:hidden}
 .lab.empty{border-color:#eee}
-.top{display:flex;align-items:center;min-height:0;flex:1}.qr{flex:none}.qr svg{width:100%;height:100%;display:block}.info{display:flex;flex-direction:column;gap:.5mm;min-width:0;flex:1;align-self:flex-start}.logo{margin-top:-.4mm}.logo{align-self:flex-start;max-width:100%;object-fit:contain;object-position:left}
-.k{text-transform:uppercase;letter-spacing:.05em;color:#5A0E27;font-weight:700;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.top{display:flex;align-items:center;min-height:0;flex:1}.qr{flex:none}.qr svg{width:100%;height:100%;display:block}.info{display:flex;flex-direction:column;gap:.4mm;line-height:1.15;min-width:0;flex:1;align-self:flex-start}.logo{margin-top:-.4mm}.logo{align-self:flex-start;max-width:100%;object-fit:contain;object-position:left}
+.sn{color:#1a1a1a;font-weight:700;line-height:1.15;overflow-wrap:anywhere}.k{overflow-wrap:anywhere;color:#5A0E27;font-weight:700;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .nr{font-weight:800;letter-spacing:.02em}.t{color:#333}.own{color:#1a1a1a;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;border-top:.15mm solid #ccc;padding-top:.5mm}.ob{color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lang .k{-webkit-line-clamp:1;word-break:break-all}.lang .t{display:none}
 .bar{position:sticky;top:0;background:#fff;border-bottom:1px solid #ddd;padding:10px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:14px}
 .bar input{width:60px}
 @media print{.bar{display:none}.lab{border-color:transparent}}${css}`,
@@ -571,13 +572,11 @@ document.addEventListener('DOMContentLoaded',function(){ap();['dx','dy'].forEach
                     <div class="lab">
                       <div class="top">
                         <div class="qr" dangerouslySetInnerHTML={{ __html: cell.svg }} />
-                        <div class="info">
+                        <div class={(cell.d.serial_no?.length ?? 0) > 15 ? 'info lang' : 'info'}>
                           <img class="logo" src="/static/logo-transparent.png" alt="Viva-Deluxe" />
-                          <div class="k">
-                            {cell.d.kind === 'sonstiges' || !cell.d.kind
-                              ? cell.d.name
-                              : kindLabel(cell.d.kind)}
-                          </div>
+                          {/* Seriennummer (falls da) + Bezeichnung statt Art, damit das Etikett zum Gerät passt (Ahmed 30.12.) */}
+                          {cell.d.serial_no && <div class="sn">SN {cell.d.serial_no}</div>}
+                          <div class="k">{cell.d.name}</div>
                           <div class="nr">Nr. {cell.d.inventory_no}</div>
                           <div class="ob">
                             {cell.d.site_id ? `${cell.d.site_no} · ${cell.d.site_name}` : 'Lager / Büro'}

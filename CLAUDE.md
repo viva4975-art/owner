@@ -7107,3 +7107,5 @@ Testadresse.
 - 2026-12-30: **Logo auf Geräte-Etiketten scharf** (Ahmed: „beim Drucken sehr unscharf“): Das Etiketten-Logo war das kleine App-Bild
   (420 px). Jetzt `assets/web/logo-druck.png` (1082 px, aus dem Briefpapier, ohne Slogan; `python3 -I scripts/logo-slogan.py`)
   in allen drei Formaten, Größe auf dem Etikett praktisch gleich.
+- 2026-12-30: **Telefonnummer auf den Geräte-Etiketten** (Ahmed; ersetzt „keine Telefonnummer“ vom 16.11.): zweite Zeile unten
+  „Tel. …“ aus den Firmendaten, in allen drei Formaten.

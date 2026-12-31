@@ -505,6 +505,14 @@ padding:calc(15.3mm + var(--dy,0mm)) 0 0 calc(7.25mm + var(--dx,0mm))}
 function ap(){document.documentElement.style.setProperty('--dx',a.dx+'mm');document.documentElement.style.setProperty('--dy',a.dy+'mm');
 var x=document.getElementById('dx'),y=document.getElementById('dy');if(x)x.value=a.dx;if(y)y.value=a.dy}
 document.addEventListener('DOMContentLoaded',function(){ap();['dx','dy'].forEach(function(n){var el=document.getElementById(n);if(el)el.addEventListener('input',function(){a[n]=Number(el.value)||0;try{localStorage.setItem(k,JSON.stringify(a))}catch(e){}ap()})})});ap()})();`;
+    // Zweizeilige Bezeichnung + Seriennummer passen sonst nicht über die Fußzeile (Ahmed 31.12.): Schrift nur auf
+    // diesem Etikett schrittweise verkleinern, bis alles hineinpasst
+    const FIT_JS = `(function(){function fit(){document.querySelectorAll('.lab .info').forEach(function(i){
+var t=[].slice.call(i.children).filter(function(e){return !e.classList.contains('logo')});
+t.forEach(function(e){e.style.fontSize=''});
+var base=t.map(function(e){return parseFloat(getComputedStyle(e).fontSize)});
+for(var f=0.97;f>0.55&&i.getBoundingClientRect().height>i.parentNode.getBoundingClientRect().height;f-=0.03)t.forEach(function(e,n){e.style.fontSize=base[n]*f+'px'})})}
+window.addEventListener('load',fit);window.addEventListener('beforeprint',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})();`;
     return c.html(
       `<!doctype html>${(
         <html lang="de">
@@ -519,7 +527,7 @@ document.addEventListener('DOMContentLoaded',function(){ap();['dx','dy'].forEach
 .lab.empty{border-color:#eee}
 .top{display:flex;align-items:center;min-height:0;flex:1}.qr{flex:none}.qr svg{width:100%;height:100%;display:block}.info{display:flex;flex-direction:column;gap:.4mm;line-height:1.15;min-width:0;flex:1;align-self:flex-start}.logo{margin-top:-.4mm}.logo{align-self:flex-start;max-width:100%;object-fit:contain;object-position:left}
 .sn{color:#1a1a1a;font-weight:700;line-height:1.15;overflow-wrap:anywhere}.k{overflow-wrap:anywhere;color:#5A0E27;font-weight:700;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.nr{font-weight:800;letter-spacing:.02em}.t{color:#333}.own{color:#1a1a1a;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;border-top:.15mm solid #ccc;padding-top:.5mm}.tel{text-align:center;font-weight:700;line-height:1.15;white-space:nowrap}.ob{color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nr{font-weight:800;letter-spacing:.02em}.t{color:#333}.own,.tel{flex:none}.own{color:#1a1a1a;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;border-top:.15mm solid #ccc;padding-top:.5mm}.tel{text-align:center;font-weight:700;line-height:1.15;white-space:nowrap}.ob{color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lang .k{-webkit-line-clamp:1;word-break:break-all}.lang .t{display:none}
 .bar{position:sticky;top:0;background:#fff;border-bottom:1px solid #ddd;padding:10px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:14px}
 .bar input{width:60px}
@@ -527,6 +535,7 @@ document.addEventListener('DOMContentLoaded',function(){ap();['dx','dy'].forEach
               }}
             />
             <script dangerouslySetInnerHTML={{ __html: ADJUST_JS }} />
+            <script dangerouslySetInnerHTML={{ __html: FIT_JS }} />
             <script
               dangerouslySetInnerHTML={{
                 __html: `window.addEventListener('afterprint',function(){var f=document.getElementById('printed-form');if(f&&confirm('Wurden die Etiketten richtig gedruckt? Dann als gedruckt vermerken.'))f.submit()});`,

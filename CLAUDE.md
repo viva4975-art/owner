@@ -7119,3 +7119,6 @@ Testadresse.
   ohne Objekt (Lager) fehlten, sobald eine Niederlassung gewählt war (auch München) – ohne Objekt = Hauptsitz (`inScope`).
   **Fund 2:** Filter „Etikett noch nicht gedruckt“ zeigte alle Geräte. Neu: Hinweis „n … anderer Niederlassungen ausgeblendet“ mit Knopf
   „Alle Niederlassungen anzeigen“ (`BranchHint`) auf Geräte, Rechnungen, Entwürfe; Alle Rechnungen nennt die Zahl der Entwürfe mit Link.
+- 2026-12-31: **Geräte-Etiketten: Text lief in die Fußzeile** (Ahmed, Foto „Sauger Ecoblack S9Q Arcora“): Mit Seriennummer und zweizeiliger
+  Bezeichnung reichte die Höhe nicht, „Lager / Büro“ stand über „Eigentum …“. Jetzt wird die Schrift nur auf dem betroffenen
+  Etikett so weit verkleinert, bis alles passt (`FIT_JS` in `routes-devices.tsx`, alle drei Formate, auch direkt vor dem Drucken).
